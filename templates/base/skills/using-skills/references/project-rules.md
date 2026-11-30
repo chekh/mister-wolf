@@ -4,24 +4,20 @@ Loaded by the lead or an executor when choosing the work location, mode and docu
 
 ## Stage documentation set
 
-In FULL, docs/dev/<date>-<feat>/ holds the goal package in the declared order:
-pre-requirements.md → requirements.md → change-request.md → design.md → test-plan.md →
-plan.md. It serves later stages, not a working directory.
-
-pre-requirements.md comes first: intent, frame, accepted decisions and open questions before
-formal requirements; it approves no requirements. change-request.md holds package change
-requests and is append-only; its CR-<YYYY-MM-DD>-NN number is package-local. It is a separate
-document, not a "Change log (CR)" section of requirements.md, which covers changes to the
-requirements. Change flow: finding → change-request → pre-requirements/requirements → design →
-test-plan → plan.
+In FULL, docs/dev/<date>-<feat>/ holds requirements.md, design.md, test-plan.md
+and plan.md. Draft requirements from the aligned conversation. Use pre-requirements.md
+only to preserve missing context for a later discussion. An existing substantive CR
+serves as that context. Create change-request.md at the first package change using
+the established append-only CR format. In the requirements journal record affected
+requirement changes and reference the originating request. Keep historical files.
 
 The lead embeds subtask conclusions: decisions into the design.md ADR, state and verifications
 into plan.md/test-plan.md; significant memory uses the standard channel. By default an executor
 returns RESULT/findings/review as a message. A file-creation right must name the exact path and
 purpose; directory permission is not enough. An explicit instruction to update the main document
-applies within the assigned section. A wolf-brainstorm discussion ends with pre-requirements.md
-in the same goal's folder: the standard first package document, yet on its own it neither starts
-the package nor means approved requirements. One fact has one canonical place; other documents
+applies within the assigned section.
+
+One fact has one canonical place; other documents
 carry a reference and needed context.
 
 Additions are standalone post-stage documents of value, such as a migration-guide or final

@@ -92,8 +92,10 @@ Choose the technique per concrete defect:
   accepted mandatory document schema.
 
 Use bold sparingly: labels and key decisions, not whole paragraphs. Write in
-the document's language. Do not add graphics, HTML, content-free new sections
-or decorative styling elements. Growing the line count for clear meaningful
+the document's language. Keep useful author-supplied visuals near the decision they explain. Turn source
+material into a small table or diagram when it clarifies alternatives, ownership
+or order. Preserve conditions and uncertainty. Avoid decorative graphics and
+separate HTML exports unless requested. Growing the line count for clear meaningful
 boundaries is allowed. Brevity means the absence of the superfluous, not of
 structure.
 
