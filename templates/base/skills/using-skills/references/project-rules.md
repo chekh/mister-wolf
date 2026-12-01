@@ -63,7 +63,8 @@ create no requirements.md or downstream templates. At the user's choice, wolf-br
 produce pre-requirements.md in the same goal's folder; it does not mean approved requirements.
 
 In FULL the executor uses `wolf scaffold artifact <slug>`; the command creates the package in
-docs/dev/<date>-<slug>/ in the same declared order. If the folder exists (from wolf-brainstorm,
+docs/dev/<date>-<slug>/ with the four core files: requirements.md, design.md, test-plan.md, plan.md.
+If the folder exists (from wolf-brainstorm,
 for example), the command does a top-up: it adds only missing documents and does not overwrite existing ones. FIX is the --fix
 profile (requirements.md + plan.md) when it suits the task; LITE is a sufficient brief. Link
 documents and accepted decisions to the thread in an existing supported way; invent no schema
