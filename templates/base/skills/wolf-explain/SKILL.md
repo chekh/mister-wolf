@@ -48,7 +48,9 @@ without one. Mark an example as hypothetical when no source confirms it. Use
 an analogy only when the correspondences match exactly; name the analogy's
 important boundary. A simple diagram is apt when it shows connections faster
 than text; do not create images, diagrams or separate documents automatically
-for every answer.
+for every answer. Exception: when elaborating requirements or presenting
+material choices to the owner, visible forms (a comparison table, an output
+sketch, a short diagram) are the default, not decoration.
 
 ## Words and sentences
 
