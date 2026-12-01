@@ -101,20 +101,10 @@ export function requirementsTemplate(slug: string, title: string, created: strin
     '## 7. Журнал изменений (CR)',
     '<!-- Append-only. Каждая запись: дата, затронутый REQ/NFR, что/почему, кем утверждено, какие downstream-артефакты перегенерированы. -->',
     '',
-    `### CR-${created}-01 — <название изменения>`,
-    '',
-    '<что и почему>',
-    '',
-    '- затронуто: <REQ/NFR>',
-    '',
-    '- утвердил: <кто>',
-    '',
-    '- downstream: <артефакты или «нет»>',
-    '',
   ].join('\n');
 }
 
-/** 2.32.0 (Q5): pre-requirements — первый документ пакета. Фиксирует намерение и
+/** 2.32.0 (Q5): pre-requirements — передача контекста обсуждения. Фиксирует намерение и
  *  рамку до формальных требований; не заменяет requirements и не утверждает их. */
 export function preRequirementsTemplate(slug: string, title: string, created: string): string {
   return [
@@ -147,7 +137,7 @@ export function changeRequestTemplate(slug: string, title: string, created: stri
     `# ${title} — запросы на изменение (CR)`,
     '',
     '<!-- Append-only: новые записи вниз, старые не редактируются. Один CR — одно изменение пакета. -->',
-    '<!-- Поток: замечание → change-request → pre-requirements/requirements → design → test-plan → plan. -->',
+    '<!-- Поток: замечание → change-request → requirements → design → test-plan → plan. -->',
     '<!-- Номер локален для пакета: CR-<YYYY-MM-DD>-NN (NN — порядковый номер внутри дня). -->',
     '',
     '## Запросы',
@@ -252,9 +242,7 @@ export async function scaffoldArtifact(
   deps.claims.requireClaim(`dev:${folder}`);
   const dir = join(deps.baseDir, 'docs', 'dev', folder);
   const templates: Record<string, string> = {
-    'pre-requirements.md': preRequirementsTemplate(input.slug, input.slug, created),
     'requirements.md': requirementsTemplate(input.slug, input.slug, created, input.fix),
-    'change-request.md': changeRequestTemplate(input.slug, input.slug, created),
     'design.md': designTemplate(input.slug, input.slug, created),
     'plan.md': planTemplate(input.slug, input.slug, created),
     'test-plan.md': testPlanTemplate(input.slug, input.slug, created),
@@ -263,7 +251,7 @@ export async function scaffoldArtifact(
   // существующие документы не перезаписываются ни при каких условиях.
   const names = input.fix
     ? ['requirements.md', 'plan.md']
-    : ['pre-requirements.md', 'requirements.md', 'change-request.md', 'design.md', 'test-plan.md', 'plan.md'];
+    : ['requirements.md', 'design.md', 'test-plan.md', 'plan.md'];
   const written: string[] = [];
   const existing: string[] = [];
   for (const name of names) {

@@ -57,6 +57,10 @@ Do not write a detailed implementation chain on an unverified assumption. Mark d
 tasks conditional in the plan text, without a new memory status; after an answer, change
 only the affected part. Do not split an obvious simple result to grow the task count.
 
+Place the first observation that could redirect the work before its expensive
+dependents. Name its evidence, who receives it, and the next action for each
+material outcome. Make that point a return boundary when dispatch blocks the lead.
+
 ## Tracking
 
 Write tasks as checkboxes with task_id. `[x]` is set by the task's acceptance owner — usually the lead — after checking the result and necessary reviews, recording revision/evidence and integration status nearby. A commit or checkbox alone does not prove acceptance. The overall plan is changed by the lead, not parallel executors.

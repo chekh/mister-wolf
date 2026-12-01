@@ -42,17 +42,13 @@ function deps(base = '/proj') {
 }
 
 describe('scaffoldArtifact', () => {
-  it('full profile creates 6 package templates with front-matter in canonical order', async () => {
+  it('full profile creates 4 core templates with front-matter in canonical order', async () => {
     const { deps: d, files } = deps();
     const res = await scaffoldArtifact(d, { slug: 'demo', fix: false });
     const dir = join('/proj', 'docs', 'dev', '2026-10-08-demo');
     expect(res.dir).toBe(dir);
-    // 2.32.0 (Q5): порядок документов пакета — pre-requirements → requirements →
-    // change-request → design → test-plan → plan
     expect(res.files.map((f) => f.split('/').pop())).toEqual([
-      'pre-requirements.md',
       'requirements.md',
-      'change-request.md',
       'design.md',
       'test-plan.md',
       'plan.md',
@@ -90,12 +86,11 @@ describe('scaffoldArtifact', () => {
     const res = await scaffoldArtifact(d, { slug: 'demo', fix: false });
     expect(res.files.map((f) => f.split('/').pop())).toEqual([
       'requirements.md',
-      'change-request.md',
       'design.md',
       'test-plan.md',
       'plan.md',
     ]);
-    expect(res.existing).toEqual([join(dir, 'pre-requirements.md')]);
+    expect(res.existing).toEqual([]);
     expect(m.files.get(join(dir, 'pre-requirements.md'))).toBe(pre); // не перезаписан
   });
 
@@ -106,7 +101,7 @@ describe('scaffoldArtifact', () => {
     const res = await scaffoldArtifact(d, { slug: 'demo', fix: false });
     expect(res.complete).toBe(true);
     expect(res.files).toEqual([]);
-    expect(res.existing).toHaveLength(6);
+    expect(res.existing).toHaveLength(4);
     expect(files.size).toBe(count);
   });
 
@@ -168,10 +163,9 @@ describe('scaffoldArtifact', () => {
     for (let k = 0; k < fields.length - 1; k++) expect(lines[fields[k]! + 1], `пустая строка после поля ${k}`).toBe('');
   });
 
-  it('M2: CR — заголовок с ID и служебные поля блоками во всех трёх местах', () => {
+  it('M2: CR — заголовок с ID и служебные поля блоками для запроса и FIX', () => {
     const docs: Array<[string, string]> = [
       ['change-request', changeRequestTemplate('x', 'X', CREATED)],
-      ['requirements full', requirementsTemplate('x', 'X', CREATED, false)],
       ['requirements fix', requirementsTemplate('x', 'X', CREATED, true)],
     ];
     for (const [where, doc] of docs) {
@@ -187,8 +181,7 @@ describe('scaffoldArtifact', () => {
       expect(lines[downstream - 1], `${where}: «downstream» отдельным блоком`).toBe('');
       expect(doc, `${where}: не однострочник через «;»`).not.toContain('; downstream');
     }
-    // различие документов: журнал требований (как и CR-документ) указывает затронутое требование
-    expect(requirementsTemplate('x', 'X', CREATED, false)).toContain('- затронуто: <REQ/NFR>');
+    expect(requirementsTemplate('x', 'X', CREATED, false)).not.toContain('### CR-');
     expect(changeRequestTemplate('x', 'X', CREATED)).toContain('- затронуто: <REQ/NFR или "нет">');
   });
 

@@ -5,6 +5,14 @@ description: "Applied by the lead to organize independent review of artifacts, r
 
 # Organizing review
 
+
+## Fresh executor and owner perspective
+
+For a substantial design, identify any consequential decision a fresh executor must
+invent or research. Trace a critical outcome through its contract, implementing task
+and acceptance evidence as those artifacts become available. Try one result that
+passes the written test but violates the goal. Report gaps in the assigned review.
+
 ## Ownership and input
 
 The lead sets goal/criteria, accepts delivery, organizes the cycle, hires

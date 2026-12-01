@@ -8,6 +8,44 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [3.5.0] - 2026-12-01
+
+### Added — owner control over results: a four-file FULL package and visible requirement trade-offs
+
+This release lands the owner's control patch over the delivered workflow
+(owner handoff, 2026-12-01) plus the follow-up decisions from the same review:
+the requirements stage now shows choices visibly by default, and the FULL
+package is fixed at its four core files.
+
+- **FULL scaffold is exactly four core files.** `wolf scaffold artifact <slug>`
+  creates `requirements.md`, `design.md`, `test-plan.md`, `plan.md`;
+  `change-request.md` appears only with the first real change,
+  `pre-requirements.md` is only for explicitly handing context over, and the
+  fictitious change-request block is removed from the requirements template.
+  An existing folder gets a top-up: missing documents are added, existing ones
+  are never overwritten.
+- **Requirements elaboration shows choices visibly.** wolf-requirements puts
+  the expected result and a recognizable example on the first screen and, by
+  default, presents alternatives as visible forms — a table of options, a
+  sketch of the output, a flow diagram — in dialogue and in `requirements.md`;
+  questions to the owner go out in one message, each with a recommendation,
+  its grounds and the consequence. wolf-explain carries an explicit exception
+  to the no-auto-diagrams rule for this stage.
+- **Design and review speak the owner's language.** wolf-design records an ADR
+  with the cost of the choice and an applicable example/contract; wolf-review
+  adds a fresh-executor look and the "passes the checks but violates the goal"
+  case; wolf-execute and wolf-plan anchor on the first observable result
+  before expensive dependent steps, with a ~10-minute refresh guideline.
+- **Consistency pass** across wolf-brainstorm, using-skills and
+  wolf-document-readability; docs/site EN+RU updated; unit, integration and
+  e2e tests cover the four-file package.
+
+Delivery was verified on the packed artifact (`npm pack` → clean prefix →
+`init` + `upgrade --here`): scaffold yields exactly the four files, top-up
+never overwrites, doctor clean, all new skill phrasings delivered; behavioral
+acceptance ran the owner-choice, course-correction and order-of-report
+scenarios live, plus a full FULL-cycle session.
+
 ## [3.4.5] - 2026-11-24
 
 ### Fixed — import integrity: markers written by older versions, interrupted imports, and cached enumeration refusals (owner review of 3.4.4)
