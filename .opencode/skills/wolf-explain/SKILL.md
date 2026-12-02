@@ -2,7 +2,7 @@
 name: wolf-explain
 description: "Apply before every Wolf explanation to the user: when discussing intent, mechanism, approaches, result, progress, errors or choices; especially on an unfamiliar topic, growing complexity and a request to explain more clearly."
 ---
-<!-- wolf:rendered base=SKILL.md set=3.2.0 -->
+<!-- wolf:rendered base=SKILL.md set=3.5.0 -->
 
 # Wolf Explain — plain human language
 
@@ -49,7 +49,9 @@ without one. Mark an example as hypothetical when no source confirms it. Use
 an analogy only when the correspondences match exactly; name the analogy's
 important boundary. A simple diagram is apt when it shows connections faster
 than text; do not create images, diagrams or separate documents automatically
-for every answer.
+for every answer. Exception: when elaborating requirements or presenting
+material choices to the owner, visible forms (a comparison table, an output
+sketch, a short diagram) are the default, not decoration.
 
 ## Words and sentences
 

@@ -1,4 +1,4 @@
-<!-- wolf:rendered base=context-and-memory.md set=3.2.0 -->
+<!-- wolf:rendered base=context-and-memory.md set=3.5.0 -->
 # Addressed context and working memory
 
 The state owner loads this on handoff, restoration or saving a substantial result.

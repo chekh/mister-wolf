@@ -2,9 +2,17 @@
 name: wolf-review
 description: "Applied by the lead to organize independent review of artifacts, re-check changed grounds and resolve contradictory verdicts."
 ---
-<!-- wolf:rendered base=SKILL.md set=3.2.0 -->
+<!-- wolf:rendered base=SKILL.md set=3.5.0 -->
 
 # Organizing review
+
+
+## Fresh executor and owner perspective
+
+For a substantial design, identify any consequential decision a fresh executor must
+invent or research. Trace a critical outcome through its contract, implementing task
+and acceptance evidence as those artifacts become available. Try one result that
+passes the written test but violates the goal. Report gaps in the assigned review.
 
 ## Ownership and input
 

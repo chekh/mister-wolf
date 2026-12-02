@@ -2,7 +2,7 @@
 name: wolf-brainstorm
 description: "Apply L0 on a new idea, development, a substantial change or a new substantive mandate, including analysis and document preparation, when the understanding of the goal is not yet aligned; before researching the subject, requirements, design and setting up execution. Executors apply the assigned part under an agreed brief without re-interviewing the user."
 ---
-<!-- wolf:rendered base=SKILL.md set=3.2.0 -->
+<!-- wolf:rendered base=SKILL.md set=3.5.0 -->
 
 # User intent → shared understanding → the needed result
 
@@ -126,17 +126,11 @@ we record the conclusions in a document, or move on to requirements?" Do not
 repeat this every turn or force two ways out. An explicit choice of action by
 the user does not call for the same question again.
 
-For a dialogue about future development, when keeping the outcome is chosen,
-assign recording `pre-requirements.md` in `docs/dev/<date>-<slug>/` next to
-the future documents of the same goal: intent/benefit, boundaries, accepted
-decisions with grounds, alternatives, proposals and open questions. This is
-the first document of the package, not a temporary report or a new memory
-type. Verify the folder, the owner and the write/claim rights; with a single
-outcome, do not create the other package documents. A separate CLI
-profile/auto-registration is not delivered by this skill. After the
-requirements are approved, requirements.md defines the actual behavior; what
-remains here is the intent. Working traces are addressed note/context/history
-per using-skills, without new statuses or lessons/complaints for drafts.
+Draft requirements directly from an aligned development conversation. For a change to
+accepted scope, use the substantive CR as input. Preserve a pre-requirements.md only
+for a later discussion with an identified recipient who lacks context in an existing
+brief or CR. Record the goal, decisions, remaining questions and the intended reader.
+Check folder ownership and write rights. A handoff does not approve requirements.
 
 For other tasks, choose the result and its storage place by their purpose and
 the project's rules; do not create docs/dev and pre-requirements.md
@@ -164,9 +158,9 @@ contract only when a council is actually held.
 
 Before recording full requirements, the lead sets the mode and appoints the
 responsible party for the folder. For a new folder in FULL, run
-wolf scaffold artifact <slug>. The command creates the package in the order
-pre-requirements.md → requirements.md → change-request.md → design.md →
-test-plan.md → plan.md; empty downstream templates are not approved documents.
+wolf scaffold artifact <slug>. FULL scaffolds requirements, design, test-plan and plan.
+Create a package CR on the first actual change request.
+
 For a confirmed FIX, wolf scaffold artifact <slug> --fix is suitable
 (requirements.md + plan.md); LITE does not require the full package.
 

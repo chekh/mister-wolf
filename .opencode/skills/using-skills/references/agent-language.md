@@ -1,4 +1,4 @@
-<!-- wolf:rendered base=agent-language.md set=3.2.0 -->
+<!-- wolf:rendered base=agent-language.md set=3.5.0 -->
 # Wolf internal agent language specification
 
 **Status:** versioned council extension; observation stage. Base specification approved by the owner (2026-11-04, decision mem_20261104_vnutrenniy_yazyk_wolf_etap_nablyudeniya_19ed1f; frame and rationale — docs/dev/2026-11-04-agent-language/pre-requirements.md).
