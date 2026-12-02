@@ -2,7 +2,7 @@
 name: wolf-design
 description: "Apply before designing a solution for approved requirements in FULL, when interfaces, state, migrations or trust contours change; also when a previously accepted design is revisited."
 ---
-<!-- wolf:rendered base=SKILL.md set=3.2.0 -->
+<!-- wolf:rendered base=SKILL.md set=3.5.0 -->
 
 # Requirements → design
 
@@ -31,6 +31,12 @@ For a software solution choosing boundaries, contracts, dependencies or state, c
 7. With external content or command execution, describe the trust boundary, rights, secret protection, validation. Do not declare a mechanism implemented merely because text has a prohibition.
 8. State technical NFR budgets and measurement method; propose a limited spike for choice-blocking uncertainty; a spike result does not automatically become the implementation.
 9. Hand the design to wolf-review; obtain required approvals and keep the verdict revision.
+
+For a consequential ADR, explain the practical trade-off in owner language. Point
+the executor to an applicable local example or give the interaction contract and
+failure behavior. Show ownership, sequence or branching visually where the reader
+would otherwise have to reconstruct it. Identify the observation that confirms the
+choice, the response if it fails, and where the evidence belongs.
 
 ## Assumptions and the short path
 

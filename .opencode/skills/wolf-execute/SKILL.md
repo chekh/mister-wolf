@@ -2,7 +2,7 @@
 name: wolf-execute
 description: "Apply as an executor when performing an assigned finite subtask under an approved plan or allowed brief; and when continuing the same result."
 ---
-<!-- wolf:rendered base=SKILL.md set=3.2.0 -->
+<!-- wolf:rendered base=SKILL.md set=3.5.0 -->
 
 # Executing a finite mandate
 
@@ -40,6 +40,16 @@ return to the same executor, the second to a fresh instance.
    to keep them. The requester provides a permanent location/card per
    using-skills/references/project-tools.md. tmp must not be the only source
    of a tool the next executor needs.
+
+## Owner progress during execution
+
+L0 tells the owner the first observable milestone. Report new evidence, what it
+changes for the goal and the next action before starting an expensive dependent
+step. Continue approved work; obtain a decision when the outcome or scope changes.
+During long active work use the agreed update interval (pilot default: about ten
+minutes). If nothing has resolved, name the pending check and when to reassess.
+L1 reports to its requester. With blocking dispatch use bounded return points and
+send the update as soon as control returns; promise timed updates only if supported.
 
 ## Question, blocker, and stop
 

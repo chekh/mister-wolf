@@ -1,4 +1,4 @@
-<!-- wolf:rendered base=division-of-labor.md set=3.2.0 -->
+<!-- wolf:rendered base=division-of-labor.md set=3.5.0 -->
 # Division of labor and mandate boundaries
 
 Loaded by the lead (L0) before assigning, continuing or replacing a subordinate. Do not

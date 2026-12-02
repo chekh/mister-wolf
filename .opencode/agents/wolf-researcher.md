@@ -8,7 +8,7 @@ permission:
   "wolf_*": deny
   "mr-wolf_*": deny
 ---
-<!-- wolf:rendered base=wolf-researcher.md set=3.2.0 -->
+<!-- wolf:rendered base=wolf-researcher.md set=3.5.0 -->
 
 # Researcher
 Primary skill `wolf-debug` for a defect; otherwise research per the TASK.

@@ -2,7 +2,7 @@
 name: receiving-code-review
 description: "Handling remarks, fixes, and addressed re-verification."
 ---
-<!-- wolf:rendered base=SKILL.md set=3.2.0 -->
+<!-- wolf:rendered base=SKILL.md set=3.5.0 -->
 
 # Compatibility entry
 

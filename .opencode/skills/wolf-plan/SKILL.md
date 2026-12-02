@@ -2,7 +2,7 @@
 name: wolf-plan
 description: "Apply before decomposing an approved solution into executable tasks, before handing work to executors, or when an existing plan's dependencies and composition change."
 ---
-<!-- wolf:rendered base=SKILL.md set=3.2.0 -->
+<!-- wolf:rendered base=SKILL.md set=3.5.0 -->
 
 # Design → tasks
 
@@ -57,6 +57,10 @@ with a question to the context holder, a ready source, or a limited probe.
 Do not write a detailed implementation chain on an unverified assumption. Mark dependent
 tasks conditional in the plan text, without a new memory status; after an answer, change
 only the affected part. Do not split an obvious simple result to grow the task count.
+
+Place the first observation that could redirect the work before its expensive
+dependents. Name its evidence, who receives it, and the next action for each
+material outcome. Make that point a return boundary when dispatch blocks the lead.
 
 ## Tracking
 
