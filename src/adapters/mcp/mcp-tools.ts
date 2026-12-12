@@ -30,10 +30,9 @@ import { projectTreeSignature } from '../fs/heuristic-project-scanner.js';
 import { generateAgentBrief } from '../../app/use-cases/generate-agent-brief.js';
 import { generateRecap, renderRecap } from '../../app/use-cases/generate-recap.js';
 import { createCliContainer } from '../../bootstrap/container.js';
-import { appendMcpCallSignal, appendMemoryStageSignal, addArgsSummary } from '../../adapters/fs/session-metrics-log.js';
 import { normalizeAddInputKeys } from './mcp-schemas.js';
+import { recordCallMetrics } from '../sqlite/call-metrics.js';
 import { getWolfVersion } from '../version.js';
-import { resolveSessionId } from '../../domain/actor.js';
 
 /**
  * Каталог MCP-тулов: диета 2.13 (спека §6.2, §7 C11) + REL-231-A P04/W4
@@ -91,36 +90,6 @@ export function mcpToolNotFoundMessage(name: string): string {
   return `unknown tool '${name}' — available: ${catalog}; create_* tools were removed in 2.13, use \`add\` (types) or \`transition\` (statuses)`;
 }
 
-/** Detail mcp_call по инструменту (args_summary/memory_id; body в телеметрию не попадает). */
-const enrichDetail = (name: string, input: unknown): Record<string, unknown> => {
-  const detail: Record<string, unknown> = { method: name, wolf_version: getWolfVersion() };
-  if (name === 'add') {
-    // то же деструктурирование, что в handler'е add: extra = per-type поля, body не нужен
-    const { type, title, body, tags, confidence, importance, createdBy, ...extra } = input as {
-      type: string;
-      title: string;
-      body?: string;
-      tags?: string[];
-      confidence?: 'low' | 'medium' | 'high';
-      importance?: number;
-      createdBy: string;
-    } & Record<string, unknown>;
-    detail.args_summary = addArgsSummary({ type, title, extra });
-  } else if (name === 'get') {
-    const id = (input as { id?: unknown }).id;
-    if (typeof id === 'string') detail.memory_id = id;
-  }
-  return detail;
-};
-
-/**
- * T011: Standard Schema v1-обёртка над inputSchema. SDK валидирует input ДО вызова
- * handler'а — schema-фейлы не доходили до withMcpCall (error-rate add недоизмерался).
- * Обёртка: (а) нормализует camelCase-ключи add → snake_case (агенты путаются с
- * соседним create_info_request); (б) пишет mcp_call outcome=error при issues.
- * Дублей с withMcpCall нет: schema-failure → handler не вызывается.
- * jsonSchema делегируется zod-схеме — tools/list не меняется.
- */
 const wrapInputSchema = (name: string, inner: unknown, baseDir: string): unknown => {
   const std = (
     inner as {
@@ -136,26 +105,12 @@ const wrapInputSchema = (name: string, inner: unknown, baseDir: string): unknown
       version: 1,
       vendor: 'mister-wolf',
       validate: async (value: unknown): Promise<unknown> => {
+        const startedAt = performance.now();
         const normalized = name === 'add' ? normalizeAddInputKeys(value) : value;
         const result = await std.validate(normalized);
         const issues = (result as { issues?: unknown[] } | null | undefined)?.issues;
         if (Array.isArray(issues) && issues.length > 0) {
-          try {
-            appendMcpCallSignal(baseDir, {
-              tool: name,
-              outcome: 'error',
-              durationMs: 0,
-              detail: enrichDetail(name, normalized),
-              error: {
-                message: issues
-                  .map((i) => String((i as { message?: unknown }).message ?? ''))
-                  .join('; ')
-                  .slice(0, 200),
-              },
-            });
-          } catch {
-            // телеметрия не должна ломать валидацию
-          }
+          recordCallMetrics(baseDir, 'mcp', name, 'error', performance.now() - startedAt);
         }
         return result;
       },
@@ -173,69 +128,17 @@ export function registerMemoryTools(
   // sqlite-индексом (deps.index), журнал атрибуции/подавлений — постоянный
   // append-only JSONL вне кэша (тот же носитель, что CLI call/brief/contradict).
   const noteLog = new JsonlMicroNoteDeliveryLog(baseDir);
-  // P1 D5: телеметрия mcp_call вокруг каждого handler'а. Дешёвая: appendMcpCallSignal
-  // с signalKey(mcp_call) = null → без reparse лога; сбой телеметрии не ломает вызов.
-  // Волна 0 0.1: обогащение detail по инструменту (args_summary/memory_id/memory_ids,
-  // error.message/code + error_class_id — см. appendMcpCallSignal).
-  const withMcpCall = (
-    name: string,
-    handler: (input: unknown) => Promise<unknown>
-  ): ((input: unknown) => Promise<unknown>) => {
-    const record = (
-      outcome: 'ok' | 'error',
-      startedAt: number,
-      input: unknown,
-      error?: unknown,
-      extraDetail?: Record<string, unknown>
-    ): void => {
-      try {
-        appendMcpCallSignal(baseDir, {
-          tool: name,
-          outcome,
-          durationMs: Date.now() - startedAt,
-          detail: { ...enrichDetail(name, input), ...extraDetail },
-          ...(error !== undefined
-            ? {
-                error: {
-                  message: error instanceof Error ? error.message : String(error),
-                  code:
-                    typeof (error as { code?: unknown })?.code === 'string'
-                      ? (error as { code: string }).code
-                      : undefined,
-                },
-              }
-            : {}),
-        });
-      } catch {
-        // телеметрия не должна ломать вызов
-      }
-    };
-    return async (input: unknown) => {
-      const startedAt = Date.now();
-      try {
-        const result = await handler(input);
-        // search: id найденных объектов — из owned-формата текста `${id} [${type}] ${title}`;
-        // непарсящиеся строки молча пропускаются
-        let extra: Record<string, unknown> | undefined;
-        if (name === 'search') {
-          const text = (result as { content?: Array<{ text?: string }> })?.content?.[0]?.text;
-          if (typeof text === 'string') {
-            extra = {
-              memory_ids: text
-                .split('\n')
-                .map((l) => l.match(/^([\w-]+) \[/)?.[1])
-                .filter(Boolean)
-                .slice(0, 10),
-            };
-          }
-        }
-        record('ok', startedAt, input, undefined, extra);
-        return result;
-      } catch (err) {
-        record('error', startedAt, input, err);
-        throw err;
-      }
-    };
+  const withMcpCall = (name: string, handler: (input: unknown) => Promise<unknown>) => async (input: unknown) => {
+    const startedAt = performance.now();
+    let outcome: 'ok' | 'error' = 'ok';
+    try {
+      return await handler(input);
+    } catch (error) {
+      outcome = 'error';
+      throw error;
+    } finally {
+      recordCallMetrics(baseDir, 'mcp', name, outcome, performance.now() - startedAt);
+    }
   };
 
   const registered: string[] = [];
@@ -280,19 +183,6 @@ export function registerMemoryTools(
         includeSuperseded?: boolean;
       };
       const results = await searchMemory({ index: deps.index }, args);
-      // P2 D1: авто-писатель memory_stage(retrieved); сбой телеметрии не ломает вызов
-      if (results.length > 0) {
-        try {
-          appendMemoryStageSignal(baseDir, {
-            stage: 'retrieved',
-            memoryIds: results.map((r) => r.object.id),
-            actor: 'system:wolf',
-            sessionId: resolveSessionId(),
-          });
-        } catch {
-          // телеметрия не должна ломать вызов
-        }
-      }
       const text = results.map((r) => `${r.object.id} [${r.object.type}] ${r.object.title}`).join('\n');
       return { content: [{ type: 'text' as const, text: text || 'No results.' }] };
     }
@@ -309,17 +199,6 @@ export function registerMemoryTools(
       const object = await getMemoryObject(deps.store, args.id);
       if (!object) {
         return { content: [{ type: 'text' as const, text: `Memory object not found: ${args.id}` }] };
-      }
-      // P2 D1: объект найден → retrieved; not found → событие НЕ пишется
-      try {
-        appendMemoryStageSignal(baseDir, {
-          stage: 'retrieved',
-          memoryIds: [object.id],
-          actor: 'system:wolf',
-          sessionId: resolveSessionId(),
-        });
-      } catch {
-        // телеметрия не должна ломать вызов
       }
       return { content: [{ type: 'text' as const, text: JSON.stringify(object, null, 2) }] };
     }
@@ -549,19 +428,6 @@ export function registerMemoryTools(
       const brief = await generateAgentBrief({ ...deps, noteLog }, baseDir, scanResult.snapshot, {
         microNotes: { context: { projectId: deps.memoryRoot, version: getWolfVersion() } },
       });
-      // P2 D1: бриф реально инъекцировал объекты → injected
-      if (brief.injectedIds.length > 0) {
-        try {
-          appendMemoryStageSignal(baseDir, {
-            stage: 'injected',
-            memoryIds: brief.injectedIds,
-            actor: 'system:wolf',
-            sessionId: resolveSessionId(),
-          });
-        } catch {
-          // телеметрия не должна ломать вызов
-        }
-      }
       return { content: [{ type: 'text' as const, text: brief.content }] };
     }
   );

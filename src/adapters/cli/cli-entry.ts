@@ -377,8 +377,8 @@ export const COMMANDS: CommandSpec[] = [
   },
   {
     name: 'usage',
-    description: 'Import OpenCode session usage into the signal log',
-    usage: 'import [options]',
+    description: 'Report OpenCode session usage without copying raw turns',
+    usage: 'report [options]',
     load: () => import('./commands/usage.js').then((m) => m.usageCommand()),
   },
   {

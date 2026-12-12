@@ -98,7 +98,7 @@ wolf validate --fix  # + карантин битых
 | unknown field       | в сообщении список valid fields для этого типа; per-type поля snake_case: `expected_answer`, `detour_reason`, `current_state`, `next_steps`, … |
 | unrecognized key    | camelCase-ключ вида `expectedAnswer` больше НЕ ошибка — `add` принимает обе формы; канонична snake_case                                        |
 
-**Посмотреть свои ошибки:** файл `.wolf/metrics/session-metrics.jsonl`, фильтр `event=mcp_call`, `tool_name=add`, `outcome=error`; либо готовые метрики:
+**Посмотреть ошибки:** при включённом сборе статистики отчёт показывает число ошибок по командам:
 
 ```bash
 wolf analytics --view acceptance

@@ -526,7 +526,7 @@ Wrapper and plugin authors can write v2 events into the signal log (`.wolf/metri
 
 **role_level follows the actor convention**: L0 — coordinator (dispatch and acceptance; the human owner sits here at acceptance), L1 — lead/reviewer, L2 — worker/executor. Default: omit the field.
 
-**`WOLF_SESSION` ties the auto-writers to the session**: the automatic `memory_stage` writers (`wolf search`/`get` → `retrieved`, `wolf brief`/`call` → `injected`) take the session id from the `WOLF_SESSION` env var — the symmetric twin of `WOLF_ACTOR`. A harness that exports `WOLF_SESSION` when an agent session starts gets its `injected` events joined with `task_evaluated` by `session_id`, so attribution sees auto-path injections; without the env a CLI invocation creates a `cli-<uuid>` identity. Separate unlinked calls do not become one logical session automatically. MCP analytics remains available, while its events use null session identity; see [Harness integration](/guide/harness-integration).
+**Session identity.** Historical analytics joins existing events by `session_id`. Wolf 3.7 call metrics store daily aggregates without session IDs. See [Telemetry](/guide/telemetry).
 
 Mechanics: append via `appendSignal(baseDir, event)` (or append a JSON line + `\n`); unknown fields are stripped by the Zod schema on read, records without `schema_version` are read as v1. Duplicate `event_id`s are deduplicated by analytics (first copy wins, repeats surface as `duplicateEventRatePct`). A telemetry failure must never break the wrapped call — keep it in try/catch.
 

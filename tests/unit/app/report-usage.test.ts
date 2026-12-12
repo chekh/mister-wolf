@@ -4,7 +4,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import Database from 'better-sqlite3';
 import { afterAll, describe, expect, it } from 'vitest';
-import { importUsage } from '../../../src/app/use-cases/import-usage.js';
+import { reportUsage } from '../../../src/app/use-cases/report-usage.js';
 import { metricsLogPath, readSignalLog } from '../../../src/adapters/fs/session-metrics-log.js';
 import { metricsDir } from '../../../src/adapters/fs/project-paths.js';
 
@@ -84,72 +84,33 @@ const TWO_RUNS: TurnRow[] = [
   { id: 'msg_b', sessionId: 'ses_b', created: 2000, completed: 2600, retry: 1 },
 ];
 
-describe('importUsage', () => {
-  it('appends completed turns as run events and is idempotent on repeat', () => {
-    const baseDir = tempDir('wolf-usage-base-');
+describe('reportUsage', () => {
+  it('reports the same totals on repeat without changing the source', () => {
     const dbPath = sourceDb(TWO_RUNS);
     const sourceHash = sha256(dbPath);
-
-    const first = importUsage(baseDir, { dbPath, ...WINDOW });
-    expect(first.appended).toBe(2);
-    expect(first.duplicate).toBe(0);
-    expect(first.skippedIncomplete).toBe(0);
-
-    const events = readSignalLog(baseDir).events.filter((event) => event.event === 'run');
-    expect(events).toHaveLength(2);
-    expect(events[0]?.event_id).toBeTruthy();
-    expect(events[0]?.tokens).toEqual({ input: 10, output: 5, cache_read: 2 });
-    expect(events[0]?.weighted).toBe(10 + 0.1 * 2 + 5 * 5);
+    const first = reportUsage({ dbPath, ...WINDOW });
+    expect(first).toMatchObject({ completed: 2, skippedIncomplete: 0 });
     expect(first.runs).toHaveLength(2);
     expect(first.runs.map((run) => run.attempts)).toEqual([[1], [1]]);
-
-    const contentAfterFirst = readFileSync(metricsLogPath(baseDir), 'utf-8');
-    const second = importUsage(baseDir, { dbPath, ...WINDOW });
-    expect(second.appended).toBe(0);
-    expect(second.duplicate).toBe(2);
-    expect(readFileSync(metricsLogPath(baseDir), 'utf-8')).toBe(contentAfterFirst);
-    expect(second.runs).toHaveLength(2);
-    // NFR-03: импорт не меняет файл источника
+    expect(first.runs[0]?.tokens).toEqual({ input: 10, output: 5, cacheRead: 2 });
+    expect(reportUsage({ dbPath, ...WINDOW })).toEqual(first);
     expect(sha256(dbPath)).toBe(sourceHash);
   });
 
-  it('counts unfinished turns as skipped and writes nothing on dry run', () => {
-    const baseDir = tempDir('wolf-usage-base-');
-    const dbPath = sourceDb([
-      { id: 'msg_done', sessionId: 'ses_a', created: 1000, completed: 1500 },
-      { id: 'msg_unfinished', sessionId: 'ses_a', created: 2000, completed: null },
-    ]);
-
-    const dry = importUsage(baseDir, { dbPath, ...WINDOW, dryRun: true });
-    expect(dry.appended).toBe(1);
-    expect(dry.skippedIncomplete).toBe(1);
-    expect(readSignalLog(baseDir).totalLines).toBe(0);
-
-    const real = importUsage(baseDir, { dbPath, ...WINDOW });
-    expect(real.appended).toBe(1);
-    expect(real.skippedIncomplete).toBe(1);
-    expect(readSignalLog(baseDir).totalLines).toBe(1);
-  });
-
   it('does not import turns that only have a streamed timestamp', () => {
-    const baseDir = tempDir('wolf-usage-base-');
     const dbPath = sourceDb([
       { id: 'msg_streamed', sessionId: 'ses_a', created: 1000, completed: null, streamed: true },
     ]);
 
-    const result = importUsage(baseDir, { dbPath, ...WINDOW });
-    expect(result.appended).toBe(0);
+    const result = reportUsage({ dbPath, ...WINDOW });
+    expect(result.completed).toBe(0);
     expect(result.skippedIncomplete).toBe(1);
-    expect(readSignalLog(baseDir).totalLines).toBe(0);
   });
 
   it('applies the session task map and reports unknowns plus source limitations', () => {
-    const baseDir = tempDir('wolf-usage-base-');
     const dbPath = sourceDb([{ id: 'msg_a', sessionId: 'ses_a', created: 1000, completed: 1500 }]);
 
-    const result = importUsage(baseDir, { dbPath, ...WINDOW, taskMap: { ses_a: 'T-1' } });
-    const event = readSignalLog(baseDir).events.find((item) => item.event === 'run');
-    expect(event?.task_id).toBe('T-1');
+    const result = reportUsage({ dbPath, ...WINDOW, taskMap: { ses_a: 'T-1' } });
     expect(result.runs[0]?.taskId).toBe('T-1');
     // retry в источнике отсутствует → attempt неизвестен, а не 0
     expect(result.runs[0]?.unknowns).toContain('attempt-unknown');
@@ -163,12 +124,12 @@ describe('importUsage', () => {
     writeFileSync(metricsLogPath(baseDir), fixture);
 
     const dbPath = sourceDb([{ id: 'msg_a', sessionId: 'ses_a', created: 1000, completed: 1500 }]);
-    const result = importUsage(baseDir, { dbPath, ...WINDOW });
+    const result = reportUsage({ dbPath, ...WINDOW });
 
-    expect(result.appended).toBe(1);
+    expect(result.completed).toBe(1);
     const log = readSignalLog(baseDir);
     expect(log.malformedLines).toBe(1);
     expect(log.events.filter((event) => event.session_id === 's-v1' || event.session_id === 's-v1b')).toHaveLength(2);
-    expect(readFileSync(metricsLogPath(baseDir), 'utf-8').startsWith(fixture)).toBe(true);
+    expect(readFileSync(metricsLogPath(baseDir), 'utf-8')).toBe(fixture);
   });
 });

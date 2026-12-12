@@ -511,12 +511,44 @@ function finiteNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
+interface ComplaintRecord {
+  objectId?: string;
+  ts: string;
+  actor: string;
+  about: string;
+}
+
+function readComplaints(objects: MemoryObject[], signals: SignalEvent[]): ComplaintRecord[] {
+  const complaints = objects.filter((object) => object.type === 'complaint');
+  const ids = new Set(complaints.map((object) => object.id));
+  const rows: ComplaintRecord[] = complaints.map((object) => ({
+    objectId: object.id,
+    ts: object.created_at,
+    actor: object.created_by,
+    about: String(object.about ?? ''),
+  }));
+  for (const signal of signals) {
+    if (signal.event !== 'complaint') continue;
+    const value = signal.detail?.object_id;
+    const objectId = typeof value === 'string' ? value : undefined;
+    if (objectId !== undefined && ids.has(objectId)) continue;
+    rows.push({
+      objectId,
+      ts: signal.ts,
+      actor: signal.orchestration.actor,
+      about: String(signal.detail?.about ?? ''),
+    });
+  }
+  return rows;
+}
+
 /** Memory ledger (Q1/Q2): per-object след использования + lifecycle-класс D7.
  * (funnel/attribution добавляет вызов buildAnalyticsReport — P2 D4.) */
 function buildMemoryLedger(
   objects: MemoryObject[],
   events: MemoryEvent[],
   signals: SignalEvent[],
+  complaintRecords: ComplaintRecord[],
   now: Date,
   t: LifecycleThresholds
 ): { rows: MemoryLedgerRow[]; garbage: GarbageStats } {
@@ -553,12 +585,12 @@ function buildMemoryLedger(
         bump(ev.timestamp);
       }
     }
-    // жалобы: complaint-сигналы по detail.object_id
+    // Complaint objects are authoritative, with historic signals as a fallback.
     let complaints = 0;
-    for (const s of signals) {
-      if (s.event === 'complaint' && s.detail?.object_id === o.id) {
+    for (const complaint of complaintRecords) {
+      if (complaint.objectId === o.id) {
         complaints += 1;
-        bump(s.ts);
+        bump(complaint.ts);
       }
     }
     // у tool-объектов last_used_at пишется использованием (ToolFields)
@@ -1443,7 +1475,8 @@ function buildAgents(
   signals: SignalEvent[],
   objects: MemoryObject[],
   pricing: PricingTable | undefined,
-  acceptedByAgent: Map<string, number>
+  acceptedByAgent: Map<string, number>,
+  complaints: ComplaintRecord[]
 ): AgentLedgerRow[] {
   const AGENT_PREFIX = 'agent:';
   interface AgentAcc {
@@ -1496,11 +1529,10 @@ function buildAgents(
       const cost = runCostUsd(ev.tokens, pricing, ev.gen_ai.modelID);
       if (cost !== null) r.cost = (r.cost ?? 0) + cost;
     }
-    if (ev.event === 'complaint') {
-      const actor = ev.orchestration.actor;
-      if (actor.startsWith(`${AGENT_PREFIX}`) && actor.length > AGENT_PREFIX.length) {
-        rowOf(actor.slice(AGENT_PREFIX.length)).complaintsBy += 1;
-      }
+  }
+  for (const { actor } of complaints) {
+    if (actor.startsWith(AGENT_PREFIX) && actor.length > AGENT_PREFIX.length) {
+      rowOf(actor.slice(AGENT_PREFIX.length)).complaintsBy += 1;
     }
   }
   // tool-ошибки по агенту — только для существующих строк (строки создают run/complaint-actor)
@@ -1510,9 +1542,7 @@ function buildAgents(
     }
   }
   // проход 2: жалобы НА агента — detail.about содержит имя
-  for (const ev of signals) {
-    if (ev.event !== 'complaint') continue;
-    const about = String(ev.detail?.about ?? '');
+  for (const { about } of complaints) {
     if (about === '') continue;
     for (const name of acc.keys()) {
       if (about.includes(name)) acc.get(name)!.complaintsAbout += 1;
@@ -1653,7 +1683,7 @@ function buildAggregationDecay(
  * затухание класса агрегатов (2.14 §7.4). */
 function buildSteward(
   events: MemoryEvent[],
-  signals: SignalEvent[],
+  complaints: ComplaintRecord[],
   objects: MemoryObject[],
   now: Date,
   weeks: number,
@@ -1680,8 +1710,7 @@ function buildSteward(
   }
 
   // жалобная воронка
-  const complaints = signals.filter((s) => s.event === 'complaint' && weekTotal.has(mondayOf(s.ts)));
-  const filed = complaints.length;
+  const filed = complaints.filter(({ ts }) => weekTotal.has(mondayOf(ts))).length;
   let resolved = 0;
   let rejected = 0;
   for (const ev of events) {
@@ -1693,12 +1722,10 @@ function buildSteward(
   }
   // время жизни: resolved-событие − первый complaint по тому же id (в часах)
   const firstComplaintById = new Map<string, string>();
-  for (const s of signals) {
-    if (s.event !== 'complaint') continue;
-    const id = s.detail?.object_id;
-    if (typeof id !== 'string') continue;
-    const cur = firstComplaintById.get(id);
-    if (cur === undefined || s.ts < cur) firstComplaintById.set(id, s.ts);
+  for (const { objectId, ts } of complaints) {
+    if (objectId === undefined) continue;
+    const first = firstComplaintById.get(objectId);
+    if (first === undefined || ts < first) firstComplaintById.set(objectId, ts);
   }
   const lifetimes: number[] = [];
   for (const ev of events) {
@@ -1720,13 +1747,11 @@ function buildSteward(
 
   // рецидивы: ≥2 жалобы на объект И update по нему строго между первой и последней жалобой
   const complaintTsById = new Map<string, string[]>();
-  for (const s of signals) {
-    if (s.event !== 'complaint') continue;
-    const id = s.detail?.object_id;
-    if (typeof id !== 'string') continue;
-    const arr = complaintTsById.get(id) ?? [];
-    arr.push(s.ts);
-    complaintTsById.set(id, arr);
+  for (const { objectId, ts } of complaints) {
+    if (objectId === undefined) continue;
+    const times = complaintTsById.get(objectId) ?? [];
+    times.push(ts);
+    complaintTsById.set(objectId, times);
   }
   const updateTsById = new Map<string, string[]>();
   for (const ev of events) {
@@ -2074,8 +2099,9 @@ export async function buildAnalyticsReport(deps: AnalyticsDeps, input: Analytics
     signals.push(s);
   }
 
+  const complaints = readComplaints(allObjects, signals);
   const memory = {
-    ...buildMemoryLedger(allObjects, events, signals, now, thresholds),
+    ...buildMemoryLedger(allObjects, events, signals, complaints, now, thresholds),
     // P2 D4: воронка added→applied + атрибуция accepted-вердиктов к инъекциям
     funnel: buildLifecycleFunnel(allObjects.length, signals),
     attribution: buildAttribution(signals),
@@ -2097,11 +2123,11 @@ export async function buildAnalyticsReport(deps: AnalyticsDeps, input: Analytics
   const weeklyActivity = buildWeeklyActivity(events, signals, now, weeks);
   const outliers = buildOutliers(runEntries, input.pricing, input.topOutliers ?? 10);
   const acceptance = buildAcceptance(signals, input.routerLog, now, input.signalLogStats?.malformedLines ?? 0);
-  const agents = buildAgents(signals, allObjects, input.pricing, acceptance.acceptedByAgent);
+  const agents = buildAgents(signals, allObjects, input.pricing, acceptance.acceptedByAgent, complaints);
   // 2.14 §7.4: рёбра aggregates для метрики затухания (IO здесь — buildSteward чистый;
   // прецедент filtered-list — buildCouncils)
   const aggregationEdges = await deps.relations.list({ predicate: 'aggregates' });
-  const steward = buildSteward(events, signals, allObjects, now, weeks, aggregationEdges);
+  const steward = buildSteward(events, complaints, allObjects, now, weeks, aggregationEdges);
   const readiness = buildReadiness(signals);
   const councils = await buildCouncils(allObjects, deps.relations, now, weeks);
   const coordination = buildCoordination(signals, events); // P2 D5

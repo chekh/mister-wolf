@@ -4,7 +4,6 @@ import { addMemoryObject } from '../../../app/use-cases/add-memory-object.js';
 import { recordRelation } from '../../../app/use-cases/record-relation.js';
 import { createCliContainer } from '../../../bootstrap/container.js';
 import { resolveCreatedBy } from '../../../domain/actor.js';
-import { appendComplaintSignal } from '../../../adapters/fs/session-metrics-log.js';
 import { UserFacingError } from '../../../domain/errors.js';
 import {
   COMPLAINT_KINDS,
@@ -85,13 +84,6 @@ export function memoryComplainCommand(baseDir: string = safeCwd(), env: NodeJS.P
       const id = result.object.id;
       // Адресат — agent-id, skill:<имя> или mem-id; обе формы допустимы как object.
       await recordRelation({ relations, idGen, lock }, now, id, 'complain', options.about, 'manual');
-      // Ф20 (б): hot-signal Стюарду; текст сигнала — evidence (спека §4.2)
-      appendComplaintSignal(baseDir, {
-        about: options.about,
-        text: evidence,
-        actor: resolveCreatedBy(options.createdBy),
-        objectId: id,
-      });
       // kind — отдельной строкой: существующие парсеры id читают split(': ')[1]
       console.log(`Complaint recorded: ${id}`);
       console.log(`Complaint kind: ${kind ?? '—'}`);

@@ -1,16 +1,12 @@
-// tests/unit/adapters/cli/memory-call.test.ts
-// Волна 0 0.1: `wolf call` — обрезка delivery.detail.target до 200 симв,
-// detail.injection_bytes и CLI-обёртка withCliCall (mcp_call, actor=user:cli).
-// vitest-воркеры не поддерживают process.chdir — мокаем cwd (паттерн D12/Q11).
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import yaml from 'js-yaml';
 import { readSignals } from '../../../../src/adapters/fs/session-metrics-log.js';
-import { createCliContainer } from '../../../../src/bootstrap/container.js';
+import { readCallMetrics } from '../../../../src/adapters/sqlite/call-metrics.js';
 
-describe('волна 0 0.1: `wolf call` — target≤200, injection_bytes, withCliCall', () => {
+describe('wolf call delivery and telemetry', () => {
   let dir: string;
   let cwdMock: ReturnType<typeof vi.spyOn>;
 
@@ -53,18 +49,17 @@ describe('волна 0 0.1: `wolf call` — target≤200, injection_bytes, withC
     return fm.id;
   }
 
-  it('target длиннее 200 симв обрезается до 200; injection_bytes — число > 0', async () => {
+  it('delivers memory with collection off and writes no raw signals', async () => {
     await seedInjection('waveprobe');
-    const { memoryCallCommand } = await import('../../../../src/adapters/cli/commands/memory-call.js');
-    const longTopic = `waveprobe ${'п'.repeat(250)}`;
-    await memoryCallCommand().exitOverride().parseAsync(['call', '--for', longTopic], { from: 'user' });
-
-    const deliveries = readSignals(dir).filter((e) => e.event === 'delivery');
-    expect(deliveries.length).toBeGreaterThan(0);
-    for (const d of deliveries) {
-      expect((d.detail?.target as string).length).toBe(200);
-      expect(typeof d.detail?.injection_bytes).toBe('number');
-      expect(d.detail?.injection_bytes as number).toBeGreaterThan(0);
+    const output = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      const { memoryCallCommand } = await import('../../../../src/adapters/cli/commands/memory-call.js');
+      await memoryCallCommand().exitOverride().parseAsync(['call', '--for', 'waveprobe'], { from: 'user' });
+      expect(output.mock.calls.flat().join(' ')).toContain('w0 probe injection');
+      expect(readSignals(dir)).toEqual([]);
+      expect(readCallMetrics(dir)).toMatchObject({ collecting: false, rows: [] });
+    } finally {
+      output.mockRestore();
     }
   });
 
@@ -90,33 +85,19 @@ describe('волна 0 0.1: `wolf call` — target≤200, injection_bytes, withC
     expect(undef.blocks[0]).not.toContain('\x1b[');
   });
 
-  it('withCliCall: mcp_call с tool_name=call, actor=user:cli, detail.cli_command=call, outcome=ok', async () => {
+  it('aggregates an opted-in call and a failed get without raw signals', async () => {
     await seedInjection('waveprobe');
+    writeFileSync(join(dir, '.wolf', 'config.yaml'), 'analytics:\n  collect: true\n');
     const { memoryCallCommand } = await import('../../../../src/adapters/cli/commands/memory-call.js');
-    await memoryCallCommand().exitOverride().parseAsync(['call', '--for', 'waveprobe'], { from: 'user' });
-
-    const calls = readSignals(dir).filter((e) => e.event === 'mcp_call');
-    expect(calls).toHaveLength(1);
-    const ev = calls[0];
-    expect(ev.tool_name).toBe('call');
-    expect(ev.outcome).toBe('ok');
-    expect(ev.orchestration.actor).toBe('user:cli');
-    expect(ev.detail?.cli_command).toBe('call');
-    expect(ev.detail?.method).toBe('call');
-    expect(typeof ev.detail?.wolf_version).toBe('string');
-  });
-
-  it('withCliCall error-ветка: outcome=error, detail.error.message/error_class_id, rethrow', async () => {
-    // get несуществующего id → UserFacingError из action → error-сигнал + rethrow
     const { memoryGetCommand } = await import('../../../../src/adapters/cli/commands/memory-get.js');
+    await memoryCallCommand().exitOverride().parseAsync(['call', '--for', 'waveprobe'], { from: 'user' });
     await expect(memoryGetCommand().exitOverride().parseAsync(['mem_nope'], { from: 'user' })).rejects.toThrow(
       /Memory object not found: mem_nope/
     );
-    const calls = readSignals(dir).filter((e) => e.event === 'mcp_call');
-    expect(calls).toHaveLength(1);
-    expect(calls[0]?.outcome).toBe('error');
-    expect(calls[0]?.detail?.memory_id).toBe('mem_nope');
-    expect((calls[0]?.detail?.error as { message?: string }).message).toContain('Memory object not found');
-    expect(typeof calls[0]?.detail?.error_class_id).toBe('string');
+    expect(readSignals(dir)).toEqual([]);
+    expect(readCallMetrics(dir).rows).toMatchObject([
+      { channel: 'cli', command: 'call', calls: 1, errors: 0 },
+      { channel: 'cli', command: 'get', calls: 1, errors: 1 },
+    ]);
   });
 });

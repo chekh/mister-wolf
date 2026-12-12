@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { readFileSync, rmSync, writeFileSync } from 'fs';
 import { join } from 'path';
+import { loadSessionRegistry } from '../../src/adapters/fs/session-delivery-registry.js';
 import { ensureBuilt, runCli, tmpProject, writeLegacyInjection } from './helpers.js';
 
 describe('clean session repairs memory and call injects the fix', () => {
@@ -136,19 +137,6 @@ describe('P108: session delivery dedup (same WOLF_SESSION)', () => {
     return dir;
   }
 
-  /** delivery-строки metrics-лога с нашим id в конкретной сессии (repeat-streak-факт). */
-  function deliveryLines(dir: string, sessionId: string): string[] {
-    const log = join(dir, '.wolf', 'metrics', 'session-metrics.jsonl');
-    return readFileSync(log, 'utf8')
-      .split('\n')
-      .filter(
-        (l) =>
-          l.includes('"event":"delivery"') &&
-          l.includes(`"session_id":"${sessionId}"`) &&
-          l.includes(`"name":"${INJ_ID}"`)
-      );
-  }
-
   it('second call in the same session skips delivered id and explains the emptiness', () => {
     const dir = seedDedupProject();
     const env = { WOLF_SESSION: 'opc-e2e-dedup-1' };
@@ -156,7 +144,8 @@ describe('P108: session delivery dedup (same WOLF_SESSION)', () => {
     const first = runCli(['call', '--for', 'get'], dir, env);
     expect(first.status).toBe(0);
     expect(first.stdout).toContain(INJ_ID);
-    expect(deliveryLines(dir, 'opc-e2e-dedup-1')).toHaveLength(1);
+    const delivered = loadSessionRegistry(dir, env.WOLF_SESSION);
+    expect(delivered.delivered[INJ_ID]).toBeDefined();
 
     const second = runCli(['call', '--for', 'get'], dir, env);
     expect(second.status).toBe(0);
@@ -164,8 +153,7 @@ describe('P108: session delivery dedup (same WOLF_SESSION)', () => {
     expect(second.stdout).not.toContain(`source: ${INJ_ID}`);
     expect(second.stdout).toContain('[wolf] 1 ');
     expect(second.stdout).toContain('\u0434\u0435\u0434\u0443\u043f\u043b\u0438\u043a\u0430\u0446\u0438\u044f'); // "дедупликация"
-    // delivery-сигналы не дублируются
-    expect(deliveryLines(dir, 'opc-e2e-dedup-1')).toHaveLength(1);
+    expect(loadSessionRegistry(dir, env.WOLF_SESSION)).toEqual(delivered);
   });
 
   it('changed record body (new title) is delivered again in the same session', () => {
@@ -173,6 +161,8 @@ describe('P108: session delivery dedup (same WOLF_SESSION)', () => {
     const env = { WOLF_SESSION: 'opc-e2e-dedup-2' };
     expect(runCli(['call', '--for', 'get'], dir, env).stdout).toContain(INJ_ID);
 
+    const firstChecksum = loadSessionRegistry(dir, env.WOLF_SESSION).delivered[INJ_ID];
+    expect(firstChecksum).toBeDefined();
     // перезапись .md с новым title → checksum блока меняется → повторная доставка
     const md = join(dir, '.wolf', 'memory', 'shared', 'calls', `${INJ_ID}.md`);
     const updated = readFileSync(md, 'utf8').replace(
@@ -184,7 +174,7 @@ describe('P108: session delivery dedup (same WOLF_SESSION)', () => {
     const again = runCli(['call', '--for', 'get'], dir, env);
     expect(again.status).toBe(0);
     expect(again.stdout).toContain('Dedup probe v2');
-    expect(deliveryLines(dir, 'opc-e2e-dedup-2')).toHaveLength(2);
+    expect(loadSessionRegistry(dir, env.WOLF_SESSION).delivered[INJ_ID]).not.toBe(firstChecksum);
   });
 
   it('fresh WOLF_SESSION gets full delivery', () => {
@@ -195,8 +185,8 @@ describe('P108: session delivery dedup (same WOLF_SESSION)', () => {
     expect(fresh.status).toBe(0);
     expect(fresh.stdout).toContain(INJ_ID);
     expect(fresh.stdout).not.toContain('[wolf] 1 ');
-    expect(deliveryLines(dir, 'opc-e2e-a')).toHaveLength(1);
-    expect(deliveryLines(dir, 'opc-e2e-b')).toHaveLength(1);
+    expect(loadSessionRegistry(dir, 'opc-e2e-a').delivered[INJ_ID]).toBeDefined();
+    expect(loadSessionRegistry(dir, 'opc-e2e-b').delivered[INJ_ID]).toBeDefined();
   });
 });
 

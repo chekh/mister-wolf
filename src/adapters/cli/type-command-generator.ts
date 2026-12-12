@@ -9,7 +9,6 @@ import {
 } from '../../domain/memory-types.js';
 import { runAddAction } from './commands/memory-add.js';
 import { runListAction } from './commands/memory-list.js';
-import { addArgsSummary } from '../fs/session-metrics-log.js';
 import { withCliCall } from './commands/with-cli-call.js';
 
 /**
@@ -123,13 +122,7 @@ function typeAddCommand(decl: MemoryTypeDeclaration, baseDir: string): Command {
           createdBy: options.createdBy as string | undefined,
           extraFields: extraFrom(options),
         }),
-      (options: Record<string, unknown>) => ({
-        args_summary: addArgsSummary({
-          type: decl.name,
-          title: options.title as string,
-          extra: extraFrom(options),
-        }),
-      })
+      baseDir
     )
   );
 }

@@ -75,13 +75,25 @@ describe('analytics + dashboard golden scenarios (spec 2026-09-03)', () => {
     expect(eff.status).toBe(0);
     expect(eff.stdout).toContain('delta vs');
 
-    // --- сценарий 3: analytics-представления (критерии 4-6), тот же dir
+    // A legacy copy of a canonical complaint must not count twice.
     for (let i = 1; i <= 3; i++) {
       const c = runCli(
         ['complain', '--about', 'skill:x', '--rule', 'r', '--proposal', 'p', '--text', `жалоба ${i}`],
         dir
       );
       expect(c.status).toBe(0);
+      if (i === 1) {
+        const id = /Complaint recorded: (\S+)/.exec(c.stdout)?.[1];
+        expect(id).toBeDefined();
+        appendSignalLine(dir, {
+          ts: new Date().toISOString(),
+          event: 'complaint',
+          session_id: null,
+          gen_ai: { modelID: null, agent: null },
+          orchestration: { task: null, actor: 'user:cli' },
+          detail: { object_id: id, about: 'skill:x' },
+        });
+      }
     }
 
     const memory = runCli(['analytics', '--view', 'memory', '--json'], dir);
@@ -115,7 +127,7 @@ describe('analytics + dashboard golden scenarios (spec 2026-09-03)', () => {
     const stewardPayload = JSON.parse(steward.stdout) as {
       steward: { complaintFunnel: { filed: number } };
     };
-    expect(stewardPayload.steward.complaintFunnel.filed).toBeGreaterThanOrEqual(3);
+    expect(stewardPayload.steward.complaintFunnel.filed).toBe(3);
 
     const councils = runCli(['analytics', '--view', 'councils', '--json'], dir);
     expect(councils.status).toBe(0);

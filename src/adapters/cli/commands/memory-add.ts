@@ -7,7 +7,6 @@ import { parseSetPairs } from '../../../domain/parse-set-pairs.js';
 import { resolveCreatedBy } from '../../../domain/actor.js';
 import { UserFacingError } from '../../../domain/errors.js';
 import type { MemoryObject } from '../../../domain/schemas/memory-object-schema.js';
-import { addArgsSummary } from '../../fs/session-metrics-log.js';
 import { withCliCall } from './with-cli-call.js';
 
 function collectSet(value: string, previous: string[]): string[] {
@@ -117,19 +116,5 @@ export function memoryAddCommand(baseDir: string = safeCwd()): Command {
       'Note facet (required for note; howto|pitfall|context|metric|history|legacy|constraint|proposal)'
     )
     .option('--created-by <actor>', 'Creator actor (default: env WOLF_ACTOR, else user:cli)')
-    .action(
-      withCliCall(
-        'add',
-        (options) => runAddAction(baseDir, options),
-        // волна 0 0.1: args_summary в mcp_call-сигнал (body не попадает);
-        // extra_keys — из --set пар (парсинг дублируется дёшево, телеметрия в try/catch обёртки)
-        (options) => ({
-          args_summary: addArgsSummary({
-            type: options.type,
-            title: options.title,
-            extra: parseSetPairs(options.set as string[], options.type),
-          }),
-        })
-      )
-    );
+    .action(withCliCall('add', (options) => runAddAction(baseDir, options), baseDir));
 }

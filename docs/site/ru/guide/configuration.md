@@ -96,7 +96,7 @@ wolf taxonomy sync   # перезаписать .wolf/config.yaml: проект�
 │   └── quarantine/        # карантин битых объектов (wolf validate --fix)
 ├── cache/index.sqlite     # FTS-индекс поиска
 ├── cache/sessions/        # лениво; реестры доставок по сессиям (дедупликация), GC после 7 дней
-├── metrics/               # session-metrics.jsonl, patterns.jsonl, signal-counts.json (derived-счётчики) — сигнальный лог
+├── metrics/               # дневная статистика вызовов и исторические записи
 ├── thinking/              # последовательности мышления
 ├── tools/                 # тела скриптов tool-объектов
 ├── backup/<ts>/           # бэкапы (wolf init --recreate)

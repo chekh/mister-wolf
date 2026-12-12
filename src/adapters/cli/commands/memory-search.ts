@@ -2,8 +2,6 @@ import { Command } from 'commander';
 import { searchMemory } from '../../../app/use-cases/search-memory.js';
 import { createCliContainer } from '../../../bootstrap/container.js';
 import { FTS_COLUMNS } from '../../sqlite/sqlite-search-index.js';
-import { appendMemoryStageSignal } from '../../fs/session-metrics-log.js';
-import { resolveCreatedBy, resolveSessionId } from '../../../domain/actor.js';
 import { DEFAULT_CHARACTER_FACETS, type MemoryTypeDeclaration } from '../../../domain/memory-types.js';
 import { colorsEnabled, highlightFacet } from '../../../domain/facet-colors.js';
 import { UserFacingError } from '../../../domain/errors.js';
@@ -58,19 +56,6 @@ export function memorySearchCommand(): Command {
             includeSuperseded: !options.hideSuperseded,
           }
         );
-        // P2 D1: авто-писатель memory_stage(retrieved); сбой телеметрии не ломает поиск
-        if (results.length > 0) {
-          try {
-            appendMemoryStageSignal(process.cwd(), {
-              stage: 'retrieved',
-              memoryIds: results.map((r) => r.object.id),
-              actor: resolveCreatedBy(undefined),
-              sessionId: resolveSessionId(),
-            });
-          } catch {
-            // телеметрия не должна ломать основной поток
-          }
-        }
         // P212 (2.13 §5.3в): решение о цвете — один раз на вывод (pipe/NO_COLOR → плоско)
         const colored = colorsEnabled(process.stdout, process.env);
         for (const result of results) {
