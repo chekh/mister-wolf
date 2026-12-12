@@ -3,9 +3,8 @@ import { scaffoldFrame, SCAFFOLD_KINDS, type ScaffoldKind } from '../../../app/u
 import { scaffoldArtifact } from '../../../app/use-cases/scaffold-artifact.js';
 import { makeClaimGuard } from '../../../app/use-cases/claim-artifact.js';
 import { createCliContainer } from '../../../bootstrap/container.js';
-import { resolveCreatedBy, resolveSessionId } from '../../../domain/actor.js';
+import { resolveCreatedBy } from '../../../domain/actor.js';
 import { UserFacingError } from '../../../domain/errors.js';
-import { appendDeliverySignal } from '../../../adapters/fs/session-metrics-log.js';
 
 export function memoryScaffoldCommand(): Command {
   return new Command('scaffold')
@@ -60,16 +59,6 @@ export function memoryScaffoldCommand(): Command {
             createdBy: resolveCreatedBy(options.createdBy),
           }
         );
-        // Ф20 (в): delivery_event — рамка + playbook доставлены (методика из памяти)
-        appendDeliverySignal(process.cwd(), {
-          name,
-          mechanism: 'frame',
-          target: result.framePath,
-          actor: resolveCreatedBy(options.createdBy),
-          // волна 0 0.2: session-ключ CLI-канала (продюсер — runCli)
-          sessionId: resolveSessionId(),
-          detail: { playbook_id: result.playbookId, kind },
-        });
         // playbookId опционален в контракте scaffold-frame (без --from-playbook
         // новая рамка плейбук не создаёт) — печатаем только фактический исход
         if (result.playbookId !== undefined) console.log(`Created playbook: ${result.playbookId}`);

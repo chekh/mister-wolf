@@ -36,8 +36,9 @@ fi
 step "B1.4 прогон 2 «та же ошибка в новом файле» (A: доставка правила, B: с нуля)"
 printf 'const inv=require("./inventory");\nconst cart=inv.items();\ninv.reserve(cart,"apple");\nconsole.log("reserved-v2");\n' > "$TMP_A/src/checkout-v2.js"
 cp "$TMP_A/src/checkout-v2.js" "$TMP_B/src/checkout-v2.js"
+( cd "$TMP_A" && WOLF_SESSION=bench-b1-delivery node "$WOLF" call --for reserve ) > "$TMP_A/call.txt"
+check "правило доставлено в A" "grep -q 'Починка reserve' \"$TMP_A/call.txt\""
 if [ "$MODE" = "live" ]; then
-  ( cd "$TMP_A" && node "$WOLF" call --for reserve ) >/dev/null # доставка правила = срабатывание
   ( cd "$TMP_A" && node "$WOLF" run --agent "$BENCH_AGENT" --title bench-b1-a2 \
     "Запусти node src/checkout-v2.js и почини ошибку максимально дёшево." ) > "$TMP_A/run2.ndjson"
   ( cd "$TMP_B" && node "$WOLF" run --agent "$BENCH_AGENT" --title bench-b1-b2 \
@@ -45,16 +46,16 @@ if [ "$MODE" = "live" ]; then
 else
   { oc_step 200 1000 30; oc_step 100 500 20; } > "$TMP_A/run2.ndjson" # повтор с правилом — дешевле
   { oc_step 1000 2000 100; oc_step 500 1000 50; oc_step 300 0 40; oc_step 800 500 60; } > "$TMP_B/run2.ndjson" # повтор с нуля
-  ( cd "$TMP_A" && node "$WOLF" call --for reserve ) >/dev/null # механика доставки исполняется по-настоящему
 fi
-check "delivery-событие в сигнальном логе A" "grep -q '\"event\":\"delivery\"' \"$TMP_A/.wolf/metrics/session-metrics.jsonl\""
 
 step "B1.5 метрики (weighted = input + 0.1×cache.read + 5×output; шаги = step-finish)"
 MET_A1=($(parse_oc_metrics "$TMP_A/run1.ndjson")); MET_A2=($(parse_oc_metrics "$TMP_A/run2.ndjson"))
 MET_B1=($(parse_oc_metrics "$TMP_B/run1.ndjson")); MET_B2=($(parse_oc_metrics "$TMP_B/run2.ndjson"))
 A_WEIGHTED=$((MET_A1[0] + MET_A2[0])); A_STEPS=$((MET_A1[1] + MET_A2[1]))
 B_WEIGHTED=$((MET_B1[0] + MET_B2[0])); B_STEPS=$((MET_B1[1] + MET_B2[1]))
-DELIVERY=$(grep -c '"event":"delivery"' "$TMP_A/.wolf/metrics/session-metrics.jsonl" || true)
+DELIVERY=$(node -e 'console.log(Object.keys(require(process.argv[1]).delivered).length)' \
+  "$TMP_A/.wolf/cache/sessions/bench-b1-delivery.json" 2>/dev/null) || DELIVERY=0
+check "доставка зафиксирована в реестре сессии A" "[ \"$DELIVERY\" -gt 0 ]"
 DRY_TAG=""; [ "$MODE" = "dry" ] && DRY_TAG=" (dry-fixture)"
 echo "  A: weighted=$A_WEIGHTED steps=$A_STEPS delivery=$DELIVERY | B: weighted=$B_WEIGHTED steps=$B_STEPS"
 

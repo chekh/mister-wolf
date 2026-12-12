@@ -64,6 +64,7 @@ const ConfigFileSchema = z.object({
     .catch(undefined),
   analytics: z
     .object({
+      collect: z.boolean().optional().catch(undefined),
       thresholds: z
         .object({
           new_days: z.number().int().min(1).optional(),
@@ -140,7 +141,9 @@ function mapConfigFile(cfg: z.infer<typeof ConfigFileSchema>): WolfConfig {
     errorClassTaxonomy: cfg.error_class_taxonomy,
     pricing: cfg.pricing,
     analytics:
-      cfg.analytics === undefined ? undefined : { thresholds: mapAnalyticsThresholds(cfg.analytics.thresholds) },
+      cfg.analytics === undefined
+        ? undefined
+        : { collect: cfg.analytics.collect, thresholds: mapAnalyticsThresholds(cfg.analytics.thresholds) },
     learning: {
       patternThreshold: cfg.learning?.pattern_threshold,
       decayTtl: cfg.learning?.decay_ttl,
@@ -259,11 +262,13 @@ function renderLearning(l?: WolfConfig['learning']): Record<string, unknown> | u
 }
 
 function renderAnalytics(a?: WolfConfig['analytics']): Record<string, unknown> | undefined {
-  if (a?.thresholds === undefined) return undefined;
-  const t: Record<string, number> = {};
-  if (a.thresholds.newDays !== undefined) t.new_days = a.thresholds.newDays;
-  if (a.thresholds.workhorseUses !== undefined) t.workhorse_uses = a.thresholds.workhorseUses;
-  return Object.keys(t).length > 0 ? { thresholds: t } : undefined;
+  const out: Record<string, unknown> = {};
+  if (a?.collect !== undefined) out.collect = a.collect;
+  const thresholds: Record<string, number> = {};
+  if (a?.thresholds?.newDays !== undefined) thresholds.new_days = a.thresholds.newDays;
+  if (a?.thresholds?.workhorseUses !== undefined) thresholds.workhorse_uses = a.thresholds.workhorseUses;
+  if (Object.keys(thresholds).length > 0) out.thresholds = thresholds;
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 function renderDelivery(d?: WolfConfig['delivery']): Record<string, number> | undefined {

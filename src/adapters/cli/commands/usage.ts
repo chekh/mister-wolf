@@ -1,9 +1,6 @@
 import { readFileSync } from 'fs';
 import { Command, Option } from 'commander';
-import { safeCwd } from '../cli-entry.js';
-import { importUsage, type ImportUsageOptions, type ImportUsageResult } from '../../../app/use-cases/import-usage.js';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
+import { reportUsage, type UsageReportOptions, type UsageReport } from '../../../app/use-cases/report-usage.js';
 
 /** YYYY-MM-DD → локальная полночь; ошибка формата → сообщение для пользователя. */
 function parseDay(value: string, label: string): number {
@@ -42,10 +39,8 @@ function cell(value: string | number | null | undefined): string {
   return String(value);
 }
 
-function printResult(result: ImportUsageResult): void {
-  console.log(
-    `appended=${result.appended} duplicate=${result.duplicate} skipped incomplete=${result.skippedIncomplete}`
-  );
+function printResult(result: UsageReport): void {
+  console.log(`completed=${result.completed} skipped incomplete=${result.skippedIncomplete}`);
   if (result.runs.length === 0) {
     console.log('no run events in window: unknown coverage, not zero usage');
   } else {
@@ -69,11 +64,12 @@ function printResult(result: ImportUsageResult): void {
   for (const limitation of result.limitations) console.log(`- ${limitation}`);
 }
 
-export function usageCommand(baseDir: string = safeCwd()): Command {
-  const usage = new Command('usage').description('Import OpenCode session usage into the signal log');
+export function usageCommand(): Command {
+  const usage = new Command('usage').description('Report OpenCode session usage without copying raw turns');
   usage.addCommand(
-    new Command('import')
-      .description('Import OpenCode session usage into the signal log')
+    new Command('report')
+      .alias('import')
+      .description('Report OpenCode session usage without copying raw turns')
       // default только в описании: commander печатает значение по умолчанию
       // в --help дословно, и абсолютный домашний путь делал справочник
       // машинно-зависимым (guard падал на CI). Серьёзное значение — в use case.
@@ -81,19 +77,23 @@ export function usageCommand(baseDir: string = safeCwd()): Command {
       .option('--since <date>', 'Start date (YYYY-MM-DD, local midnight)')
       .addOption(new Option('--until <date>', 'End date (YYYY-MM-DD, inclusive local day)'))
       .option('--task-map <path>', 'JSON object {session_id: task_id}')
-      .option('--dry-run', 'Read and report without writing the signal log', false)
+      .addOption(new Option('--dry-run').hideHelp())
       .option('--json', 'Print ImportUsageResult as JSON', false)
       .action((options) => {
         try {
-          const opts: ImportUsageOptions = { dbPath: options.db, dryRun: options.dryRun === true };
+          const opts: UsageReportOptions = { dbPath: options.db };
           if (options.since !== undefined) opts.sinceMs = parseDay(options.since, '--since');
-          if (options.until !== undefined) opts.untilMs = parseDay(options.until, '--until') + DAY_MS;
+          if (options.until !== undefined) {
+            const end = new Date(parseDay(options.until, '--until'));
+            end.setDate(end.getDate() + 1);
+            opts.untilMs = end.getTime();
+          }
           if (options.taskMap !== undefined) opts.taskMap = readTaskMap(options.taskMap);
-          const result = importUsage(baseDir, opts);
+          const result = reportUsage(opts);
           if (options.json === true) console.log(JSON.stringify(result, null, 2));
           else printResult(result);
         } catch (error) {
-          console.error(`usage import failed: ${(error as Error).message}`);
+          console.error(`usage report failed: ${(error as Error).message}`);
           process.exitCode = 1;
         }
       })

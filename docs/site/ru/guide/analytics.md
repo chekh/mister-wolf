@@ -35,7 +35,7 @@ wolf task-eval --verdict accepted --task-id docs-navigation \
 
 | Данные                                                   | Локальный источник                                 |
 | -------------------------------------------------------- | -------------------------------------------------- |
-| Вызовы, доставка, usage и вердикты                       | `.wolf/metrics/session-metrics.jsonl`              |
+| Исторические вызовы, доставка, расход и явные вердикты   | `.wolf/metrics/session-metrics.jsonl`              |
 | Решения доставки лиц                                     | `.wolf/router.log`                                 |
 | Вызовы скиллов (только с опциональным плагином-роутером) | `.wolf/metrics/skill-invocations.jsonl`            |
 | Объекты памяти и их изменения                            | `.wolf/memory/`, `events.jsonl`, `relations.jsonl` |

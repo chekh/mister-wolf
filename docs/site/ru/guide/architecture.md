@@ -47,7 +47,7 @@ CLI-команда или MCP-запрос обращается к сценар�
 | `.wolf/memory/relations.jsonl`        | Связи объектов                                           |
 | `.wolf/memory/events.jsonl`           | История событий памяти                                   |
 | `.wolf/cache/index.sqlite`            | Поисковый индекс; восстанавливается `wolf rebuild-index` |
-| `.wolf/metrics/session-metrics.jsonl` | Локальные сигналы использования и обратной связи         |
+| `.wolf/metrics/session-metrics.jsonl` | Исторические сигналы и явные вердикты по задачам         |
 | `.wolf/router.log`                    | Решения доставки плейбуков OpenCode                      |
 
 Связанные worktree используют общий корень памяти, но платформенные файлы остаются локальными. Фильтрация scope ограничена путём доставки, описанным в [Изоляции чтения](/ru/guide/read-isolation); worktree не является частной копией всей памяти.

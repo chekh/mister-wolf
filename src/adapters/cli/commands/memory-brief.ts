@@ -5,8 +5,6 @@ import { openScanSnapshotCache } from '../../fs/scan-snapshot-cache.js';
 import { generateAgentBrief } from '../../../app/use-cases/generate-agent-brief.js';
 import { createCliContainer } from '../../../bootstrap/container.js';
 import { JsonlMicroNoteDeliveryLog } from '../../../adapters/fs/jsonl-micro-note-delivery-log.js';
-import { appendMemoryStageSignal } from '../../fs/session-metrics-log.js';
-import { resolveCreatedBy, resolveSessionId } from '../../../domain/actor.js';
 import { getWolfVersion } from '../../version.js';
 import { withCliCall } from './with-cli-call.js';
 
@@ -44,19 +42,6 @@ export function memoryBriefCommand(): Command {
           microNotes: { context: { projectId: memoryRoot, version: getWolfVersion() } },
         }
       );
-      // P2 D1: бриф инъекцировал объекты → injected; пусто → событие НЕ пишется
-      if (brief.injectedIds.length > 0) {
-        try {
-          appendMemoryStageSignal(process.cwd(), {
-            stage: 'injected',
-            memoryIds: brief.injectedIds,
-            actor: resolveCreatedBy(undefined),
-            sessionId: resolveSessionId(),
-          });
-        } catch {
-          // телеметрия не должна ломать основной поток
-        }
-      }
       console.log(brief.content);
       console.error(`Brief saved to ${brief.path}`);
     })

@@ -109,7 +109,7 @@ What `wolf init` creates and what appears lazily:
 ├── cache/
 │   ├── index.sqlite       # lazy; SQLite FTS search index
 │   └── sessions/          # lazy; per-session delivery registries (dedup), GC after 7 days
-├── metrics/               # lazy; session-metrics.jsonl, patterns.jsonl, signal-counts.json (derived counters)
+├── metrics/               # lazy; optional daily call metrics and historical records
 ├── thinking/              # lazy; structured thinking sequences
 ├── tools/                 # lazy; registered tool scripts
 ├── backup/<ts>/           # lazy; config backups from wolf init --recreate

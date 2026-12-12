@@ -23,17 +23,17 @@ The long-lived MCP server writes events with `session_id: null` rather than fals
 
 ## Usage and delivery are different events
 
-Memory commands automatically record retrieval/delivery stages. An object returned by a search has been retrieved; a delivered object has reached context. Neither establishes that the agent followed or applied it.
+Legacy analytics distinguishes retrieval, delivery and application. A result returned by search or delivered to context gives no evidence that the agent applied it.
 
 The former manual `memory-stage` and `coord` commands were removed. Existing stage and coordination events can still be read by analytics, but their presence does not imply a current manual writer or complete trace coverage.
 
-Use the supported local OpenCode importer for finished assistant-turn usage:
+Report usage from finished OpenCode assistant turns:
 
 ```bash
-wolf usage import --dry-run
+wolf usage report
 ```
 
-Review the selected database and time window before an actual import. The command reads the local database and appends usage signals; it does not rerun tasks. Source support, deduplication, missing variant information and other limits are documented in [Telemetry](/guide/telemetry).
+The report reads the local database and prints per-session totals for the selected window. See [Telemetry](/guide/telemetry) for the source limits.
 
 ## Record actual acceptance
 

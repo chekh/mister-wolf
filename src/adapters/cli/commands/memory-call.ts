@@ -1,8 +1,7 @@
 import { Command } from 'commander';
 import { getCallInjections } from '../../../app/use-cases/get-call-injections.js';
 import { createCliContainer } from '../../../bootstrap/container.js';
-import { resolveCreatedBy, resolveSessionId } from '../../../domain/actor.js';
-import { appendDeliverySignal, appendMemoryStageSignal } from '../../../adapters/fs/session-metrics-log.js';
+import { resolveSessionId } from '../../../domain/actor.js';
 import {
   checksumBlock,
   deliveryWarningLine,
@@ -35,7 +34,6 @@ export function memoryCallCommand(): Command {
     .option('--thread <thread-id>', 'Thread id for thread mode')
     .option('--compact [chars]', 'Compact budget in chars (default 1200)', parseCompact)
     .action(
-      // снаружи от основного тела: delivery/memory_stage-писатели внутри остаются как есть
       withCliCall('call', async (options: { for?: string; thread?: string; compact?: number | true }) => {
         const baseDir = process.cwd();
         // P108 (4.C): sessionKey из env WOLF_SESSION (в CLI он всегда непустой —
@@ -99,42 +97,6 @@ export function memoryCallCommand(): Command {
         if (result.banner !== null) {
           console.log('\n' + result.banner);
         }
-        // Ф26: доставка = срабатывание (decay-пробег сбрасывается по этим событиям,
-        // спека §6). Объекты памяти НЕ обновляем (дорого) — last_triggered_at
-        // вычисляет decay-прогон из лога.
-        const actor = resolveCreatedBy(undefined);
-        // P2 D1: инъекцированные объекты → memory_stage(injected); пусто → НЕ пишется
-        if (result.deliveredIds.length > 0) {
-          try {
-            appendMemoryStageSignal(baseDir, {
-              stage: 'injected',
-              memoryIds: result.deliveredIds,
-              actor,
-              sessionId: resolveSessionId(),
-            });
-          } catch {
-            // телеметрия не должна ломать основной поток
-          }
-        }
-        // blocks и deliveredIds выровнены 1:1 (строятся в одном цикле get-call-injections)
-        for (let i = 0; i < result.deliveredIds.length; i++) {
-          appendDeliverySignal(baseDir, {
-            name: result.deliveredIds[i] ?? '',
-            mechanism: 'call',
-            target: options.for ?? '',
-            actor,
-            // волна 0 0.2: session-ключ CLI-канала (продюсер — runCli)
-            sessionId: resolveSessionId(),
-            // волна 0 0.1: байты инъекции (detail.injection_bytes)
-            injectionBytes: Buffer.byteLength(result.blocks[i] ?? '', 'utf8'),
-            // P108 (§5.i аддитивность): checksum блока — та же, что в реестре
-            // сессии; join «доставка → повторная доставка изменившегося» в аналитике
-            detail: { checksum: checksumBlock(result.blocks[i] ?? '') },
-          });
-        }
-        // P108 (4.C): запись реестра доставок сессии — рядом с delivery-сигналами,
-        // только по факту реальной доставки. Телеметрия выше остаётся как была:
-        // сигналы пишутся лишь о реально доставленном (repeat-streak-метрика).
         // P109 (4.D): injectedBytes реестра инкрементится здесь же — на нём мягкий
         // лимит контекста ниже.
         const deliveredBytesNow = result.blocks.reduce((s, b) => s + Buffer.byteLength(b, 'utf8'), 0);

@@ -20,13 +20,8 @@ vi.mock('../../../../src/bootstrap/container.js', () => ({
     lock: undefined,
   }),
 }));
-vi.mock('../../../../src/adapters/fs/session-metrics-log.js', () => ({
-  appendDeliverySignal: vi.fn(async () => {}),
-}));
-
 import { memoryScaffoldCommand } from '../../../../src/adapters/cli/commands/memory-scaffold.js';
 import { scaffoldFrame } from '../../../../src/app/use-cases/scaffold-agent.js';
-import { appendDeliverySignal } from '../../../../src/adapters/fs/session-metrics-log.js';
 
 let logged: string[] = [];
 
@@ -36,7 +31,6 @@ beforeEach(() => {
     logged.push(args.join(' '));
   });
   vi.mocked(scaffoldFrame).mockReset();
-  vi.mocked(appendDeliverySignal).mockClear();
 });
 
 afterEach(() => {
@@ -66,6 +60,5 @@ describe('scaffold CLI-лог (S-DELIVERY W2: честный вывод рамк
     const text = logged.join('\n');
     expect(text).toContain('Created playbook: pb_abc123');
     expect(text).toContain('Created frame: .opencode/agents/alpha.md');
-    expect(appendDeliverySignal).toHaveBeenCalledTimes(1);
   });
 });

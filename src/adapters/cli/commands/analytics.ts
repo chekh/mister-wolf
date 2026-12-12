@@ -3,6 +3,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { safeCwd } from '../cli-entry.js';
 import { readSignalLog } from '../../fs/session-metrics-log.js';
+import { readCallMetrics } from '../../sqlite/call-metrics.js';
 import { loadWolfConfigSync } from '../../fs/config-file.js';
 import {
   buildAnalyticsReport,
@@ -756,6 +757,7 @@ export function analyticsCommand(baseDir: string = safeCwd()): Command {
           'campaign',
           'delivery',
           'acceptance',
+          'telemetry',
           'effectiveness',
           'dashboard',
           'all',
@@ -776,6 +778,27 @@ export function analyticsCommand(baseDir: string = safeCwd()): Command {
     .option('--json', 'Machine-readable JSON output', false);
 
   cmd.action(async (options) => {
+    if (options.view === 'telemetry') {
+      const report = readCallMetrics(baseDir);
+      if (options.json) {
+        console.log(JSON.stringify(report, null, 2));
+      } else {
+        console.log(
+          `Call metrics collection: ${report.collecting ? 'on' : 'off'} (last ${report.retention_days} UTC days)`
+        );
+        if (report.rows.length === 0) console.log('No recorded call metrics in this window.');
+        else {
+          console.log('Date | Channel | Command | Calls | Errors | Mean ms | Max ms');
+          for (const row of report.rows) {
+            const mean = (row.duration_ms_total / row.calls).toFixed(1);
+            console.log(
+              [row.date, row.channel, row.command, row.calls, row.errors, mean, row.duration_ms_max].join(' | ')
+            );
+          }
+        }
+      }
+      return;
+    }
     // конфиг: pricing + analytics.thresholds (битый yaml → undefined, дефолты внутри use-case)
     let config: ReturnType<typeof loadWolfConfigSync> | undefined = undefined;
     try {

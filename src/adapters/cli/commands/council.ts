@@ -71,8 +71,7 @@ export function councilCommand(baseDir: string = safeCwd()): Command {
       withCliCall(
         'council record',
         (options: CouncilRecordOptions) => runCouncilRecordAction(baseDir, options),
-        // телеметрия: только путь файла, содержимое envelope не попадает
-        (options) => ({ args_summary: { input: options.input } })
+        baseDir
       )
     );
 

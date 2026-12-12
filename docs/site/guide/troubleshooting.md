@@ -85,7 +85,7 @@ npm install -g mister-wolf
 | unknown field       | the message lists the valid fields for that type; per-type fields are snake_case: `expected_answer`, `detour_reason`, `current_state`, `next_steps`, … |
 | unrecognized key    | a camelCase key such as `expectedAnswer` is no longer an error — `add` accepts both spellings; snake_case is canonical                                 |
 
-- **Inspecting your errors:** open `.wolf/metrics/session-metrics.jsonl` and filter `event=mcp_call`, `tool_name=add`, `outcome=error`; or read the aggregated metrics:
+- **Inspecting errors:** with call metrics enabled, view error counts by command:
 
 ```bash
 wolf analytics --view acceptance

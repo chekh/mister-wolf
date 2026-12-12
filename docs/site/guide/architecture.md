@@ -47,7 +47,7 @@ A CLI command or MCP request reaches an application use case, which operates thr
 | `.wolf/memory/relations.jsonl`        | Relations between objects                       |
 | `.wolf/memory/events.jsonl`           | Memory event history                            |
 | `.wolf/cache/index.sqlite`            | Search index; rebuild with `wolf rebuild-index` |
-| `.wolf/metrics/session-metrics.jsonl` | Local usage and feedback signals                |
+| `.wolf/metrics/session-metrics.jsonl` | Historical signals and explicit task verdicts   |
 | `.wolf/router.log`                    | OpenCode playbook delivery decisions            |
 
 Linked worktrees share the common memory root, while rendered platform files remain local to each worktree. Scope filtering is limited to the delivery path described in [Read Isolation](/guide/read-isolation); a worktree is not a private copy of all memory.

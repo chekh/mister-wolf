@@ -1275,8 +1275,8 @@ Options:
   --view <view>      Analytics view (choices: "memory", "tools", "rules",
                      "weeklyActivity", "agents", "steward", "outliers",
                      "readiness", "councils", "coordination", "campaign",
-                     "delivery", "acceptance", "effectiveness", "dashboard",
-                     "all", default: "all")
+                     "delivery", "acceptance", "telemetry", "effectiveness",
+                     "dashboard", "all", default: "all")
   --class <class>    Memory lifecycle filter (choices: "new", "sleeper",
                      "workhorse", "dead")
   --type <type>      Memory type filter
@@ -1297,22 +1297,23 @@ Options:
 ```text
 Usage: wolf usage [options] [command]
 
-Import OpenCode session usage into the signal log
+Report OpenCode session usage without copying raw turns
 
 Options:
-  -h, --help        display help for command
+  -h, --help               display help for command
 
 Commands:
-  import [options]  Import OpenCode session usage into the signal log
-  help [command]    display help for command
+  report|import [options]  Report OpenCode session usage without copying raw
+                           turns
+  help [command]           display help for command
 ```
 
-#### wolf usage import
+#### wolf usage report
 
 ```text
-Usage: wolf usage import [options]
+Usage: wolf usage report|import [options]
 
-Import OpenCode session usage into the signal log
+Report OpenCode session usage without copying raw turns
 
 Options:
   --db <path>        Path to opencode.db (read-only) (default:
@@ -1320,8 +1321,6 @@ Options:
   --since <date>     Start date (YYYY-MM-DD, local midnight)
   --until <date>     End date (YYYY-MM-DD, inclusive local day)
   --task-map <path>  JSON object {session_id: task_id}
-  --dry-run          Read and report without writing the signal log (default:
-                     false)
   --json             Print ImportUsageResult as JSON (default: false)
   -h, --help         display help for command
 ```

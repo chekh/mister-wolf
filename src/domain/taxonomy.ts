@@ -26,7 +26,7 @@ export interface WolfConfig {
   /** M3: $-прайсы ($/Mtok) из config.yaml; без прайса $-поля скрыты (D9). */
   pricing?: PricingTable;
   /** M3: пороги lifecycle-классификации D7 (analytics.thresholds из config.yaml). */
-  analytics?: { thresholds?: { newDays?: number; workhorseUses?: number } };
+  analytics?: { collect?: boolean; thresholds?: { newDays?: number; workhorseUses?: number } };
   /** 2.13 §5.3: закрытые словари фасетов; character — словарь типа note (7–10 значений). */
   facets?: { character: string[] };
   /** P214 (C7): штамп версии Wolf, писавшей конфиг (wolf_version); без дампа —

@@ -10,6 +10,19 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [3.7.0] - 2026-12-12
+
+### Added since the last published release
+
+- Artifact-driven development uses owner-visible examples, a task tree and independent checks of the integrated result. Use `wolf verify-artifacts` to validate the tree and compare delivered outputs against expectations.
+
+### Changed
+
+- Background call metrics are off by default. Set `analytics.collect: true` in the project configuration to enable a 30-day rolling SQLite store with daily counts, errors and latency totals by command and channel.
+- `wolf analytics --view telemetry` reads the SQLite aggregates. Wolf no longer emits background per-call and per-memory-delivery records. Historical signal files remain readable.
+- `wolf usage report` summarizes OpenCode usage directly from its SQLite database without copying turns. The previous `wolf usage import` command now opens the same read-only report.
+- Complaint reports use canonical memory objects and exclude historical copies from the count. Session delivery deduplication and the learning queue continue to use project state.
+
 ## [3.6.0] - 2026-12-12
 
 ### Added
