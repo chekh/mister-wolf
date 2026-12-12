@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [3.7.0] - 2026-12-12
 
+### Added since the last published release
+
+- Artifact-driven development uses owner-visible examples, a task tree and independent checks of the integrated result. Use `wolf verify-artifacts` to validate the tree and compare delivered outputs against expectations.
+
 ### Changed
 
 - Background call metrics are off by default. Set `analytics.collect: true` in the project configuration to enable a 30-day rolling SQLite store with daily counts, errors and latency totals by command and channel.
