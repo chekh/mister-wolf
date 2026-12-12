@@ -1856,6 +1856,22 @@ Options:
   -h, --help       display help for command
 ```
 
+### wolf verify-artifacts (hidden)
+
+```text
+Usage: wolf verify-artifacts [options] <plan>
+
+Validate a wolf-tree and compare outputs in dependency order
+
+Arguments:
+  plan                 Markdown plan with one wolf-tree block
+
+Options:
+  --prepare            Check the tree and fixtures before outputs exist
+  --baseline <sha256>  Reject changes to the prepared tree or fixtures
+  -h, --help           display help for command
+```
+
 ### wolf scaffold (hidden)
 
 ```text

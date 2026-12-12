@@ -5,6 +5,10 @@ description: "Apply before asserting readiness, a fix, passing verifications, su
 
 # Evidence before the claim
 
+Before closing a change the lead reconciles the current contract and durable examples with the accepted revision. Record affected checks, decision links and residual risks in the thread.
+For the relevant steps see [artifact refinement](../using-skills/references/artifact-refinement.md).
+
+
 ## Mandatory input
 
 Before "done", "fixed" or "verified", state the claim and find supporting evidence. Verify the completed scope, not a broader imagined one. The lead reconciles the package and git metadata; the lead or an assigned executor runs it. If a current verification exists and its scope fits, use it; do not run tests per message.

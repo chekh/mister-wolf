@@ -5,6 +5,10 @@ description: "Apply before designing a solution for approved requirements in FUL
 
 # Requirements → design
 
+Trace each accepted example through a sketch of the boundaries and signatures. Keep product edits for authorized execution.
+For the relevant steps see [artifact refinement](../using-skills/references/artifact-refinement.md).
+
+
 ## Mandatory input
 
 The lead aligns product decisions; the lead or an assigned executor produces documents, research. Before designing, verify approval and requirement versions. Return missing requirements to wolf-brainstorm; do not reinvent known architecture. For FULL, fill design.md in the existing feature folder with the standard template sections: glossary, components and responsibility, contracts, ADR cards, NFR references. The thread relation and requirements must be available in the document or maintained memory.

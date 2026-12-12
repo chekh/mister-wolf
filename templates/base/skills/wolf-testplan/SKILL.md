@@ -5,6 +5,10 @@ description: "Apply before executing a FULL plan, when preparing verifications o
 
 # Requirements → verification plan
 
+Link accepted input and expected fixtures to the REQ and specify a discriminating failure, an independent property and the integrated check. Prepare the digest once the plan exists.
+For the relevant steps see [artifact refinement](../using-skills/references/artifact-refinement.md).
+
+
 ## Mandatory input
 
 Read the AC in force, the approved design or authorized brief. The lead owns the overall test plan; the assigned investigation is the lead's or an executor's. In FULL, keep the test-plan.md structure: scenarios per REQ, test runs. State links to NFR and the plan without reinventing ACs. Empty template scenarios are not coverage. This skill composes the verification plan; it does not confirm verifications pass.

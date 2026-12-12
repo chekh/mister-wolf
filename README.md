@@ -25,6 +25,8 @@ Wolf is also your point of contact with that organization: explain what you need
 
 The [product guide](https://chekh.github.io/mister-wolf/guide/overview) explains how these pieces work together. [Comparison by approach](https://chekh.github.io/mister-wolf/guide/capabilities#how-wolf-relates-to-other-solutions) shows the relationship to agent memory, skill collections, harnesses and multi-agent frameworks, without an invented performance ranking.
 
+Refine an input and expected output with Wolf, then check each branch and the combined file with `wolf verify-artifacts`. [Try the preview and archive example](https://chekh.github.io/mister-wolf/guide/artifact-pipeline).
+
 ## Start with your project
 
 Current full organization: **OpenCode-first**. Requirements: Node.js 24 or newer; macOS or Linux with glibc.

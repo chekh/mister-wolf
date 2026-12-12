@@ -1,4 +1,4 @@
-<!-- wolf:rendered base=routes-execution.md set=3.5.0 -->
+<!-- wolf:rendered base=routes-execution.md set=3.6.0 -->
 # Planning and execution
 
 Before assigning, the lead (L0) loads the full

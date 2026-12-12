@@ -2,9 +2,13 @@
 name: verification-before-completion
 description: "Apply before asserting readiness, a fix, passing verifications, successful integration or acceptance; also when in doubt about the currency of provided evidence."
 ---
-<!-- wolf:rendered base=SKILL.md set=3.5.0 -->
+<!-- wolf:rendered base=SKILL.md set=3.6.0 -->
 
 # Evidence before the claim
+
+Before closing a change the lead reconciles the current contract and durable examples with the accepted revision. Record affected checks, decision links and residual risks in the thread.
+For the relevant steps see [artifact refinement](../using-skills/references/artifact-refinement.md).
+
 
 ## Mandatory input
 

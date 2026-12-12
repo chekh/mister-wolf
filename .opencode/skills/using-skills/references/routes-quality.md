@@ -1,4 +1,4 @@
-<!-- wolf:rendered base=routes-quality.md set=3.5.0 -->
+<!-- wolf:rendered base=routes-quality.md set=3.6.0 -->
 # Verification, diagnosis and feedback
 
 | When | How to apply | Result |

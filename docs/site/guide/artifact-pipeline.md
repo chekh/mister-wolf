@@ -4,6 +4,40 @@ Every feature in a Wolf-driven project lives as documents, not as tribal knowled
 
 Nothing in the pipeline is "done" because an agent wrote it — it is done when it passed the gates.
 
+## From a preview to a check
+
+Suppose a journal shows three characters and the archive keeps the full message. Before writing code, show the owner input `abcd`, preview `abc` and archive `abcd`. Decide whether truncation needs a marker. The input `abc` alone cannot distinguish these policies.
+
+Keep the rule and example link in requirements, the component sketch in design, the assertion in the test plan and dependencies in the plan. A small fix can use one pair in its brief. At closure reconcile the current product guide and keep the reason in the change history.
+
+To try the optional check, create `plan.md` in an empty directory with the single block below. Use one root, `parent` for ownership and optional `"depends":["id"]` for cross-branch prerequisites. Paths start at the working directory. Give each task a separate output file.
+
+````md
+```wolf-tree
+[
+  {"id":"report","req":"REQ-01","input":"fixtures/in","expected":"fixtures/report.json","actual":"run/report.json","mode":"json"},
+  {"id":"preview","parent":"report","req":"REQ-01","input":"fixtures/in","expected":"fixtures/preview","actual":"run/preview","mode":"exact"}
+]
+```
+````
+
+```bash
+mkdir -p fixtures run
+printf abcd > fixtures/in
+printf abc > fixtures/preview
+printf '{"preview":"abc","archive":"abcd"}' > fixtures/report.json
+wolf verify-artifacts plan.md --prepare
+```
+
+Set the shell variable `DIGEST` to the returned `digest` and retain it in the check record. This demo uses Node.js to generate outputs. Use your own runner and a fresh output directory in a project.
+
+```bash
+node -e 'const fs=require("fs"),archive=fs.readFileSync("fixtures/in","utf8"),preview=archive.slice(0,3); fs.writeFileSync("run/preview",preview); fs.writeFileSync("run/report.json",JSON.stringify({archive,preview}))'
+wolf verify-artifacts plan.md --baseline "$DIGEST"
+```
+
+Expect `compared` with `preview` before `report`. Edit `run/preview` and repeat the comparison to see a nonzero exit. The `exact` mode compares bytes. The `json` mode compares Node.js JSON values including array order. The check never runs code from the plan. Verify freshness and unseen cases separately. Review any change to the expected output independently.
+
 ## What it is
 
 The pipeline is a set of feature documents moving through statuses under owner and lens gates. A feature folder starts with a scaffold command and grows through review; `wolf sync` keeps the indexes current (a deprecated alias since 2.19.0 — the alias remains the index regenerator); `wolf doctor` lints the result. The conveyor covers:

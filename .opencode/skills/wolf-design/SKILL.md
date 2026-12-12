@@ -2,9 +2,13 @@
 name: wolf-design
 description: "Apply before designing a solution for approved requirements in FULL, when interfaces, state, migrations or trust contours change; also when a previously accepted design is revisited."
 ---
-<!-- wolf:rendered base=SKILL.md set=3.5.0 -->
+<!-- wolf:rendered base=SKILL.md set=3.6.0 -->
 
 # Requirements → design
+
+Trace each accepted example through a sketch of the boundaries and signatures. Keep product edits for authorized execution.
+For the relevant steps see [artifact refinement](../using-skills/references/artifact-refinement.md).
+
 
 ## Mandatory input
 

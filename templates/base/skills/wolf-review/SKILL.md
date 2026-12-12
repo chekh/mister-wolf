@@ -5,6 +5,10 @@ description: "Applied by the lead to organize independent review of artifacts, r
 
 # Organizing review
 
+Check the combined parent and a case outside the shown examples. Trace the accepted baseline and reject a matching output obtained by editing the oracle.
+For the relevant steps see [artifact refinement](../using-skills/references/artifact-refinement.md).
+
+
 
 ## Fresh executor and owner perspective
 
