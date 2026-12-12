@@ -239,6 +239,13 @@ export const COMMANDS: CommandSpec[] = [
     load: () => import('./commands/memory-think.js').then((m) => m.memoryThinkCommand()),
   },
   {
+    name: 'verify-artifacts',
+    description: 'Validate a wolf-tree and compare outputs in dependency order',
+    usage: '[options] <plan>',
+    hidden: true,
+    load: () => import('./commands/verify-artifacts.js').then((m) => m.verifyArtifactsCommand()),
+  },
+  {
     name: 'scaffold',
     description: 'Scaffold opencode frame (agent|skill|command) + playbook in Wolf memory',
     usage: '[options] <kind> <name>',

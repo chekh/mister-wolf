@@ -1,4 +1,4 @@
-<!-- wolf:rendered base=routes-communication.md set=3.5.0 -->
+<!-- wolf:rendered base=routes-communication.md set=3.6.0 -->
 # Explanation, visual dialogue and document
 
 | When | How to apply | Result |

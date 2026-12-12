@@ -2,9 +2,13 @@
 name: wolf-execute
 description: "Apply as an executor when performing an assigned finite subtask under an approved plan or allowed brief; and when continuing the same result."
 ---
-<!-- wolf:rendered base=SKILL.md set=3.5.0 -->
+<!-- wolf:rendered base=SKILL.md set=3.6.0 -->
 
 # Executing a finite mandate
+
+Use the assigned example and pinned baseline. Prove the check is sensitive, develop a thin path and verify fresh outputs. Return oracle conflicts without editing expectations.
+For the relevant steps see [artifact refinement](../using-skills/references/artifact-refinement.md).
+
 
 Receive the TASK, assigned action skill, applicable constraints from the requester.
 TASK/RESULT/EVIDENCE — per using-skills/references/contracts.md. The lead (L0)

@@ -1,6 +1,6 @@
 {
-  "version": "3.5.0",
-  "prev": "3.4.5",
+  "version": "3.6.0",
+  "prev": "3.5.0",
   "files": [
     {
       "path": "base/agents/mr-wolf.md",
@@ -103,6 +103,11 @@
       "category": "unchanged"
     },
     {
+      "path": "base/skills/using-skills/references/artifact-refinement.md",
+      "kind": "skill",
+      "category": "new"
+    },
+    {
       "path": "base/skills/using-skills/references/context-and-memory.md",
       "kind": "skill",
       "category": "unchanged"
@@ -165,7 +170,7 @@
     {
       "path": "base/skills/verification-before-completion/SKILL.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/wolf-agent-language/SKILL.md",
@@ -205,7 +210,7 @@
     {
       "path": "base/skills/wolf-design/SKILL.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/wolf-document-readability/SKILL.md",
@@ -225,7 +230,7 @@
     {
       "path": "base/skills/wolf-execute/SKILL.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/wolf-explain/SKILL.md",
@@ -280,7 +285,7 @@
     {
       "path": "base/skills/wolf-plan/SKILL.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/wolf-release-docs/SKILL.md",
@@ -295,12 +300,12 @@
     {
       "path": "base/skills/wolf-requirements/SKILL.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/wolf-review/SKILL.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/wolf-sdd/SKILL.md",
@@ -325,7 +330,7 @@
     {
       "path": "base/skills/wolf-testplan/SKILL.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/wolf-user-report/SKILL.md",

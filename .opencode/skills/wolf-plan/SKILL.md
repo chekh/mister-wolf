@@ -2,9 +2,13 @@
 name: wolf-plan
 description: "Apply before decomposing an approved solution into executable tasks, before handing work to executors, or when an existing plan's dependencies and composition change."
 ---
-<!-- wolf:rendered base=SKILL.md set=3.5.0 -->
+<!-- wolf:rendered base=SKILL.md set=3.6.0 -->
 
 # Design → tasks
+
+Use task IDs as a refinement tree. Map children and cross-branch dependencies to examples and give each integrated parent its own check. Use the optional wolf-tree block for file comparisons.
+For the relevant steps see [artifact refinement](../using-skills/references/artifact-refinement.md).
+
 
 ## Mandatory input
 

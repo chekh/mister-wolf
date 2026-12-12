@@ -5,6 +5,10 @@ description: "Creating or changing requirements and verifiable REQ/NFRs for an a
 
 # Formulate requirements
 
+Show a proposed input and observable output before implementation. Test an alternative interpretation with a distinguishing input and revise both rule and preview in the existing approval round.
+For the relevant steps see [artifact refinement](../using-skills/references/artifact-refinement.md).
+
+
 Read the agreed frame, constraints and project-rules.md from using-skills.
 Keep the existing template, IDs, statuses; assign unique IDs to new statements.
 Open the context section with the owner's expected result, the decision it enables

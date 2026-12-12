@@ -55,10 +55,11 @@ describe('wolf init: базовый набор (S-DELIVERY 3.0.0)', () => {
     expect(res.status).toBe(0);
 
     // 14 файловых целей «created» (10 агентов + 3 команды + AGENTS.md); скиллы
-    // печатаются как `[skill] <имя> → <файл>` — 56 файловых целей (36 SKILL.md + references/scripts).
+    // печатаются как `[skill] <имя> → <файл>` — 57 файловых целей (36 SKILL.md + references/scripts).
     const created = (res.stdout.match(/- base set: \S+ created/g) ?? []).length;
     expect(created).toBe(14);
-    expect((res.stdout.match(/\[skill\] /g) ?? []).length).toBe(56);
+    expect((res.stdout.match(/\[skill\] /g) ?? []).length).toBe(57);
+    expect(existsSync(join(dir, '.opencode/skills/using-skills/references/artifact-refinement.md'))).toBe(true);
     expect(res.stdout).toMatch(/- base set: AGENTS\.md created/);
 
     const agents = readdirSync(join(dir, '.opencode/agents')).filter((f) => f.endsWith('.md'));

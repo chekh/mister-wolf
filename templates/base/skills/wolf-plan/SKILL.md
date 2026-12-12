@@ -5,6 +5,10 @@ description: "Apply before decomposing an approved solution into executable task
 
 # Design → tasks
 
+Use task IDs as a refinement tree. Map children and cross-branch dependencies to examples and give each integrated parent its own check. Use the optional wolf-tree block for file comparisons.
+For the relevant steps see [artifact refinement](../using-skills/references/artifact-refinement.md).
+
+
 ## Mandatory input
 
 Before planning, check thread, mode, current requirements, active change-request.md entries, design, and grounds of approval. The lead assigns planning and accepts the overall plan; an executor may prepare an assigned part, never own the overall plan. In FULL, fill in the folder's plan.md: tasks as checkboxes with task_id, links to design and baseline. In LITE/FIX, use the allowed brief; do not create the whole package for formality. The plan author does not start implementation in this skill.

@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [3.6.0] - 2026-12-12
+
+### Added
+
+- Wolf now walks from an owner-visible input/output example through a design sketch and a tree of tasks to independent checks of the integrated result. The four FULL documents remain the durable record. A small fix can use one example in its brief.
+- `wolf verify-artifacts <plan> --prepare` validates an optional wolf-tree block and fingerprints inputs and expectations. Generate outputs separately, then compare bytes or parsed JSON in dependency order with `--baseline <digest>`. Wolf never executes plan content or updates expected files.
+- Updated the delivered skills, scaffold prompts and English and Russian guides. Before closure the lead reconciles current documentation and examples with the accepted revision. Existing plans need no migration.
+
 ## [3.5.0] - 2026-12-01
 
 ### Added — owner control over results: a four-file FULL package and visible requirement trade-offs
