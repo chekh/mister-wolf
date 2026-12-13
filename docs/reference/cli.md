@@ -1558,6 +1558,11 @@ Commands:
   links [options] <id>      Show incoming and outgoing links with their sources
   open [options] <id>       Read a document, section or memory record at its
                             current revision
+  status                    Show document index counts and allocated space
+  doctor                    Check document index integrity and storage
+  optimize                  Merge document FTS segments and optimize query
+                            statistics
+  rebuild                   Reindex all project documents from source
   help [command]            display help for command
 ```
 
@@ -1570,6 +1575,8 @@ Find document sections and memory records
 
 Options:
   --limit <count>  Maximum results (1–100)
+  --indexed        Use the last document snapshot without checking for file
+                   changes
   --history        Include archived and superseded memory
   -h, --help       display help for command
 ```
@@ -1600,6 +1607,50 @@ Options:
   --from-line <number>   Start at this one-based source line
   --lines <count>        Maximum lines to return (1–200)
   -h, --help             display help for command
+```
+
+#### wolf graph status
+
+```text
+Usage: wolf graph status [options]
+
+Show document index counts and allocated space
+
+Options:
+  -h, --help  display help for command
+```
+
+#### wolf graph doctor
+
+```text
+Usage: wolf graph doctor [options]
+
+Check document index integrity and storage
+
+Options:
+  -h, --help  display help for command
+```
+
+#### wolf graph optimize
+
+```text
+Usage: wolf graph optimize [options]
+
+Merge document FTS segments and optimize query statistics
+
+Options:
+  -h, --help  display help for command
+```
+
+#### wolf graph rebuild
+
+```text
+Usage: wolf graph rebuild [options]
+
+Reindex all project documents from source
+
+Options:
+  -h, --help  display help for command
 ```
 
 ### wolf diff (hidden)

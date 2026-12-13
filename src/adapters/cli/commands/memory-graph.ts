@@ -25,6 +25,7 @@ export function memoryGraphCommand(): Command {
     .command('search <query>')
     .description('Find document sections and memory records')
     .option('--limit <count>', 'Maximum results (1–100)', resultLimit)
+    .option('--indexed', 'Use the last document snapshot without checking for file changes')
     .option('--history', 'Include archived and superseded memory')
     .action((query: string, options) => run({ action: 'search', query, ...options }));
   command
@@ -50,5 +51,20 @@ export function memoryGraphCommand(): Command {
       return limit;
     })
     .action((id: string, options) => run({ action: 'open', id, ...options }));
+  for (const [action, description] of [
+    ['status', 'Show document index counts and allocated space'],
+    ['doctor', 'Check document index integrity and storage'],
+    ['optimize', 'Merge document FTS segments and optimize query statistics'],
+    ['rebuild', 'Reindex all project documents from source'],
+  ] as const) {
+    command
+      .command(action)
+      .description(description)
+      .action(async () => {
+        const result = await createCliContainer(process.cwd()).knowledge.maintain(action);
+        console.log(JSON.stringify(result, null, 2));
+        if ('ok' in result && !result.ok) process.exitCode = 1;
+      });
+  }
   return command;
 }

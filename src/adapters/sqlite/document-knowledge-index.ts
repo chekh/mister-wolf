@@ -59,6 +59,32 @@ const SCHEMA = `
   CREATE TABLE IF NOT EXISTS knowledge_file_stamps (path TEXT PRIMARY KEY, stamp TEXT NOT NULL);
 `;
 
+function indexStatus(db: DatabaseSync) {
+  // Read every counter in one snapshot, without deserializing the project inventory.
+  return db
+    .prepare(
+      `
+    SELECT generation,
+      (SELECT count(*) FROM knowledge_file_stamps) AS documents,
+      (SELECT count(*) FROM knowledge_documents) AS nodes,
+      (SELECT count(*) FROM knowledge_document_edges) AS edges,
+      (SELECT count(*) FROM document_search) AS searchRows,
+      page_count * page_size AS bytes,
+      freelist_count * page_size AS freeBytes
+    FROM knowledge_refresh, pragma_page_count, pragma_page_size, pragma_freelist_count
+  `
+    )
+    .get() as {
+    generation: number;
+    documents: number;
+    nodes: number;
+    edges: number;
+    searchRows: number;
+    bytes: number;
+    freeBytes: number;
+  };
+}
+
 export class DocumentKnowledgeIndex {
   constructor(private readonly file: string) {}
 
@@ -76,6 +102,69 @@ export class DocumentKnowledgeIndex {
     } finally {
       db.close();
     }
+  }
+
+  status() {
+    return this.use(indexStatus);
+  }
+
+  doctor() {
+    return this.use((db) => {
+      db.exec('BEGIN');
+      const status = indexStatus(db);
+      const integrity = db
+        .prepare('PRAGMA integrity_check')
+        .all()
+        .map((row) => String(row.integrity_check));
+      // SQLite integrity_check alone cannot detect an FTS row pointing at a different source.
+      const unmappedSearchRows = db
+        .prepare(
+          `
+        SELECT count(*) AS n FROM document_search s
+        LEFT JOIN knowledge_documents d ON d.rowid = s.rowid
+        WHERE d.id IS NULL OR d.path <> s.path OR json_extract(d.node, '$.title') <> s.title
+      `
+        )
+        .get()!.n as number;
+      // A file without headings uses its root as the only searchable section.
+      const missingSections = db
+        .prepare(
+          `
+        SELECT count(*) AS n FROM knowledge_documents d
+        WHERE NOT EXISTS (SELECT 1 FROM document_search s WHERE s.rowid = d.rowid)
+          AND (json_extract(d.node, '$.kind') = 'section'
+            OR NOT EXISTS (SELECT 1 FROM knowledge_documents other WHERE other.path = d.path AND other.rowid <> d.rowid))
+      `
+        )
+        .get()!.n as number;
+      const storage = db.prepare("SELECT 1 FROM pragma_module_list WHERE name = 'dbstat'").get()
+        ? db.prepare('SELECT name, sum(pgsize) AS bytes FROM dbstat GROUP BY name ORDER BY bytes DESC, name').all()
+        : null;
+      db.exec('COMMIT');
+      return {
+        ...status,
+        ok: integrity.length === 1 && integrity[0] === 'ok' && unmappedSearchRows === 0 && missingSections === 0,
+        integrity,
+        unmappedSearchRows,
+        missingSections,
+        storage,
+      };
+    });
+  }
+
+  optimize() {
+    return this.use((db) => {
+      // VACUUM may renumber implicit knowledge_documents.rowid values used by FTS.
+      withWriteTransaction(db, () => {
+        db.exec("INSERT INTO document_search(document_search) VALUES ('optimize')");
+        db.exec('PRAGMA optimize');
+      });
+      return indexStatus(db);
+    });
+  }
+
+  hasInventory(): boolean {
+    return this.use((db) => !!db.prepare('SELECT 1 FROM knowledge_refresh WHERE inventory IS NOT NULL').get());
   }
 
   state(): { generation: number; inventory: FileInventory | null; stamps: Map<string, string> } {
@@ -99,25 +188,35 @@ export class DocumentKnowledgeIndex {
     generation: number,
     removed: readonly string[],
     changed: readonly DocumentProjection[],
-    inventory?: FileInventory
+    inventory?: FileInventory,
+    rebuild = false
   ): boolean {
     if (removed.length === 0 && changed.length === 0 && !inventory) return true;
     return this.use((db) =>
       withWriteTransaction(db, () => {
         if (db.prepare('SELECT generation FROM knowledge_refresh').get()?.generation !== generation) return false;
-        const deleteSearch = db.prepare(
-          'DELETE FROM document_search WHERE rowid IN (SELECT rowid FROM knowledge_documents WHERE path = ?)'
-        );
-        const deleteStamp = db.prepare('DELETE FROM knowledge_file_stamps WHERE path = ?');
-        const deleteNodes = db.prepare('DELETE FROM knowledge_documents WHERE path = ?');
-        const deleteEdges = db.prepare('DELETE FROM knowledge_document_edges WHERE path = ?');
-        for (const path of [...removed, ...changed.map(({ root }) => root.path)]) {
-          deleteSearch.run(path);
-          deleteNodes.run(path);
-          deleteEdges.run(path);
-          deleteStamp.run(path);
+        if (rebuild) {
+          // A full refresh also removes orphan rows that cannot be found by path.
+          db.exec(`
+            DELETE FROM document_search;
+            DELETE FROM knowledge_documents;
+            DELETE FROM knowledge_document_edges;
+            DELETE FROM knowledge_file_stamps;
+          `);
+        } else {
+          const deleteSearch = db.prepare(
+            'DELETE FROM document_search WHERE rowid IN (SELECT rowid FROM knowledge_documents WHERE path = ?)'
+          );
+          const deleteStamp = db.prepare('DELETE FROM knowledge_file_stamps WHERE path = ?');
+          const deleteNodes = db.prepare('DELETE FROM knowledge_documents WHERE path = ?');
+          const deleteEdges = db.prepare('DELETE FROM knowledge_document_edges WHERE path = ?');
+          for (const path of [...removed, ...changed.map(({ root }) => root.path)]) {
+            deleteSearch.run(path);
+            deleteNodes.run(path);
+            deleteEdges.run(path);
+            deleteStamp.run(path);
+          }
         }
-
         const insertNode = db.prepare('INSERT INTO knowledge_documents VALUES (?, ?, ?, ?)');
         const insertText = db.prepare('INSERT INTO document_search(rowid, path, title, body) VALUES (?, ?, ?, ?)');
         const insertEdge = db.prepare('INSERT OR IGNORE INTO knowledge_document_edges VALUES (?, ?, ?, ?)');

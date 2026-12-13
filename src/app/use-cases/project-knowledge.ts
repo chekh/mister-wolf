@@ -1,5 +1,5 @@
 import { basename, posix } from 'node:path';
-import { projectTreeSignature } from '../../adapters/fs/heuristic-project-scanner.js';
+import { directoriesCurrent, directorySignature } from '../../adapters/fs/knowledge-inventory.js';
 import {
   createKnowledgeLinkExtractor,
   extractKnowledgeLinks,
@@ -37,7 +37,7 @@ type FileNode = { id: string; kind: 'file'; path: string; title: string; revisio
 type KnowledgeNode = DocumentNode | MemoryNode | FileNode;
 
 export type KnowledgeRequest =
-  | { action: 'search'; query: string; limit?: number; history?: boolean }
+  | { action: 'search'; query: string; limit?: number; history?: boolean; indexed?: boolean }
   | { action: 'links'; id: string; type?: string; limit?: number; offset?: number }
   | { action: 'open'; id: string; revision?: string; fromLine?: number; lines?: number };
 
@@ -143,13 +143,17 @@ export class ProjectKnowledge {
     private readonly deps: KnowledgeDependencies
   ) {}
 
-  async refresh(): Promise<Set<string>> {
+  async refresh(rebuild = false): Promise<Set<string>> {
     for (let attempt = 0; attempt < 3; attempt++) {
       const state = this.deps.documents.state();
-      const signature = await projectTreeSignature(this.root);
-      const cached = state.inventory?.signature === signature ? state.inventory : undefined;
+      const cached =
+        !rebuild && state.inventory && directoriesCurrent(this.root, state.inventory.signature)
+          ? state.inventory
+          : undefined;
+      const signature = cached?.signature ?? directorySignature(this.root);
+      if (!signature) continue;
       const paths = cached ? new Set(cached.paths) : await this.scanPaths();
-      if (!cached && (await projectTreeSignature(this.root)) !== signature) continue;
+      if (!cached && !directoriesCurrent(this.root, signature)) continue;
       const docs = [...paths].filter(markdownPath);
       const seen = new Set<string>();
       const changed: DocumentProjection[] = [];
@@ -157,9 +161,9 @@ export class ProjectKnowledge {
         const batch = docs.slice(start, start + 16);
         await Promise.all(
           batch.map(async (path) => {
-            const stamp = await knowledgeDocumentStamp(this.root, path);
+            const stamp = knowledgeDocumentStamp(this.root, path);
             if (!stamp) return;
-            if (state.stamps.get(path) === stamp) {
+            if (!rebuild && state.stamps.get(path) === stamp) {
               seen.add(path);
               return;
             }
@@ -172,7 +176,7 @@ export class ProjectKnowledge {
       }
       const removed = [...state.stamps.keys()].filter((path) => !seen.has(path));
       const inventory = cached ? undefined : { signature, paths: [...paths] };
-      if (this.deps.documents.update(state.generation, removed, changed, inventory)) return paths;
+      if (this.deps.documents.update(state.generation, removed, changed, inventory, rebuild)) return paths;
     }
     throw new UserFacingError('The project knowledge index changed during refresh. Retry the request.');
   }
@@ -183,7 +187,24 @@ export class ProjectKnowledge {
     return new Set(paths.map((path) => path.replaceAll('\\', '/')));
   }
 
+  async maintain(action: 'status' | 'doctor' | 'optimize' | 'rebuild') {
+    if (action === 'rebuild') {
+      await this.refresh(true);
+      return this.deps.documents.status();
+    }
+    return this.deps.documents[action]();
+  }
+
   async run(request: KnowledgeRequest): Promise<unknown> {
+    if (request.action === 'search' && request.indexed) {
+      if (!this.deps.documents.hasInventory()) {
+        throw new UserFacingError('No document snapshot. Run wolf graph search without --indexed or wolf scan first.');
+      }
+      return {
+        snapshot: 'unchecked',
+        ...(await this.search(request.query, request.limit ?? 12, request.history ?? false)),
+      };
+    }
     const paths = await this.refresh();
     switch (request.action) {
       case 'search':

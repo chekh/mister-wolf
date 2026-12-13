@@ -17,7 +17,14 @@ wolf brief --topic "worktree isolation"
 
 Search returns Markdown sections and memory records with stable IDs for navigation, source revisions and short excerpts. Pass `--history` to include archived and superseded memory in search. `graph links` shows incoming and outgoing links from Markdown links, memory references and existing typed relations. A link can point to an unresolved source, such as a removed heading. Pass the returned `nextOffset` as `--offset` to continue a link list. Run `graph open --revision <revision> <id>` to verify that the source still matches a result. Use `--from-line` with the returned `nextLine` to continue reading.
 
-`wolf scan` refreshes the knowledge index, and graph commands also detect edits before reading. The index covers Markdown files discovered by the project scan and keeps document versions local to the current worktree. Memory records follow the existing project-wide inspection policy. Topic references in `wolf brief` follow its delivery policy. MCP exposes the same graph operations through `mr-wolf_knowledge`.
+Regular search, `graph links`, `graph open` and `wolf scan` check for changes in the current worktree. Memory records follow the existing project-wide inspection policy. Topic references in `wolf brief` follow its delivery policy.
+
+For repeated queries, use `wolf graph search "worktree isolation" --indexed` (MCP `mr-wolf_knowledge` accepts `indexed: true` for `search`). Create a snapshot first with a regular search or `wolf scan`. A response marked `snapshot: "unchecked"` may contain outdated documents. Memory search runs as usual. Verify sources with `graph open --revision` before relying on them.
+
+- `wolf graph status` reports the document generation, counts and database size in bytes. Free pages count toward the total and are reusable.
+- `wolf graph doctor` checks SQLite integrity and FTS row mappings. Storage by table requires `dbstat`.
+- `wolf graph optimize` merges FTS segments. File size may stay the same.
+- `wolf graph rebuild` reindexes all documents from source and preserves memory records.
 
 ## The eight types
 
