@@ -33,7 +33,7 @@ function sendAndReceive(proc: ChildProcess, message: unknown): Promise<unknown> 
   });
 }
 
-describe('MCP stdio: catalog diet (2.13 survivors + council_record + propose_candidate 3.2.0 + note_contradiction R-4, 11 tools + ping)', () => {
+describe('MCP stdio: catalog diet (2.13 survivors + council_record + propose_candidate 3.2.0 + note_contradiction R-4, 12 tools + ping)', () => {
   let cwd: string;
   let child: ChildProcess;
   beforeAll(() => {
@@ -49,7 +49,7 @@ describe('MCP stdio: catalog diet (2.13 survivors + council_record + propose_can
     rmSync(cwd, { recursive: true, force: true });
   });
 
-  it('tools/list exposes exactly the diet survivors + propose_candidate (3.2.0) + note_contradiction (R-4) + ping', async () => {
+  it('tools/list exposes exactly the diet survivors + propose_candidate (3.2.0) + note_contradiction (R-4) + knowledge + wiki + ping', async () => {
     await sendAndReceive(child, {
       jsonrpc: '2.0',
       id: 1,
@@ -78,26 +78,65 @@ describe('MCP stdio: catalog diet (2.13 survivors + council_record + propose_can
       'recap',
       'search',
       'transition',
+      'wiki',
     ]);
   });
 
+  const call = async (id: number, args: object, name: 'knowledge' | 'wiki' = 'knowledge') => {
+    const response = (await sendAndReceive(child, {
+      jsonrpc: '2.0',
+      id,
+      method: 'tools/call',
+      params: { name, arguments: args },
+    })) as { result?: { isError?: boolean; content?: Array<{ text: string }> } };
+    expect(response.result?.isError).not.toBe(true);
+    return JSON.parse(response.result?.content?.[0].text ?? 'null');
+  };
+
   it('searches and opens document sections through the knowledge tool', async () => {
     writeFileSync(join(cwd, 'knowledge.md'), '# Lantern\n\nA lantern payload.\n');
-    const call = async (id: number, args: object) => {
-      const response = (await sendAndReceive(child, {
-        jsonrpc: '2.0',
-        id,
-        method: 'tools/call',
-        params: { name: 'knowledge', arguments: args },
-      })) as { result?: { isError?: boolean; content?: Array<{ text: string }> } };
-      expect(response.result?.isError).not.toBe(true);
-      return JSON.parse(response.result?.content?.[0].text ?? 'null');
-    };
     const search = await call(6, { action: 'search', query: 'lantern payload' });
     const node = search.results[0].node;
     expect(node.id).toBe('doc:knowledge.md#lantern');
     const open = await call(7, { action: 'open', id: node.id, revision: node.revision });
     expect(open.text).toContain('A lantern payload.');
+  });
+
+  it('contributes, searches and checks a source-backed wiki page via MCP', async () => {
+    writeFileSync(join(cwd, 'guide.md'), '# Beacon\n\nKeep the beacon lit.\n');
+    const { results } = await call(8, { action: 'search', query: 'beacon' });
+    const { id: sourceId, revision: sourceRevision } = results[0].node;
+    const id = 'wiki:beacon';
+    const input = {
+      id,
+      title: 'Beacon',
+      type: 'topic',
+      author: 'agent:mcp-test',
+      summary: 'Keep the beacon lit.',
+      aliases: ['маяк'],
+      sources: [{ id: sourceId, revision: sourceRevision }],
+    };
+    const { page } = await call(9, { action: 'contribute', input }, 'wiki');
+    expect(page).toMatchObject(input);
+    const { revision } = page;
+    expect(await call(10, { action: 'search', query: 'маяк', limit: 1 }, 'wiki')).toMatchObject({
+      results: [{ id, revision }],
+    });
+    expect(await call(11, { action: 'open', id, revision }, 'wiki')).toMatchObject({ page: { id, revision } });
+    const sourceView = await call(12, { action: 'sources', id, revision }, 'wiki');
+    expect(sourceView).toMatchObject({ id, revision });
+    expect(sourceView.sources).toMatchObject([
+      { id: sourceId, revision: sourceRevision, state: 'matching', startLine: 1 },
+    ]);
+    expect(await call(13, { action: 'history', id, offset: 0, limit: 1 }, 'wiki')).toMatchObject({
+      revisions: [{ revision }],
+    });
+    expect(await call(14, { action: 'status' }, 'wiki')).toMatchObject({ pages: 1, revisions: 1 });
+    writeFileSync(join(cwd, 'guide.md'), '# Beacon\n\nRetire the beacon.\n');
+    expect(await call(15, { action: 'open', id }, 'wiki')).toMatchObject({
+      status: 'stale',
+      sources: [{ id: sourceId, state: 'changed' }],
+    });
   });
 
   it('tools/call of a removed tool (create_thread) returns an error hinting add/transition (P223)', async () => {

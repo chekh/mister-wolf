@@ -16,11 +16,11 @@ function docToolNames(): string[] {
 }
 
 // P223 (спека 2.13 §6.2/§7 C11) + REL-231-A W4 + 3.2.0 T-04/T-05 + R-4
-// (REQ-R4-2): каталог MCP = 10 тулов ≤ 12 (диета 7 + council_record +
-// propose_candidate + note_contradiction); ping — health-check поверх
+// (REQ-R4-2): каталог MCP = 12 тулов ≤ 12 (диета 7 + council_record +
+// propose_candidate + note_contradiction + knowledge + wiki); ping — health-check поверх
 // каталога, регистрируется в mcp-server.ts.
 describe('MCP catalog guard: registry == docs/site/guide/mcp.md', () => {
-  it('catalog is exactly 11 tools and stays within the 12-tool budget', () => {
+  it('catalog is exactly 12 tools and stays within the 12-tool budget', () => {
     expect([...MCP_TOOL_NAMES].sort()).toEqual([
       'add',
       'brief',
@@ -33,6 +33,7 @@ describe('MCP catalog guard: registry == docs/site/guide/mcp.md', () => {
       'recap',
       'search',
       'transition',
+      'wiki',
     ]);
     expect(MCP_TOOL_NAMES.length).toBeLessThanOrEqual(12);
   });

@@ -19,6 +19,8 @@ import { wolfUserConfigDir } from '../adapters/fs/user-config.js';
 import { existsSync } from 'fs';
 import { join } from 'path';
 import { DocumentKnowledgeIndex } from '../adapters/sqlite/document-knowledge-index.js';
+import { WikiIndex } from '../adapters/sqlite/wiki-index.js';
+import { AgentWiki } from '../app/use-cases/agent-wiki.js';
 import { ProjectKnowledge } from '../app/use-cases/project-knowledge.js';
 
 /** Все декларации (core + project) из config.yaml; при ошибке загрузки — только core. */
@@ -72,5 +74,8 @@ export function createCliContainer(baseDir: string) {
   const documents = new DocumentKnowledgeIndex(
     join(cacheDir(mem.root), `knowledge-v1-${mem.worktree ?? 'main'}.sqlite`)
   );
-  return { ...deps, knowledge: new ProjectKnowledge(baseDir, { ...deps, documents }) };
+  const pages = new AgentWiki(baseDir, new WikiIndex(join(memoryDir(mem.root), 'wiki.sqlite')), documents, deps.store);
+  const knowledge = new ProjectKnowledge(baseDir, { ...deps, documents, wiki: pages });
+  const wiki = { run: (input: unknown) => pages.run(input, () => knowledge.refresh()) };
+  return { ...deps, knowledge, wiki };
 }
