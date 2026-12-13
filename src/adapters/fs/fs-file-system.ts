@@ -12,6 +12,9 @@ export class FsFileSystem implements FileSystem {
     return Promise.all(
       entries.map(async (entry) => {
         const entryPath = path.join(directoryPath, entry.name);
+        if (entry.isSymbolicLink()) {
+          return { name: entry.name, path: entryPath, isDirectory: false, isSymbolicLink: true, size: 0 };
+        }
         const stats = await fs.stat(entryPath);
 
         return {

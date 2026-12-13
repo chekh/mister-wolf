@@ -168,7 +168,7 @@ describe('buildMcpServer', () => {
   // операция recordCouncil поверх note envelope (CLI: council record).
   // 3.2.0 (T-04/T-05): + propose_candidate (конверт кандидата, CLI: propose candidate).
   // R-4 (REQ-R4-2): + note_contradiction (один составной тул, CLI: wolf contradict).
-  it('registers exactly the catalog (2.13 diet + council_record + propose_candidate + note_contradiction) and none of the removed tools', () => {
+  it('registers exactly the catalog (2.13 diet + council_record + propose_candidate + note_contradiction + knowledge) and none of the removed tools', () => {
     const server = buildMcpServer(dir);
     const tools = (server as unknown as { _registeredTools: Record<string, unknown> })._registeredTools;
     const names = Object.keys(tools).sort();
@@ -177,6 +177,7 @@ describe('buildMcpServer', () => {
       'brief',
       'council_record',
       'get',
+      'knowledge',
       'list',
       'note_contradiction',
       'ping',

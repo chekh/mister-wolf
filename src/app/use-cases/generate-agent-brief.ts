@@ -31,6 +31,9 @@ export interface GenerateAgentBriefResult {
 export interface GenerateAgentBriefOptions {
   /** Контекст micro-notes; не передан — { environment: process.platform }. */
   microNotes?: { context?: MicroNoteContext; budget?: Partial<MicroNoteBudget> };
+  knowledgeReferences?: (
+    admittedMemory: readonly MemoryObject[]
+  ) => Promise<Array<{ id: string; title: string; revision: string }>>;
   /** REQ-321-2: seam'ы политики допуска (worktree-видимость). Не переданы —
    * токен текущей копии резолвится из root (fs-парс .git, без подпроцессов),
    * резолвер identity — прод-дефолт resolveWorktreeIdentity. */
@@ -164,6 +167,11 @@ export async function generateAgentBrief(
     }
   }
 
+  const references = await options.knowledgeReferences?.(
+    memoryObjects.filter(
+      (object) => object.review_state === 'accepted' && object.status === 'active' && deliverable(object)
+    )
+  );
   const description = await buildProjectDescription(deps.fs, root, snapshot);
   const content = renderBrief(
     deps.clock,
@@ -173,7 +181,8 @@ export async function generateAgentBrief(
     openQuestions,
     blockers,
     micro,
-    suspendedNotice
+    suspendedNotice,
+    references
   );
 
   const briefPath = join(briefsDir(root), 'agent-brief-latest.md');
@@ -238,7 +247,8 @@ function renderBrief(
   openQuestions: MemoryObject[],
   blockers: MemoryObject[],
   microNotes: MicroNoteDeliveryResult | null,
-  suspendedNotice: string | null = null
+  suspendedNotice: string | null = null,
+  references?: Array<{ id: string; title: string; revision: string }>
 ): string {
   const lines: string[] = [
     `# Agent Brief: ${snapshot.projectName}`,
@@ -300,6 +310,15 @@ function renderBrief(
   // REQ-333-4 (ADR-340-2): явная строка приостановки доставки в утрате журнала.
   if (suspendedNotice !== null) {
     lines.push('## Micro-Notes Delivery Suspended', suspendedNotice, '');
+  }
+
+  if (references) {
+    lines.push('## Knowledge References');
+    for (const { id, title, revision } of references) {
+      lines.push(`- ${JSON.stringify(title.slice(0, 200))} | ${JSON.stringify(id)} | revision ${revision}`);
+    }
+    if (!references.length) lines.push('_No matching references._');
+    lines.push('');
   }
 
   lines.push(

@@ -6,7 +6,7 @@ import { HashIdGenerator } from '../adapters/fs/hash-id-generator.js';
 import { FsProjectInitializer } from '../adapters/fs/fs-project-initializer.js';
 import { FsFileSystem } from '../adapters/fs/fs-file-system.js';
 import { HeuristicProjectScanner } from '../adapters/fs/heuristic-project-scanner.js';
-import { eventsPath, indexPath, relationsPath, memoryDir } from '../adapters/fs/project-paths.js';
+import { eventsPath, indexPath, relationsPath, memoryDir, cacheDir } from '../adapters/fs/project-paths.js';
 import { JsonlRelationLog } from '../adapters/fs/jsonl-relation-log.js';
 import { FsMemoryLock } from '../adapters/fs/memory-lock.js';
 import { loadWolfConfigSync } from '../adapters/fs/config-file.js';
@@ -18,6 +18,8 @@ import { readSchemaVersionSync } from '../adapters/fs/schema-version.js';
 import { wolfUserConfigDir } from '../adapters/fs/user-config.js';
 import { existsSync } from 'fs';
 import { join } from 'path';
+import { DocumentKnowledgeIndex } from '../adapters/sqlite/document-knowledge-index.js';
+import { ProjectKnowledge } from '../app/use-cases/project-knowledge.js';
 
 /** Все декларации (core + project) из config.yaml; при ошибке загрузки — только core. */
 function loadDeclarations(baseDir: string): readonly MemoryTypeDeclaration[] {
@@ -52,7 +54,7 @@ export function createCliContainer(baseDir: string) {
   const fs = new FsFileSystem();
   // P300/2.14 §5.2: log создаётся раньше store (точка ребейза для P331)
   const log = new JsonlEventLog(eventsPath(mem.root));
-  return {
+  const deps = {
     store: new MarkdownMemoryStore(mem.root, undefined, log),
     log,
     index: new SQLiteSearchIndex(indexPath(mem.root)),
@@ -67,4 +69,8 @@ export function createCliContainer(baseDir: string) {
     memoryRoot: mem.root,
     worktree: mem.worktree,
   };
+  const documents = new DocumentKnowledgeIndex(
+    join(cacheDir(mem.root), `knowledge-v1-${mem.worktree ?? 'main'}.sqlite`)
+  );
+  return { ...deps, knowledge: new ProjectKnowledge(baseDir, { ...deps, documents }) };
 }

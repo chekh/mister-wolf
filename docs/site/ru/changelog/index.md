@@ -10,6 +10,15 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [3.8.0] - 2026-12-13
+
+### Added
+
+- Search project Markdown sections and Wolf memory together with `wolf graph search` or the `knowledge` MCP tool. Results include source IDs and revisions.
+- Follow explicit links between documents, decisions, threads and other memory records with `wolf graph links`. Open the matching source with `wolf graph open --revision <revision> <id>`.
+- Use `wolf brief --topic <query>` for related source references. The brief applies its existing memory delivery policy, and document lookups use the current worktree, including uncommitted changes.
+- The index refreshes during scans and graph queries. Existing projects can use the graph without migrating their memory records.
+
 ## [3.7.1] - 2026-12-13
 
 ### Fixed

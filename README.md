@@ -27,6 +27,8 @@ The [product guide](https://chekh.github.io/mister-wolf/guide/overview) explains
 
 Refine an input and expected output with Wolf, then check each branch and the combined file with `wolf verify-artifacts`. [Try the preview and archive example](https://chekh.github.io/mister-wolf/guide/artifact-pipeline).
 
+Use `wolf graph search "topic"` to find project document sections and memory records. [Follow their links and open a source](https://chekh.github.io/mister-wolf/guide/memory).
+
 ## Start with your project
 
 Current full organization: **OpenCode-first**. Requirements: Node.js 24 or newer; macOS or Linux with glibc.

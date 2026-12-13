@@ -5,8 +5,9 @@ import { isCanonicalDocumentId } from '../../../adapters/fs/document-id.js';
 
 export function memoryScanCommand(): Command {
   return new Command('scan').description('Scan the project and save a context snapshot').action(async () => {
-    const { store, log, clock, idGen, scanner, index } = createCliContainer(process.cwd());
-    const result = await scanProject({ store, log, clock, idGen, scanner, index }, process.cwd());
+    const deps = createCliContainer(process.cwd());
+    const result = await scanProject(deps, process.cwd());
+    await deps.knowledge.refresh();
     console.log(`Project scan saved: ${result.object.id}`);
     if (result.documents.length > 0) {
       console.log(`Registered ${result.documents.length} project document(s):`);

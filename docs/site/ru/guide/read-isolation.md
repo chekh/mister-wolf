@@ -26,6 +26,7 @@ main-чекоут. Перевод записи в общую память — я
 Всё остальное читает всю память проекта:
 
 - `wolf search` / `get` / `list` / `show`;
+- `wolf graph` и `mr-wolf_knowledge` видят записи всего проекта, а документы читают из текущего worktree. Тематические ссылки в `brief` проходят его политику допуска;
 - `wolf recap`;
 - `wolf think` / `solve`;
 - `wolf doctor`;

@@ -21,6 +21,7 @@ export const ProjectSnapshotSchema = z.object({
       size: z.number().int().min(0),
     })
   ),
+  markdownPaths: z.array(z.string()).optional(),
   docs: z.array(
     z.object({
       path: z.string(),

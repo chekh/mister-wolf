@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { rmSync } from 'fs';
+import { rmSync, writeFileSync } from 'fs';
+import { join } from 'node:path';
 import { spawn, type ChildProcess } from 'child_process';
 import { ensureBuilt, cliPath, tmpProject } from './helpers.js';
 
@@ -32,7 +33,7 @@ function sendAndReceive(proc: ChildProcess, message: unknown): Promise<unknown> 
   });
 }
 
-describe('MCP stdio: catalog diet (2.13 survivors + council_record + propose_candidate 3.2.0 + note_contradiction R-4, 10 tools + ping)', () => {
+describe('MCP stdio: catalog diet (2.13 survivors + council_record + propose_candidate 3.2.0 + note_contradiction R-4, 11 tools + ping)', () => {
   let cwd: string;
   let child: ChildProcess;
   beforeAll(() => {
@@ -69,6 +70,7 @@ describe('MCP stdio: catalog diet (2.13 survivors + council_record + propose_can
       'brief',
       'council_record',
       'get',
+      'knowledge',
       'list',
       'note_contradiction',
       'ping',
@@ -77,6 +79,25 @@ describe('MCP stdio: catalog diet (2.13 survivors + council_record + propose_can
       'search',
       'transition',
     ]);
+  });
+
+  it('searches and opens document sections through the knowledge tool', async () => {
+    writeFileSync(join(cwd, 'knowledge.md'), '# Lantern\n\nA lantern payload.\n');
+    const call = async (id: number, args: object) => {
+      const response = (await sendAndReceive(child, {
+        jsonrpc: '2.0',
+        id,
+        method: 'tools/call',
+        params: { name: 'knowledge', arguments: args },
+      })) as { result?: { isError?: boolean; content?: Array<{ text: string }> } };
+      expect(response.result?.isError).not.toBe(true);
+      return JSON.parse(response.result?.content?.[0].text ?? 'null');
+    };
+    const search = await call(6, { action: 'search', query: 'lantern payload' });
+    const node = search.results[0].node;
+    expect(node.id).toBe('doc:knowledge.md#lantern');
+    const open = await call(7, { action: 'open', id: node.id, revision: node.revision });
+    expect(open.text).toContain('A lantern payload.');
   });
 
   it('tools/call of a removed tool (create_thread) returns an error hinting add/transition (P223)', async () => {
