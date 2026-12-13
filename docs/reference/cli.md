@@ -145,6 +145,8 @@ Options:
   --include-superseded       Deprecated no-op: superseded objects are shown by
                              default (default: false)
   -h, --help                 display help for command
+
+Use wolf graph search to include project documents and follow links.
 ```
 
 ### wolf edit
@@ -187,7 +189,8 @@ Usage: wolf brief [options]
 Generate the agent brief from the latest scan and memory
 
 Options:
-  -h, --help  display help for command
+  --topic <query>  Include matching knowledge references
+  -h, --help       display help for command
 ```
 
 ### wolf relation
@@ -1538,6 +1541,65 @@ Scan the project and save a context snapshot
 
 Options:
   -h, --help  display help for command
+```
+
+### wolf graph (hidden)
+
+```text
+Usage: wolf graph [options] [command]
+
+Search and follow links across project memory and documentation
+
+Options:
+  -h, --help                display help for command
+
+Commands:
+  search [options] <query>  Find document sections and memory records
+  links [options] <id>      Show incoming and outgoing links with their sources
+  open [options] <id>       Read a document, section or memory record at its
+                            current revision
+  help [command]            display help for command
+```
+
+#### wolf graph search
+
+```text
+Usage: wolf graph search [options] <query>
+
+Find document sections and memory records
+
+Options:
+  --limit <count>  Maximum results (1–100)
+  --history        Include archived and superseded memory
+  -h, --help       display help for command
+```
+
+#### wolf graph links
+
+```text
+Usage: wolf graph links [options] <id>
+
+Show incoming and outgoing links with their sources
+
+Options:
+  --type <type>     Filter by relationship type
+  --limit <count>   Maximum links (1–100)
+  --offset <count>  Skip this many links
+  -h, --help        display help for command
+```
+
+#### wolf graph open
+
+```text
+Usage: wolf graph open [options] <id>
+
+Read a document, section or memory record at its current revision
+
+Options:
+  --revision <revision>  Require the revision returned by search or links
+  --from-line <number>   Start at this one-based source line
+  --lines <count>        Maximum lines to return (1–200)
+  -h, --help             display help for command
 ```
 
 ### wolf diff (hidden)

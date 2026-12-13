@@ -74,12 +74,13 @@ export class HeuristicProjectScanner implements ProjectScanner {
   async scan(root: string): Promise<ProjectSnapshot> {
     const files: ProjectSnapshot['files'] = [];
     const docs: ProjectSnapshot['docs'] = [];
+    const markdownPaths: string[] = [];
     const languages = new Set<string>();
     const configFiles = new Set<string>();
     const topLevelDirectories = new Set<string>();
     const counters = { fileCount: 0 };
 
-    await this.walk(root, root, files, docs, languages, configFiles, topLevelDirectories, counters);
+    await this.walk(root, root, files, docs, markdownPaths, languages, configFiles, topLevelDirectories, counters);
 
     const packageJson = await this.readPackageJson(root);
     const entryPoints = this.detectEntryPoints(packageJson, files);
@@ -101,6 +102,7 @@ export class HeuristicProjectScanner implements ProjectScanner {
         fileCount: counters.fileCount,
       },
       files: files.sort((a, b) => a.path.localeCompare(b.path)),
+      markdownPaths: markdownPaths.sort(),
       docs: docs.sort((a, b) => a.path.localeCompare(b.path)),
     };
   }
@@ -110,6 +112,7 @@ export class HeuristicProjectScanner implements ProjectScanner {
     current: string,
     files: ProjectSnapshot['files'],
     docs: ProjectSnapshot['docs'],
+    markdownPaths: string[],
     languages: Set<string>,
     configFiles: Set<string>,
     topLevelDirectories: Set<string>,
@@ -118,17 +121,28 @@ export class HeuristicProjectScanner implements ProjectScanner {
     const entries = await this.fs.listDirectory(current);
 
     for (const entry of entries) {
+      if (entry.isSymbolicLink) continue;
       const rel = path.relative(root, entry.path);
       const depth = rel.split(path.sep).length;
 
       if (entry.isDirectory) {
         if (IGNORED_DIRS.has(entry.name)) continue;
         if (depth === 1) topLevelDirectories.add(entry.name);
-        await this.walk(root, entry.path, files, docs, languages, configFiles, topLevelDirectories, counters);
+        await this.walk(
+          root,
+          entry.path,
+          files,
+          docs,
+          markdownPaths,
+          languages,
+          configFiles,
+          topLevelDirectories,
+          counters
+        );
       } else {
-        if (entry.size > MAX_FILE_BYTES) continue;
-
         const ext = path.extname(entry.name).slice(1).toLowerCase();
+        if (ext === 'md' || ext === 'markdown' || ext === 'mdx') markdownPaths.push(rel);
+        if (entry.size > MAX_FILE_BYTES) continue;
         if (BINARY_EXTENSIONS.has(ext)) continue;
 
         files.push({ path: rel, extension: ext || undefined, size: entry.size });

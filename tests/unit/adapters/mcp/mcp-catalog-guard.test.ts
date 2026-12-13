@@ -20,12 +20,13 @@ function docToolNames(): string[] {
 // propose_candidate + note_contradiction); ping — health-check поверх
 // каталога, регистрируется в mcp-server.ts.
 describe('MCP catalog guard: registry == docs/site/guide/mcp.md', () => {
-  it('catalog is exactly the 10 tools (diet 7 + council_record + propose_candidate + note_contradiction), <= 12', () => {
+  it('catalog is exactly 11 tools and stays within the 12-tool budget', () => {
     expect([...MCP_TOOL_NAMES].sort()).toEqual([
       'add',
       'brief',
       'council_record',
       'get',
+      'knowledge',
       'list',
       'note_contradiction',
       'propose_candidate',

@@ -27,6 +27,7 @@ The delivery path applies the scope filter in every selection branch:
 Everything else reads the whole project memory:
 
 - `wolf search` / `get` / `list` / `show`;
+- `wolf graph` and `mr-wolf_knowledge` inspect project-wide memory records and resolve document sources in the current worktree. Topic references delivered by `brief` use the brief admission policy;
 - `wolf recap`;
 - `wolf think` / `solve`;
 - `wolf doctor`;

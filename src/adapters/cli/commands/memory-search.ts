@@ -16,6 +16,7 @@ function facetDictionary(declarations: readonly MemoryTypeDeclaration[]): readon
 export function memorySearchCommand(): Command {
   return new Command('search')
     .description('Search memory objects')
+    .addHelpText('after', '\nUse wolf graph search to include project documents and follow links.')
     .argument('<query>', 'Search query')
     .option('--type <type>', 'Filter by type')
     .option('--facet <facet>', 'Filter by facet (howto|pitfall|context|metric|history|legacy|constraint|proposal)')

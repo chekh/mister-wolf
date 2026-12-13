@@ -6,6 +6,19 @@ You do not need to select memory types to give Wolf a task. The responsible agen
 
 Registration is not full ingestion of every file, and storage is not delivery. Context must be selected for the task. Working notes are provisional state, not accepted rules; face mutation, lesson aggregation and document maintenance have different responsibilities.
 
+## Navigate project knowledge
+
+```sh
+wolf graph search "worktree isolation"
+wolf graph links 'doc:docs/site/guide/read-isolation.md'
+wolf graph open 'doc:docs/site/guide/read-isolation.md' --lines 40
+wolf brief --topic "worktree isolation"
+```
+
+Search returns Markdown sections and memory records with stable IDs for navigation, source revisions and short excerpts. Pass `--history` to include archived and superseded memory in search. `graph links` shows incoming and outgoing links from Markdown links, memory references and existing typed relations. A link can point to an unresolved source, such as a removed heading. Pass the returned `nextOffset` as `--offset` to continue a link list. Run `graph open --revision <revision> <id>` to verify that the source still matches a result. Use `--from-line` with the returned `nextLine` to continue reading.
+
+`wolf scan` refreshes the knowledge index, and graph commands also detect edits before reading. The index covers Markdown files discovered by the project scan and keeps document versions local to the current worktree. Memory records follow the existing project-wide inspection policy. Topic references in `wolf brief` follow its delivery policy. MCP exposes the same graph operations through `mr-wolf_knowledge`.
+
 ## The eight types
 
 | Type        | What it represents                                     | Where it lives (thread / shared) | Lifecycle                                                            | Fields beyond the basics                                                                              |
@@ -88,7 +101,7 @@ Resolution goes to `active` (work resumes) or to `archived` (abandoned). The sub
 
 Since 2.16 a linked git worktree shares the memory of the main checkout: the memory root resolves to the common `.wolf/` (via git common-dir), while rendered `.opencode/` files stay local to the worktree. Outside git — or without a common dir — the local `.wolf/` is used as before.
 
-Writes made from a worktree are scoped by default: the object gets `scope: worktree:w-<12hex>` — the worktree's identity, a hash of its real path (since 2.17.1; older name-based `worktree:<name>` objects stay readable). Renaming or moving the copy changes its identity — its earlier records stop being delivered and surface in `wolf doctor` as orphaned scopes. Delivery filters scoped records on exactly one path — `wolf call`; every other read, including `wolf brief`, sees the whole project memory (see [Read Isolation](/guide/read-isolation)). Universal facts opt out explicitly: `wolf add --scope main`. Delivering scoped objects to the main checkout is an explicit command — and a legacy name-based scope that matches several worktrees resolves to an honest conflict, not a silent guess:
+Writes made from a worktree are scoped by default: the object gets `scope: worktree:w-<12hex>` — the worktree's identity, a hash of its real path (since 2.17.1; older name-based `worktree:<name>` objects stay readable). Renaming or moving the copy changes its identity — its earlier records stop being delivered and surface in `wolf doctor` as orphaned scopes. Delivery in `wolf call` and `wolf brief` filters worktree-scoped records. Inspection commands see project-wide memory records (see [Read Isolation](/guide/read-isolation)). Universal facts opt out explicitly: `wolf add --scope main`. Delivering scoped objects to the main checkout is an explicit command — and a legacy name-based scope that matches several worktrees resolves to an honest conflict, not a silent guess:
 
 ```bash
 wolf promote my-feature   # scoped objects of the worktree become main

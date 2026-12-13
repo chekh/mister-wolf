@@ -37,7 +37,7 @@ import { getWolfVersion } from '../version.js';
 /**
  * Каталог MCP-тулов: диета 2.13 (спека §6.2, §7 C11) + REL-231-A P04/W4
  * (AC-A3) council_record + 3.2.0 T-04/T-05 propose_candidate + волна R-4
- * note_contradiction = 10 тулов, порог ≤ 12. `ping` — отдельный health-check
+ * note_contradiction + knowledge = 11 тулов, порог ≤ 12. `ping` — отдельный health-check
  * в mcp-server.ts, в каталог не входит.
  */
 export const MCP_TOOL_NAMES = [
@@ -51,7 +51,31 @@ export const MCP_TOOL_NAMES = [
   'council_record',
   'propose_candidate',
   'note_contradiction',
+  'knowledge',
 ] as const;
+
+const KnowledgeInputSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('search'),
+    query: z.string().min(1),
+    limit: z.number().int().min(1).max(100).optional(),
+    history: z.boolean().optional(),
+  }),
+  z.object({
+    action: z.literal('links'),
+    id: z.string().min(1),
+    type: z.string().optional(),
+    limit: z.number().int().min(1).max(100).optional(),
+    offset: z.number().int().min(0).optional(),
+  }),
+  z.object({
+    action: z.literal('open'),
+    id: z.string().min(1),
+    revision: z.string().optional(),
+    fromLine: z.number().int().min(1).optional(),
+    lines: z.number().int().min(1).max(200).optional(),
+  }),
+]);
 
 /** REL-231-A W4 (D-W4-2): envelope приходит объектом в поле `input` (без чтения
  * путей ФС из MCP — путь файлу остаётся CLI-механикой); строгая валидация
@@ -201,6 +225,19 @@ export function registerMemoryTools(
         return { content: [{ type: 'text' as const, text: `Memory object not found: ${args.id}` }] };
       }
       return { content: [{ type: 'text' as const, text: JSON.stringify(object, null, 2) }] };
+    }
+  );
+
+  register(
+    'knowledge',
+    {
+      description:
+        'Search project knowledge, follow typed links in either direction, or open a source by ID and revision',
+      inputSchema: KnowledgeInputSchema,
+    },
+    async (input: unknown) => {
+      const result = await deps.knowledge.run(input as z.infer<typeof KnowledgeInputSchema>);
+      return { content: [{ type: 'text' as const, text: JSON.stringify(result) }] };
     }
   );
 
@@ -411,9 +448,10 @@ export function registerMemoryTools(
     'brief',
     {
       description: 'Generate the agent brief from the latest scan and memory',
-      inputSchema: EmptyInputSchema,
+      inputSchema: z.object({ topic: z.string().min(1).optional() }),
     },
-    async () => {
+    async (input: unknown) => {
+      const { topic } = input as { topic?: string };
       // T013/P105: инкрементальный скан — полный scanProject только при изменении
       // дерева (сигнатура каталогов/package.json/.git/HEAD), иначе персистный
       // кэш снапшота (.wolf/cache/scan-snapshot.json)
@@ -426,6 +464,7 @@ export function registerMemoryTools(
       // persistent JSONL log supplies S-27 suppressions and records attribution
       // (channel "brief").
       const brief = await generateAgentBrief({ ...deps, noteLog }, baseDir, scanResult.snapshot, {
+        knowledgeReferences: topic ? (objects) => deps.knowledge.briefReferences(topic, objects) : undefined,
         microNotes: { context: { projectId: deps.memoryRoot, version: getWolfVersion() } },
       });
       return { content: [{ type: 'text' as const, text: brief.content }] };

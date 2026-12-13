@@ -134,9 +134,16 @@ export const COMMANDS: CommandSpec[] = [
     load: () => import('./commands/memory-scan.js').then((m) => m.memoryScanCommand()),
   },
   {
+    name: 'graph',
+    description: 'Search and follow links across project memory and documentation',
+    usage: '<search|links|open> [options]',
+    hidden: true,
+    load: () => import('./commands/memory-graph.js').then((m) => m.memoryGraphCommand()),
+  },
+  {
     name: 'brief',
     description: 'Generate the agent brief from the latest scan',
-    usage: '',
+    usage: '[--topic <query>]',
     load: () => import('./commands/memory-brief.js').then((m) => m.memoryBriefCommand()),
   },
   {
