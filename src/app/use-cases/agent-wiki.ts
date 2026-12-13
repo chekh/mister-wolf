@@ -17,7 +17,15 @@ type SourceCheck = Citation & {
 
 export function wikiNode(page: WikiPage) {
   const { id, title, type, revision } = page;
-  return { kind: 'wiki' as const, id, title, type, revision, review: 'unreviewed' as const };
+  return {
+    kind: 'wiki' as const,
+    id,
+    title,
+    type,
+    revision,
+    review: 'unreviewed' as const,
+    ...(page.mergedInto ? { mergedInto: page.mergedInto } : {}),
+  };
 }
 
 export class AgentWiki {
@@ -68,18 +76,31 @@ export class AgentWiki {
   private view(page: WikiPage, checks: Map<Citation, SourceCheck>) {
     const sources = page.sources.map((source) => checks.get(source)!);
     const stale = sources.some(({ state }) => state !== 'matching');
-    const status = stale ? 'stale' : page.conflicted ? 'conflicted' : page.partial ? 'partial' : 'unreviewed';
+    const status = page.mergedInto
+      ? 'merged'
+      : stale
+        ? 'stale'
+        : page.conflicted
+          ? 'conflicted'
+          : page.partial
+            ? 'partial'
+            : 'unreviewed';
     return { page, status, sources };
   }
 
-  private async contribute(input: WikiContribution, refresh: () => Promise<unknown>) {
+  async prepare(input: WikiContribution, refresh: () => Promise<unknown>) {
     if (new Set(input.related).size !== input.related.length) throw new UserFacingError('Duplicate Wiki reference.');
     for (const target of input.related) {
       if (input.id === target || !this.index.get(target))
         throw new UserFacingError(`Invalid related Wiki page: ${target}`);
     }
     const { sources, checks } = await this.validateSources(input.sources, refresh);
-    const page = this.index.save({ ...input, sources });
+    return { contribution: { ...input, sources }, checks };
+  }
+
+  private async contribute(input: WikiContribution, refresh: () => Promise<unknown>) {
+    const { contribution, checks } = await this.prepare(input, refresh);
+    const page = this.index.save(contribution);
     return this.view(page, checks);
   }
 

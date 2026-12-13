@@ -1653,6 +1653,92 @@ Options:
   -h, --help  display help for command
 ```
 
+### wolf steward (hidden)
+
+```text
+Usage: wolf steward [options] [command]
+
+Plan bounded reviews and audit reversible Wiki edits
+
+Options:
+  -h, --help          display help for command
+
+Commands:
+  status              Show queue counts and dispatch policy
+  worklist [options]  Rank a window of Wiki and learning signals
+  run [options]       Prepare one assignment for the current harness
+  review [options]    Record a resolution, edit, merge or guarded undo
+  history [options]   List review events, newest first
+  help [command]      display help for command
+```
+
+#### wolf steward status
+
+```text
+Usage: wolf steward status [options]
+
+Show queue counts and dispatch policy
+
+Options:
+  -h, --help  display help for command
+```
+
+#### wolf steward worklist
+
+```text
+Usage: wolf steward worklist [options]
+
+Rank a window of Wiki and learning signals
+
+Options:
+  --limit <count>   Maximum items (1–20, default 5)
+  --skip <count>    Skip ranked items within this window
+  --offset <count>  Skip this many proposals and pages in each Wiki stream
+  -h, --help        display help for command
+```
+
+#### wolf steward run
+
+```text
+Usage: wolf steward run [options]
+
+Prepare one assignment for the current harness
+
+Options:
+  --limit <count>     Maximum items (1–20, default 5)
+  --skip <count>      Skip ranked items within this window
+  --offset <count>    Skip this many proposals and pages in each Wiki stream
+  --trigger <reason>  manual (default), milestone, queue or critical
+  --tokens <count>    Assignment token budget (512–16000)
+  --seconds <count>   Assignment time budget (1–600)
+  -h, --help          display help for command
+```
+
+#### wolf steward review
+
+```text
+Usage: wolf steward review [options]
+
+Record a resolution, edit, merge or guarded undo
+
+Options:
+  --input <file|->  JSON review or - for stdin
+  -h, --help        display help for command
+```
+
+#### wolf steward history
+
+```text
+Usage: wolf steward history [options]
+
+List review events, newest first
+
+Options:
+  --limit <count>   Maximum events (1–50)
+  --offset <count>  Skip newer events
+  -h, --help        display help for command
+```
+
 ### wolf wiki (hidden)
 
 ```text

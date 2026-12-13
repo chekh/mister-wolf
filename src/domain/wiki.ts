@@ -79,7 +79,7 @@ export interface PreparedDelta {
 export interface DeltaReceipt {
   key: string;
   action: string;
-  status: 'applied' | 'queued' | 'duplicate';
+  status: 'applied' | 'queued' | 'duplicate' | 'resolved';
   id?: string;
   revision?: string;
 }
@@ -106,4 +106,8 @@ export const WikiRequestSchema = z.discriminatedUnion('action', [
 ]);
 
 export type WikiContribution = z.infer<typeof WikiContributionSchema>;
-export type WikiPage = Omit<WikiContribution, 'baseRevision'> & { revision: string; createdAt: string };
+export type WikiPage = Omit<WikiContribution, 'baseRevision'> & {
+  revision: string;
+  createdAt: string;
+  mergedInto?: string;
+};

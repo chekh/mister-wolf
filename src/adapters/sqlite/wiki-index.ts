@@ -39,6 +39,38 @@ const DELTA_SCHEMA = `
   CREATE INDEX IF NOT EXISTS wiki_pending ON wiki_deltas(seq) WHERE proposal IS NOT NULL;
 `;
 
+// Move resolved proposal payloads out of the partial pending index. The original
+// receipt stays in place for replay detection, including on 3.10 readers.
+const REVIEW_SCHEMA = `CREATE TABLE IF NOT EXISTS wiki_reviews (
+  seq INTEGER PRIMARY KEY, author TEXT NOT NULL, reason TEXT NOT NULL,
+  created_at TEXT NOT NULL, key TEXT, proposal TEXT, changes TEXT NOT NULL,
+  undo INTEGER UNIQUE REFERENCES wiki_reviews(seq)
+)`;
+
+export interface StewardEvent {
+  seq: number;
+  author: string;
+  reason: string;
+  createdAt: string;
+  key?: string;
+  undo?: number;
+  changes: Array<{ id: string; before: string; after: string }>;
+}
+export interface StewardReview {
+  author: string;
+  reason: string;
+  key?: string;
+  page?: WikiContribution;
+  merge?: { id: string; revision: string };
+  undo?: number;
+}
+
+function readPage(db: DatabaseSync, id: string, revision: string): WikiPage {
+  const row = db.prepare('SELECT page FROM wiki_revisions WHERE id=? AND revision=?').get(id, revision);
+  if (!row) throw new UserFacingError(`Unknown Wiki revision for ${id}.`);
+  return JSON.parse(row.page as string) as WikiPage;
+}
+
 function hasDeltas(db: DatabaseSync) {
   return !!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='wiki_deltas'").get();
 }
@@ -51,19 +83,28 @@ function findReceipt(db: DatabaseSync, key: string): DeltaReceipt | null {
   return {
     key,
     action: row.action as string,
-    status: row.queued ? 'queued' : 'applied',
+    status: row.queued
+      ? 'queued'
+      : ['correct', 'dispute', 'gap'].includes(row.action as string)
+        ? 'resolved'
+        : 'applied',
     ...(row.page_id ? { id: row.page_id as string, revision: row.revision as string } : {}),
   };
 }
 
-function checkBase(db: DatabaseSync, id: string, revision?: string) {
+function checkBase(db: DatabaseSync, id: string, revision?: string, restoring = false) {
   // Compare only after BEGIN IMMEDIATE so a second writer sees the winning revision.
-  const current = db.prepare('SELECT seq, revision FROM wiki_revisions WHERE id = ? ORDER BY seq DESC LIMIT 1').get(id);
+  const current = db
+    .prepare(
+      "SELECT seq, revision, json_extract(page,'$.mergedInto') AS redirect FROM wiki_revisions WHERE id = ? ORDER BY seq DESC LIMIT 1"
+    )
+    .get(id);
   if (current?.revision !== revision) {
     throw new UserFacingError(
       `Wiki revision conflict for ${id}. Read the page and retry with its current baseRevision.`
     );
   }
+  if (current?.redirect && !restoring) throw new UserFacingError(`Wiki page merged into ${current.redirect}.`);
   return current;
 }
 
@@ -118,12 +159,17 @@ export class WikiIndex {
     return this.write((db) => this.savePage(db, input));
   }
 
-  private savePage(db: DatabaseSync, input: WikiContribution): WikiPage {
+  private savePage(
+    db: DatabaseSync,
+    input: WikiContribution,
+    options: { mergedInto?: string; restoring?: boolean } = {}
+  ): WikiPage {
     const { baseRevision, ...fields } = input;
     const { id, title, questions, aliases, keywords, summary, sources, related } = fields;
-    const current = checkBase(db, id, baseRevision);
+    const current = checkBase(db, id, baseRevision, options.restoring);
     const page: WikiPage = {
       ...fields,
+      ...(options.mergedInto ? { mergedInto: options.mergedInto } : {}),
       revision: randomBytes(32).toString('hex'),
       createdAt: new Date().toISOString(),
     };
@@ -131,13 +177,17 @@ export class WikiIndex {
       .prepare('INSERT INTO wiki_revisions(id, revision, page) VALUES (?, ?, ?)')
       .run(id, page.revision, JSON.stringify(page));
     if (current) {
-      db.prepare('DELETE FROM wiki_search WHERE rowid = ?').run(current.seq);
+      if (!current.redirect) db.prepare('DELETE FROM wiki_search WHERE rowid = ?').run(current.seq);
       db.prepare('DELETE FROM wiki_edges WHERE origin = ?').run(id);
     }
     db.prepare(
       `INSERT INTO wiki_heads(id, seq, folded_title) VALUES (?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET seq = excluded.seq, folded_title = excluded.folded_title`
     ).run(id, seq, title.trim().toLowerCase());
+    if (options.mergedInto) {
+      db.prepare("INSERT INTO wiki_edges VALUES (?, ?, 'merged_into')").run(id, options.mergedInto);
+      return page;
+    }
     db.prepare(
       'INSERT INTO wiki_search(rowid, title, questions, aliases, keywords, summary) VALUES (?, ?, ?, ?, ?, ?)'
     ).run(seq, title, questions.join('\n'), aliases.join('\n'), keywords.join('\n'), summary);
@@ -203,6 +253,129 @@ export class WikiIndex {
         input: JSON.parse(row.proposal as string) as unknown,
         createdAt: row.created_at as string,
       }));
+    });
+  }
+
+  heads(limit: number, offset: number): WikiPage[] {
+    return this.read([], (db) =>
+      pages(
+        db
+          .prepare(
+            `
+      SELECT r.page FROM wiki_heads h JOIN wiki_revisions r ON r.seq=h.seq
+      WHERE NOT EXISTS (SELECT 1 FROM wiki_edges WHERE origin=h.id AND type='merged_into')
+      ORDER BY h.id LIMIT ? OFFSET ?
+    `
+          )
+          .all(limit, offset) as Array<{ page: string }>
+      )
+    );
+  }
+
+  pendingCount(): number {
+    return this.read(0, (db) =>
+      hasDeltas(db)
+        ? (db.prepare('SELECT count(*) AS n FROM wiki_deltas WHERE proposal IS NOT NULL').get()!.n as number)
+        : 0
+    );
+  }
+
+  reviews(limit: number, offset: number): StewardEvent[] {
+    return this.read([], (db) => {
+      if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='wiki_reviews'").get()) return [];
+      return db
+        .prepare(
+          'SELECT seq, author, reason, created_at, key, undo, changes FROM wiki_reviews ORDER BY seq DESC LIMIT ? OFFSET ?'
+        )
+        .all(limit, offset)
+        .map((row) => ({
+          seq: row.seq as number,
+          author: row.author as string,
+          reason: row.reason as string,
+          createdAt: row.created_at as string,
+          ...(row.key ? { key: row.key as string } : {}),
+          ...(row.undo ? { undo: row.undo as number } : {}),
+          changes: JSON.parse(row.changes as string) as StewardEvent['changes'],
+        }));
+    });
+  }
+
+  review(input: StewardReview): StewardEvent {
+    const { author, reason, page, merge, undo } = input;
+    return this.write((db) => {
+      db.exec(DELTA_SCHEMA);
+      db.exec(REVIEW_SCHEMA);
+      let key = input.key;
+      let proposal: string | null = null;
+      const changes: StewardEvent['changes'] = [];
+      const save = (edit: WikiContribution, options?: { mergedInto?: string; restoring?: boolean }) => {
+        if (!edit.baseRevision) throw new UserFacingError('A Steward edit requires an existing revision.');
+        const saved = this.savePage(db, { ...edit, author }, options);
+        changes.push({ id: saved.id, before: edit.baseRevision, after: saved.revision });
+      };
+      if (undo !== undefined) {
+        if (page || merge || key) throw new UserFacingError('Undo must be a separate review.');
+        const event = db
+          .prepare(
+            `SELECT key, proposal, changes FROM wiki_reviews WHERE seq=? AND undo IS NULL
+          AND NOT EXISTS (SELECT 1 FROM wiki_reviews WHERE undo=?)`
+          )
+          .get(undo, undo);
+        if (!event) throw new UserFacingError('Unknown or already reversed Steward review.');
+        if (event.key) {
+          key = event.key as string;
+          const result = db
+            .prepare('UPDATE wiki_deltas SET proposal=? WHERE key=? AND proposal IS NULL')
+            .run(event.proposal, key);
+          if (!result.changes) throw new UserFacingError('Proposal is already open.');
+        }
+        // Compensating writes keep the immutable history and CAS against each
+        // edited head. A later write on either side rolls back the entire undo.
+        for (const { id, before, after } of JSON.parse(event.changes as string) as StewardEvent['changes']) {
+          const original = readPage(db, id, before);
+          save({ ...original, baseRevision: after }, { restoring: true });
+        }
+      } else {
+        if ((!page && !key) || (merge && !page)) throw new UserFacingError('Expected a proposal or a Wiki edit.');
+        if (key) {
+          const row = db
+            .prepare('SELECT page_id, revision, proposal FROM wiki_deltas WHERE key=? AND proposal IS NOT NULL')
+            .get(key);
+          if (!row) throw new UserFacingError('Unknown or resolved Wiki proposal.');
+          if (page && (row.page_id !== page.id || row.revision !== page.baseRevision))
+            throw new UserFacingError('Wiki proposal target or revision mismatch.');
+          proposal = row.proposal as string;
+          db.prepare('UPDATE wiki_deltas SET proposal=NULL WHERE key=?').run(key);
+        }
+        if (page) {
+          save(page);
+          if (merge) {
+            if (
+              merge.id === page.id ||
+              db.prepare("SELECT 1 FROM wiki_edges WHERE target=? AND type='merged_into'").get(merge.id)
+            ) {
+              throw new UserFacingError('Cannot merge a Wiki page into itself or chain redirects.');
+            }
+            const duplicate = readPage(db, merge.id, merge.revision);
+            save({ ...duplicate, baseRevision: merge.revision }, { mergedInto: page.id });
+          }
+        }
+      }
+      const createdAt = new Date().toISOString();
+      const result = db
+        .prepare(
+          'INSERT INTO wiki_reviews(author, reason, created_at, key, proposal, changes, undo) VALUES (?,?,?,?,?,?,?)'
+        )
+        .run(author, reason, createdAt, key ?? null, proposal, JSON.stringify(changes), undo ?? null);
+      return {
+        seq: Number(result.lastInsertRowid),
+        author,
+        reason,
+        createdAt,
+        ...(key ? { key } : {}),
+        ...(undo ? { undo } : {}),
+        changes,
+      };
     });
   }
 

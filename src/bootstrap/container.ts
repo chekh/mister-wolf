@@ -77,5 +77,5 @@ export function createCliContainer(baseDir: string) {
   const pages = new AgentWiki(baseDir, new WikiIndex(join(memoryDir(mem.root), 'wiki.sqlite')), documents, deps.store);
   const knowledge = new ProjectKnowledge(baseDir, { ...deps, documents, wiki: pages });
   const wiki = { run: (input: unknown) => pages.run(input, () => knowledge.refresh()) };
-  return { ...deps, knowledge, wiki };
+  return { ...deps, knowledge, wiki, pages };
 }

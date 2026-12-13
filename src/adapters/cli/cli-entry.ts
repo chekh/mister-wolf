@@ -141,6 +141,13 @@ export const COMMANDS: CommandSpec[] = [
     load: () => import('./commands/memory-graph.js').then((m) => m.memoryGraphCommand()),
   },
   {
+    name: 'steward',
+    description: 'Plan bounded reviews and audit reversible Wiki edits',
+    usage: '<status|worklist|run|review|history> [options]',
+    hidden: true,
+    load: () => import('./commands/steward.js').then((m) => m.stewardCommand()),
+  },
+  {
     name: 'wiki',
     description: 'Read and contribute source-backed project wiki pages',
     usage: '<search|open|sources|history|status|contribute|apply|pending> [options]',

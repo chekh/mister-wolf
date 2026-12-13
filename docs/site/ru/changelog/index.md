@@ -10,6 +10,13 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [3.11.0] - Unreleased
+
+### Added
+
+- `wolf steward status|worklist|run` combines pending Wiki proposals, page checks and learning signals into a bounded assignment for the current harness. The lead can request a review at a milestone, on a critical conflict, when the queue grows or manually.
+- `wolf steward review|history` records decisions, source-checked edits and duplicate merges. Guarded undo restores earlier content as new revisions and reopens resolved proposals. Set `WOLF_STEWARD=off` to suspend Steward work while ordinary memory and Wiki stay available.
+
 ## [3.10.0] - 2026-12-14
 
 ### Added
