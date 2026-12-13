@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [3.13.0] - 2026-12-14
+
+### Added
+
+- `wolf wiki context` assembles revision-bound evidence under an estimated token budget. Compare lexical, graph, Wiki, question and adaptive rankings.
+- `wolf wiki confirm` lets the lead bind a verified question to a document or memory revision. Stale bindings lose their boost. Queries are never learned implicitly.
+
 ## [3.12.0] - 2026-12-14
 
 ### Added

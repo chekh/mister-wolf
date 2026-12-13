@@ -278,6 +278,22 @@ export class DocumentKnowledgeIndex {
     });
   }
 
+  neighbours(ids: string[]) {
+    if (!ids.length) return [];
+    return this.use((db) => {
+      const links = db.prepare(`SELECT target AS id FROM knowledge_document_edges WHERE origin=? AND type='links_to'
+      UNION ALL SELECT origin AS id FROM knowledge_document_edges WHERE target=? AND type='links_to'
+      ORDER BY id LIMIT 8`);
+      const get = db.prepare('SELECT node FROM knowledge_documents WHERE id=?');
+      const targets = new Set<string>();
+      for (const id of ids) for (const row of links.all(id, id)) targets.add(String(row.id));
+      return [...targets].map((id) => {
+        const node = id.startsWith('doc:') ? get.get(id)?.node : null;
+        return { id, node: node ? (JSON.parse(String(node)) as DocumentNode) : null };
+      });
+    });
+  }
+
   edges(id: string, type?: string): KnowledgeEdge[] {
     return this.use(
       (db) =>

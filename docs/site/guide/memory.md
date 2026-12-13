@@ -368,3 +368,13 @@ wolf wiki gaps
 Regions can overlap. A folder, shared link, component or active constraint yields a candidate. Wiki regions, topics and overviews retain their page IDs. Verify rules, decisions and documents via `wolf graph open <id> --revision <revision>`. Dependencies reflect document links and related pages. A link alone cannot establish a runtime dependency.
 
 Coverage counts unique documents cited by at least one complete, unconflicted page with matching source revisions. Isolation means no detected connection beyond folder membership. Pass `nextOffset` as `--offset` to continue. Use `--indexed` for cached documents when stale results are acceptable. Memory and Wiki metadata are still read. At a milestone, send a candidate ID and supporting citations as a Wiki gap for Steward review.
+
+## Adaptive retrieval
+
+```bash
+wolf wiki context "Replace SQLite driver and preserve compatibility" --budget 2500
+```
+
+The response ranks documents, current memory and Wiki hints. Inspect `via`, follow region IDs with `wolf wiki map --region` and check decisive evidence with `wolf graph open <id> --revision <revision>`. The budget estimates three UTF-8 bytes per token. A truncated packet may omit evidence. Use `--mode fts|graph|wiki|questions|adaptive` to compare rankings.
+
+After a failed search, the lead can verify a primary source and run `wolf wiki confirm --input -`. Supply JSON with `query`, source `id`, `revision`, `author` and `reason`. Use a sanitized question. These fields persist in the project's shared Wiki database. Wolf checks the revision. The lead checks the meaning. The normalized question receives an exact-match boost for that revision only. Use Wiki aliases and questions for alternate wording.
