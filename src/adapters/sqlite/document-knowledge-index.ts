@@ -104,6 +104,17 @@ export class DocumentKnowledgeIndex {
     }
   }
 
+  atlas() {
+    return this.use((db) => ({
+      docs: db
+        .prepare("SELECT id, path, revision FROM knowledge_documents WHERE instr(id,'#')=0 ORDER BY path")
+        .all() as unknown as { id: string; path: string; revision: string }[],
+      links: db
+        .prepare("SELECT DISTINCT path,target FROM knowledge_document_edges WHERE type='links_to' ORDER BY path,target")
+        .all() as unknown as { path: string; target: string }[],
+    }));
+  }
+
   status() {
     return this.use(indexStatus);
   }

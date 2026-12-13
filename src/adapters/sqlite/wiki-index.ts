@@ -256,6 +256,30 @@ export class WikiIndex {
     });
   }
 
+  atlas() {
+    return this.read([], (db) =>
+      db
+        .prepare(
+          `
+      SELECT h.id,json_extract(r.page,'$.title') title,json_extract(r.page,'$.type') type,
+      json_extract(r.page,'$.sources') sources,json_extract(r.page,'$.related') related,
+      json_extract(r.page,'$.conflicted') OR json_extract(r.page,'$.partial') weak
+      FROM wiki_heads h JOIN wiki_revisions r ON r.seq=h.seq
+      WHERE json_extract(r.page,'$.mergedInto') IS NULL ORDER BY h.id
+    `
+        )
+        .all()
+        .map((row) => ({
+          id: String(row.id),
+          title: String(row.title),
+          type: String(row.type),
+          weak: !!row.weak,
+          sources: JSON.parse(String(row.sources)) as WikiPage['sources'],
+          related: JSON.parse(String(row.related)) as string[],
+        }))
+    );
+  }
+
   heads(limit: number, offset: number): WikiPage[] {
     return this.read([], (db) =>
       pages(

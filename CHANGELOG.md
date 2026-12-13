@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [3.12.0] - 2026-12-14
+
+### Added
+
+- Knowledge Atlas exposes overlapping regions, primary documents, active constraints, dependencies and coverage through `wolf wiki map|regions|dependencies|coverage|gaps`. Agents can find a region by task terms and refer a candidate to the Steward through a cited gap.
+
 ## [3.11.0] - 2026-12-14
 
 ### Added
