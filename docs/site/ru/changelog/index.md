@@ -10,7 +10,7 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
-## [3.10.0] - 2026-12-13
+## [3.10.0] - 2026-12-14
 
 ### Added
 
