@@ -139,6 +139,27 @@ describe('wolf init: базовый набор (S-DELIVERY 3.0.0)', () => {
     const mrWolfFm = readFileSync(join(dir, '.opencode/agents/mr-wolf.md'), 'utf-8').split('---')[1] ?? '';
     expect(mrWolfFm).toMatch(/"wolf-developer":\s*allow/); // нанимает wolf-*
 
+    const steward = readFileSync(join(dir, '.opencode/agents/wolf-steward.md'), 'utf-8');
+    const permissions = steward.split('---')[1] ?? '';
+    for (const action of ['task', 'bash', 'edit']) expect(permissions).toContain(`${action}: deny`);
+    expect(steward).toContain('Return recommendations only');
+    const lead = readFileSync(join(dir, '.opencode/agents/mr-wolf.md'), 'utf-8');
+    expect(lead).toContain('"wolf-steward": allow');
+    expect(lead).toContain('wolf-learning-cycle');
+    const cycle = readFileSync(join(dir, '.opencode/skills/wolf-learning-cycle/SKILL.md'), 'utf-8');
+    for (const guard of [
+      'WOLF_STEWARD=off',
+      'WOLF_STEWARD_ACTIVE=1',
+      'wolf steward run --trigger',
+      'wolf steward review --input -',
+      'wolf steward history',
+      'wolf learn ack --seq',
+      'wolf learn accept',
+      'wolf learn apply',
+      'wolf learn rollback',
+    ])
+      expect(cycle).toContain(guard);
+
     // using-skills в rendered-виде: маршруты и плотность
     const core = readFileSync(join(dir, '.opencode/skills/using-skills/SKILL.md'), 'utf-8');
     expect(core).toContain('references/routes-intent.md');

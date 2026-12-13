@@ -4,7 +4,7 @@ import { createCliContainer } from '../../../bootstrap/container.js';
 import { UserFacingError } from '../../../domain/errors.js';
 import { safeCwd } from '../cli-entry.js';
 
-async function readContribution(path: string): Promise<unknown> {
+export async function readContribution(path: string): Promise<unknown> {
   const stream = path === '-' ? process.stdin : createReadStream(path);
   const chunks: Buffer[] = [];
   let size = 0;

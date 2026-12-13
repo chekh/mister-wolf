@@ -326,3 +326,28 @@ wolf call --thread mem_20260831_docs --compact   # thread mode, 1200-char budget
 ```
 
 The same mechanics power agent-side delivery: MCP-exposed memory plus platform integrations keep a session from starting blind.
+
+## Steward review
+
+After a milestone the lead can request one bounded review. Read the queue without advancing the learning cursor.
+
+```bash
+wolf steward status
+wolf steward worklist --limit 5
+wolf steward run --trigger milestone --limit 5 --seconds 120 --tokens 4000
+wolf steward history --limit 10
+```
+
+The current harness assigns one read-only worker when `dispatch` is true. It must enforce time and generation limits and pass the child environment. The CLI bounds the packet and starts no model. Use `manual` on request, `queue` for five or more open proposals and learning signals combined, or `critical` for disputes involving active rules or decisions. Ranking covers a window of 20 proposals, 20 pages and up to 20 due signals. Use `--skip` with `nextSkip` inside the window and `--offset` with `nextOffset` for the next Wiki window. Learning signals follow their own cursor.
+
+The lead verifies evidence and submits `wolf steward review --input review.json`. Provide `author`, `reason` and one of the following.
+
+- A pending `key` closes the proposal. Explain the decision. For a correction on the same base include the replacement `page`.
+- A full existing `page` follows the contribution format above with matching author and `baseRevision`. To merge, retain the source IDs of both pages and include `merge` with the duplicate's `id` and `revision`. Opening its old ID shows `mergedInto`.
+- An `undo` event number restores earlier content in new revisions if neither head has advanced. A reopened proposal retains its original base. Resolve an obsolete key separately from editing the current page.
+
+```json
+{ "author": "agent:lead", "reason": "The original examples cover a separate protocol.", "undo": 7 }
+```
+
+Review does not acknowledge lessons or complaints. Verify the processed prefix with `wolf learn due` before advancing the cursor. Binding changes need owner approval. Set `WOLF_STEWARD=off` to disable assignments and review writes. History remains readable.

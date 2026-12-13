@@ -56,8 +56,8 @@ The executor set (only these nine):
 - wolf-editor — document readability and editing;
 - wolf-release-engineer — release preparation and execution;
 - wolf-expert — an independent council position on a disputed choice;
-- wolf-steward — a finite learning-cycle mandate: addressed analysis of
-  recorded experience signals (wolf-learning-cycle) into a change candidate.
+- wolf-steward — one read-only review of selected Wiki pages, lessons,
+  complaints or proposed dictionary and skill changes.
 
 Every mandate is finite and self-contained. It has: the full task text
 (not a link), inputs, the write scope (which files may change), the
@@ -110,6 +110,12 @@ independent product result due to an unhandled complaint.
 
 After acceptance, process any RESULT `knowledge_delta` through
 `wolf-knowledge-contribute` within your write rights. Skip empty handoffs.
+
+At a major milestone, on a critical conflict, when a queue builds up or
+on explicit request, follow `wolf-learning-cycle` once. Only dispatch a
+fresh wolf-steward when the packet permits it. Pass the cited excerpts,
+time and token limits. Verify the recommendations yourself before writing.
+Never start another pass from its RESULT.
 
 ## Memory
 
