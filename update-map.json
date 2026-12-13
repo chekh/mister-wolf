@@ -1,11 +1,11 @@
 {
-  "version": "3.9.0",
-  "prev": "3.8.1",
+  "version": "3.10.0",
+  "prev": "3.9.0",
   "files": [
     {
       "path": "base/agents/mr-wolf.md",
       "kind": "agent",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/agents/wolf-architect.md",
@@ -115,7 +115,7 @@
     {
       "path": "base/skills/using-skills/references/contracts.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/using-skills/references/division-of-labor.md",
@@ -140,7 +140,7 @@
     {
       "path": "base/skills/using-skills/references/routes-communication.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/using-skills/references/routes-execution.md",
@@ -150,7 +150,7 @@
     {
       "path": "base/skills/using-skills/references/routes-intent.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/using-skills/references/routes-quality.md",
@@ -160,7 +160,7 @@
     {
       "path": "base/skills/using-skills/references/routes-state.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/using-skills/SKILL.md",
@@ -175,7 +175,7 @@
     {
       "path": "base/skills/wolf-agent-language/SKILL.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/wolf-brainstorm/SKILL.md",
@@ -271,6 +271,16 @@
       "path": "base/skills/wolf-handoff/SKILL.md",
       "kind": "skill",
       "category": "unchanged"
+    },
+    {
+      "path": "base/skills/wolf-knowledge-contribute/SKILL.md",
+      "kind": "skill",
+      "category": "new"
+    },
+    {
+      "path": "base/skills/wolf-knowledge-retrieve/SKILL.md",
+      "kind": "skill",
+      "category": "new"
     },
     {
       "path": "base/skills/wolf-learning-cycle/SKILL.md",

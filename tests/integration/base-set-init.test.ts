@@ -1,6 +1,6 @@
 // tests/integration/base-set-init.test.ts
 // Полный `wolf init` в tmp-проекте, редакция S-DELIVERY 3.0.0: состав набора
-// (9 агентов, 35 скиллов, 3 команды, БЕЗ плагинов и лиц) + идемпотентность
+// (10 агентов, 38 скиллов, 3 команды, БЕЗ плагинов и лиц) + идемпотентность
 // повторного init + проверки контента отрендеренных файлов.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync, readdirSync, existsSync, readFileSync } from 'fs';
@@ -50,15 +50,15 @@ describe('wolf init: базовый набор (S-DELIVERY 3.0.0)', () => {
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  it('создаёт полный набор: 10 агентов, 36 скиллов, 3 команды, БЕЗ плагинов и лиц (R-08/R-11/R-12b)', () => {
+  it('создаёт полный набор: 10 агентов, 38 скиллов, 3 команды, БЕЗ плагинов и лиц (R-08/R-11/R-12b)', () => {
     const res = runCli(['init', '--full', '--platform', 'opencode', '--model', MODEL], dir);
     expect(res.status).toBe(0);
 
     // 14 файловых целей «created» (10 агентов + 3 команды + AGENTS.md); скиллы
-    // печатаются как `[skill] <имя> → <файл>` — 57 файловых целей (36 SKILL.md + references/scripts).
+    // печатаются как `[skill] <имя> → <файл>` — 59 файловых целей (38 SKILL.md + references/scripts).
     const created = (res.stdout.match(/- base set: \S+ created/g) ?? []).length;
     expect(created).toBe(14);
-    expect((res.stdout.match(/\[skill\] /g) ?? []).length).toBe(57);
+    expect((res.stdout.match(/\[skill\] /g) ?? []).length).toBe(59);
     expect(existsSync(join(dir, '.opencode/skills/using-skills/references/artifact-refinement.md'))).toBe(true);
     expect(res.stdout).toMatch(/- base set: AGENTS\.md created/);
 
@@ -70,10 +70,12 @@ describe('wolf init: базовый набор (S-DELIVERY 3.0.0)', () => {
     const skills = readdirSync(join(dir, '.opencode/skills')).filter((d) =>
       existsSync(join(dir, '.opencode/skills', d, 'SKILL.md'))
     );
-    expect(skills).toHaveLength(36);
+    expect(skills).toHaveLength(38);
     expect(skills).toContain('wolf-agent-language');
     expect(skills).toContain('wolf-learning-cycle');
     expect(skills).toContain('wolf-memory');
+    expect(skills).toContain('wolf-knowledge-retrieve');
+    expect(skills).toContain('wolf-knowledge-contribute');
     expect(skills).toContain('wolf-release');
     expect(skills).toContain('wolf-requirements');
     expect(skills).toContain('wolf-test');

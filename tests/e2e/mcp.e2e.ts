@@ -139,6 +139,19 @@ describe('MCP stdio: catalog diet (2.13 survivors + council_record + propose_can
     });
   });
 
+  it('applies and deduplicates an executor handoff through the existing wiki tool', async () => {
+    const input = {
+      author: 'agent:author',
+      knowledge_delta: { contributions: [{ action: 'gap', reason: 'Who owns the fallback route?' }] },
+    };
+    expect(await call(16, { action: 'apply', input }, 'wiki')).toMatchObject({ results: [{ status: 'queued' }] });
+    expect(await call(17, { action: 'apply', input }, 'wiki')).toMatchObject({ results: [{ status: 'duplicate' }] });
+    expect(await call(18, { action: 'pending' }, 'wiki')).toMatchObject({
+      proposals: [{ action: 'gap', author: input.author, input: input.knowledge_delta.contributions[0] }],
+      nextOffset: null,
+    });
+  });
+
   it('tools/call of a removed tool (create_thread) returns an error hinting add/transition (P223)', async () => {
     // initialize выполнен предыдущим it — сразу вызов тула
     const res = (await sendAndReceive(child, {

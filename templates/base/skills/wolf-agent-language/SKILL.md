@@ -31,6 +31,9 @@ and Git rights (part of scope and authority), essentials only. The expected RESU
 follows the role profile in contracts.md; a slot with nothing to carry states "none" and
 no core obligation is dropped.
 
+For a TASK needing project context, follow `wolf-knowledge-retrieve` within
+the permitted channels. Start with any supplied evidence.
+
 ## RESULT and state
 
 `RESULT <id> DONE|DONE_WITH_CONCERNS|NEEDS_CONTEXT|BLOCKED`
@@ -42,6 +45,10 @@ DONE means readiness for review; ACCEPTED comes from the designated acceptance o
 `BLOCKED <id>: CAUSE / OUT / UNBLOCK` — preserve what is achieved.
 `UPDATE <id>@vN: CHANGE / AFFECTS / EFFECTIVE_REV` — a change for dependent tasks;
 not permission to change accepted requirements.
+
+When investigation yields a reusable finding, follow `wolf-knowledge-contribute`
+and append optional `knowledge_delta` JSON to RESULT. The lead handles writes
+after acceptance. Omit it for routine work or no new evidence.
 
 ## Evidence and remarks
 

@@ -54,6 +54,8 @@ Tools are registered without a prefix; the MCP client adds the server name, so a
 
 Find a primary source with `mr-wolf_knowledge` and copy its `id` and `revision` into an entry in `input.sources`. For `mr-wolf_wiki` with `action: contribute`, include `id` such as `wiki:beacon`, `type` (`fragment`, `topic`, `region` or `overview`), `title`, `summary` and `author` in the `input` object. Optionally add search terms in `aliases`, `keywords` and `questions`. To edit a page, supply its full replacement and set `baseRevision` to the current page revision. If another agent updated the page, reopen it and merge your changes.
 
+After acceptance, use `mr-wolf_wiki` action `apply` with `input.author` and `input.knowledge_delta.contributions`. Action `pending` lists queued proposals with optional `limit` and `offset`. See the [packet example](./memory.md).
+
 ## Brief and the scan cache
 
 `mr-wolf_brief` does not rescan the project on every call — it reuses the cached project snapshot. The cache is invalidated automatically by **structural** changes: files added, deleted or renamed, a change in `package.json` dependencies, a branch switch. Content edits to existing files do not trigger a rescan: the brief depends on the set of paths, not on file contents.
