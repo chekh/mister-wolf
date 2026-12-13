@@ -1,3 +1,4 @@
+import { applyKnowledgeDelta } from './knowledge-delta.js';
 import { readKnowledgeDocument } from '../../adapters/fs/knowledge-markdown.js';
 import type { WikiIndex } from '../../adapters/sqlite/wiki-index.js';
 import type { DocumentKnowledgeIndex } from '../../adapters/sqlite/document-knowledge-index.js';
@@ -29,8 +30,7 @@ export class AgentWiki {
 
   // A read checks only the cited files. The graph admits canonical IDs at write time.
   // Never reuse a previous request's freshness verdict in a long-lived MCP server.
-  async inspect<T extends WikiPage | WikiContribution>(pages: T[], knownMemory?: MemoryObject[]) {
-    const citations = pages.flatMap((page) => page.sources);
+  private async checkSources(citations: Citation[], knownMemory?: MemoryObject[]) {
     const objects = citations.some(({ id }) => id.startsWith('mem_')) ? (knownMemory ?? (await this.store.list())) : [];
     const memory = new Map(objects.map((object) => [object.id, object]));
     const files = new Map<string, string | null>();
@@ -54,28 +54,42 @@ export class AgentWiki {
         state: !currentRevision ? 'missing' : currentRevision === revision ? 'matching' : 'changed',
       });
     }
-    return pages.map((page) => {
-      const sources = page.sources.map((source) => checks.get(source)!);
-      const stale = sources.some(({ state }) => state !== 'matching');
-      const status = stale ? 'stale' : page.conflicted ? 'conflicted' : page.partial ? 'partial' : 'unreviewed';
-      return { page, status, sources };
-    });
+    return checks;
+  }
+
+  async inspect(pages: WikiPage[], knownMemory?: MemoryObject[]) {
+    const checks = await this.checkSources(
+      pages.flatMap((page) => page.sources),
+      knownMemory
+    );
+    return pages.map((page) => this.view(page, checks));
+  }
+
+  private view(page: WikiPage, checks: Map<Citation, SourceCheck>) {
+    const sources = page.sources.map((source) => checks.get(source)!);
+    const stale = sources.some(({ state }) => state !== 'matching');
+    const status = stale ? 'stale' : page.conflicted ? 'conflicted' : page.partial ? 'partial' : 'unreviewed';
+    return { page, status, sources };
   }
 
   private async contribute(input: WikiContribution, refresh: () => Promise<unknown>) {
-    if (
-      new Set(input.sources.map((s) => s.id)).size !== input.sources.length ||
-      new Set(input.related).size !== input.related.length
-    )
-      throw new UserFacingError('Duplicate Wiki reference.');
+    if (new Set(input.related).size !== input.related.length) throw new UserFacingError('Duplicate Wiki reference.');
     for (const target of input.related) {
       if (input.id === target || !this.index.get(target))
         throw new UserFacingError(`Invalid related Wiki page: ${target}`);
     }
-    const documents = input.sources.filter(({ id }) => id.startsWith('doc:'));
+    const { sources, checks } = await this.validateSources(input.sources, refresh);
+    const page = this.index.save({ ...input, sources });
+    return this.view(page, checks);
+  }
+
+  private async validateSources(citations: Citation[], refresh: () => Promise<unknown>) {
+    if (new Set(citations.map((s) => s.id)).size !== citations.length)
+      throw new UserFacingError('Duplicate Wiki reference.');
+    const documents = citations.filter(({ id }) => id.startsWith('doc:'));
     if (documents.some(({ id, revision }) => this.documents.get(id)?.revision !== revision)) await refresh();
     // Keep the ranges of the cited revision even after cache removal or a later edit.
-    const sources = input.sources.map(({ id, revision }) => {
+    const sources = citations.map(({ id, revision }) => {
       if (!id.startsWith('doc:')) return { id, revision };
       const node = this.documents.get(id);
       if (!node || node.revision !== revision) {
@@ -83,10 +97,10 @@ export class AgentWiki {
       }
       return { id, revision, startLine: node.startLine, endLine: node.endLine };
     });
-    const [checked] = await this.inspect([{ ...input, sources }]);
-    if (checked.status === 'stale')
+    const checks = await this.checkSources(sources);
+    if ([...checks.values()].some((s) => s.state !== 'matching'))
       throw new UserFacingError('Missing or changed Wiki source. Run wolf graph search again.');
-    return { ...checked, page: this.index.save(checked.page) };
+    return { sources, checks };
   }
 
   async run(raw: unknown, refresh: () => Promise<unknown>) {
@@ -97,6 +111,19 @@ export class AgentWiki {
     }
     const request = parsed.data;
     switch (request.action) {
+      case 'apply':
+        return applyKnowledgeDelta(
+          this.index,
+          request.input,
+          async (sources) => (await this.validateSources(sources, refresh)).sources
+        );
+      case 'pending': {
+        const rows = this.index.pending(request.limit + 1, request.offset);
+        return {
+          proposals: rows.slice(0, request.limit),
+          nextOffset: rows.length > request.limit ? request.offset + request.limit : null,
+        };
+      }
       case 'status':
         return this.index.status();
       case 'contribute':

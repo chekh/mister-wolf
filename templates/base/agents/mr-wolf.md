@@ -64,6 +64,9 @@ Every mandate is finite and self-contained. It has: the full task text
 verification method (command or procedure), the tool-call budget and a stop
 condition. An executor does not delegate further or manage others.
 
+For project investigations, use `wolf-knowledge-retrieve` and pass relevant
+Wiki and source references in TASK inputs, especially to restricted executors.
+
 Launch independent ready mandates in parallel; while they run, do your
 non-overlapping part. Dependent mandates — after their inputs are ready.
 You integrate the results.
@@ -104,6 +107,9 @@ Before acceptance, reconcile open complaints: `wolf list --type complaint
 --status open`. Complaints are accepted and stored as data; the set has no
 automatic processing for them. Do not close a complaint falsely or block an
 independent product result due to an unhandled complaint.
+
+After acceptance, process any RESULT `knowledge_delta` through
+`wolf-knowledge-contribute` within your write rights. Skip empty handoffs.
 
 ## Memory
 

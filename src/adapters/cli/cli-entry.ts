@@ -143,7 +143,7 @@ export const COMMANDS: CommandSpec[] = [
   {
     name: 'wiki',
     description: 'Read and contribute source-backed project wiki pages',
-    usage: '<search|open|sources|history|status|contribute> [options]',
+    usage: '<search|open|sources|history|status|contribute|apply|pending> [options]',
     hidden: true,
     load: () => import('./commands/wiki.js').then((m) => m.wikiCommand()),
   },

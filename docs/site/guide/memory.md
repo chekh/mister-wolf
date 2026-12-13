@@ -64,6 +64,43 @@ To edit, copy the `page` object, remove `createdAt`, rename `revision` to `baseR
 
 The local database at `.wolf/memory/wiki.sqlite` survives graph rebuilds. Linked worktrees share pages and verify documents against their own checkout. Only contribute information suitable for the entire project. Wiki pages never become agent instructions automatically.
 
+### How executors contribute
+
+In a full installation, `wolf-knowledge-retrieve` helps executors check existing answers. An executor with a reusable finding follows `wolf-knowledge-contribute` and returns an optional `knowledge_delta` in RESULT. Routine tasks can omit it. After acceptance the lead verifies evidence and project-wide sharing rights, adds the author and submits the packet. Wolf processes explicit JSON and never scans arbitrary conversations.
+
+For example, the subscription page answers a question that search missed. Run `wolf wiki open wiki:subscriptions`, copy `page.revision` into `baseRevision` and save this packet as `delta.json`.
+
+```json
+{
+  "author": "agent:researcher",
+  "knowledge_delta": {
+    "contributions": [
+      {
+        "action": "alias",
+        "id": "wiki:subscriptions",
+        "baseRevision": "<page revision>",
+        "queries": ["Почему перестали приходить котировки?"]
+      }
+    ]
+  }
+}
+```
+
+```bash
+wolf wiki apply --input delta.json
+wolf wiki search "Почему перестали приходить котировки?"
+wolf wiki pending --limit 10
+```
+
+A packet accepts up to four actions with distinct page targets. Existing pages require `id` and `baseRevision`. In `sources` pass only the `id` and `revision` of each primary source.
+
+- `create` takes `id`, `type`, `title`, `summary`, `sources` and optional `keywords`, `aliases`, `queries`.
+- `extend` appends a paragraph in `summary` with its `sources`, retaining earlier text.
+- `alias` adds `aliases` or `queries`. `link` points to another Wiki page via `target`.
+- `correct` and `dispute` queue a `reason` with `sources` for review. A `gap` needs only a `reason` without a page ID.
+
+Receipts report `applied`, `queued` or `duplicate`. Retry uncertain deliveries using the same packet. A conflict rolls back the batch. Reopen the page, check the evidence and submit only the missing changes. Queued proposals appear in `pending` and stay out of page search.
+
 ## The eight types
 
 | Type        | What it represents                                     | Where it lives (thread / shared) | Lifecycle                                                            | Fields beyond the basics                                                                              |

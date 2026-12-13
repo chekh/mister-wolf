@@ -1672,6 +1672,10 @@ Commands:
   status                    Show page and revision counts
   contribute [options]      Create a page or submit a full replacement with
                             baseRevision
+  apply [options]           Apply an accepted executor knowledge_delta as one
+                            transaction
+  pending [options]         List proposed corrections, disputes and knowledge
+                            gaps
   help [command]            display help for command
 ```
 
@@ -1744,6 +1748,32 @@ Create a page or submit a full replacement with baseRevision
 
 Options:
   --input <file|->  JSON contribution file or - for stdin (up to 1 MiB)
+  -h, --help        display help for command
+```
+
+#### wolf wiki apply
+
+```text
+Usage: wolf wiki apply [options]
+
+Apply an accepted executor knowledge_delta as one transaction
+
+Options:
+  --input <file|->  JSON with author and knowledge_delta, or - for stdin (up to
+                    1 MiB)
+  -h, --help        display help for command
+```
+
+#### wolf wiki pending
+
+```text
+Usage: wolf wiki pending [options]
+
+List proposed corrections, disputes and knowledge gaps
+
+Options:
+  --limit <count>   Maximum proposals (1–50, default 10)
+  --offset <count>  Skip this many proposals
   -h, --help        display help for command
 ```
 

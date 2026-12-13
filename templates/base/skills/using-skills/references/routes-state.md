@@ -2,6 +2,8 @@
 
 | When | How to apply | Result |
 | --- | --- | --- |
+| Project context needed | wolf-knowledge-retrieve | Cited context for a TASK |
+| An investigation adds reusable knowledge | wolf-knowledge-contribute | Optional RESULT delta for lead acceptance |
 | Git boundary: start, checkpoint, completion | wolf-git: check baseline, preserved state, rights | A confirmed Git state |
 | Isolating writes | using-git-worktrees: assign an owner and a separate place | A working copy per the rules |
 | Session or executor change, or a restore | wolf-handoff: hand off state and decisions as addressed | Continuation without repeated work |

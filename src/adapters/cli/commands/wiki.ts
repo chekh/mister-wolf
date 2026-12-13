@@ -63,5 +63,16 @@ export function wikiCommand(): Command {
     .action(async ({ input }: { input: string }) =>
       run({ action: 'contribute', input: await readContribution(input) })
     );
+  command
+    .command('apply')
+    .description('Apply an accepted executor knowledge_delta as one transaction')
+    .requiredOption('--input <file|->', 'JSON with author and knowledge_delta, or - for stdin (up to 1 MiB)')
+    .action(async ({ input }: { input: string }) => run({ action: 'apply', input: await readContribution(input) }));
+  command
+    .command('pending')
+    .description('List proposed corrections, disputes and knowledge gaps')
+    .option('--limit <count>', 'Maximum proposals (1–50, default 10)', Number)
+    .option('--offset <count>', 'Skip this many proposals', Number)
+    .action((options) => run({ action: 'pending', ...options }));
   return command;
 }

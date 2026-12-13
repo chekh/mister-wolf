@@ -1,6 +1,6 @@
 // tests/unit/templates/composition-guard.test.ts
 // S-DELIVERY 3.0.0: validate-подход к составу набора (по образцу пилотного
-// validate_content): ровно 10 агентов (mr-wolf + 9 wolf-*), ровно 36 скиллов,
+// validate_content): ровно 10 агентов (mr-wolf + 9 wolf-*), ровно 38 скиллов,
 // frontmatter валиден у всех; удалённые роли/плагины не упоминаются в активных
 // шаблонах (исторические пометки «упразднён» — допустимы, using-skills/SKILL.md:19);
 // task-спавн разрешён только mr-wolf; команды адресуют mr-wolf.
@@ -58,9 +58,9 @@ describe('состав набора (S-DELIVERY 3.0.0)', () => {
     expect(files).toEqual([...AGENTS].sort().map((a) => `${a}.md`));
   });
 
-  it('ровно 36 каталогов скиллов, в каждом SKILL.md', () => {
+  it('ровно 38 каталогов скиллов, в каждом SKILL.md', () => {
     const dirs = readdirSync(join(base, 'skills')).filter((d) => statSync(join(base, 'skills', d)).isDirectory());
-    expect(dirs).toHaveLength(36);
+    expect(dirs).toHaveLength(38);
     for (const d of dirs) expect(existsSync(join(base, 'skills', d, 'SKILL.md')), d).toBe(true);
   });
 

@@ -105,3 +105,32 @@ it('rejects unsupported claims and tracks a superseded memory source', () => {
   expect(runCli(['supersede', id, next], dir).status).toBe(0);
   expect(json('wiki', 'search', 'обрыв связи').results[0].status).toBe('stale');
 });
+
+it('accepts one parallel delivery and exposes a verified answer to a new CLI process', async () => {
+  const entry = input();
+  const { id, revision } = entry.sources[0];
+  const create = {
+    action: 'create',
+    id: entry.id,
+    type: entry.type,
+    title: entry.title,
+    summary: entry.summary,
+    sources: [{ id, revision }],
+    queries: entry.questions,
+  };
+  const payload = {
+    author: entry.author,
+    knowledge_delta: { contributions: [create, { action: 'gap', reason: 'Who handles exhausted retries?' }] },
+  };
+  writeFileSync(join(dir, 'delta.json'), JSON.stringify(payload));
+  const args = ['wiki', 'apply', '--input', 'delta.json'];
+  const replies = await Promise.all(
+    [1, 2].map(() => promisify(execFile)(process.execPath, [cliPath, ...args], { cwd: dir }))
+  );
+  expect(replies.map((r) => JSON.parse(r.stdout).results[0].status).sort()).toEqual(['applied', 'duplicate']);
+  expect(json('wiki', 'status')).toEqual({ pages: 1, revisions: 1 });
+  expect(json('wiki', 'pending').proposals).toHaveLength(1);
+  const match = json('wiki', 'search', entry.questions[0]).results[0];
+  const cite = json('wiki', 'sources', match.id).sources[0];
+  expect(json('graph', 'open', cite.id, '--revision', cite.revision).text).toContain('transport failure');
+});

@@ -27,6 +27,8 @@ The core is mandatory for any mandate; each item is a verifiable prescription, n
 
 Core invariants: no applicable core field may be omitted; an unknown mandatory input is requested explicitly (`NEEDS_CONTEXT`), never stubbed. Omitting an inapplicable profile field is not a mandate defect. ACTIVE_CONSTRAINTS and DECISIONS[] are passed when in force: their absence states that none apply, not a missing field.
 
+When a TASK depends on project knowledge, include permitted Wiki references and primary revisions in inputs. Use `wolf-knowledge-retrieve` for missing context. Any ordinary RESULT may append one optional `knowledge_delta` JSON object under `wolf-knowledge-contribute`. Preserve the role's required fields and independent review boundaries. L1 returns data only. The lead validates and submits eligible entries after acceptance. An absent delta needs no follow-up.
+
 ### Task profiles
 
 The `implement | review | research | expert` profile adds fields to the core. An inapplicable field is omitted, not stubbed; a mandate without it is correct.

@@ -4,6 +4,15 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [3.10.0] - Unreleased
+
+### Added
+
+- Executors can return a small optional `knowledge_delta` with their result. The lead checks project sharing rights and evidence before submitting accepted contributions with `wolf wiki apply --input -` or MCP Wiki action `apply`.
+- Create pages, extend summaries, add questions and aliases, or link existing pages in an atomic batch. Replaying a recorded contribution preserves history.
+- Use `wolf wiki pending` to inspect corrections, disputes and gaps. These proposals leave the current page unchanged.
+- Two skills guide focused retrieval and contribution during existing assignments. No background model is required.
+
 ## [3.9.0] - 2026-12-13
 
 ### Added

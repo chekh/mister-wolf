@@ -248,7 +248,7 @@ export function registerMemoryTools(
     'wiki',
     {
       description:
-        'Search or open project wiki pages, inspect sources, history or status, or contribute a source-backed page with input (include baseRevision for edits)',
+        'Search or open project wiki pages, inspect sources, history or status, contribute a page with input, apply an accepted knowledge_delta or list pending proposals',
       inputSchema: WikiRequestSchema,
     },
     async (input: unknown) => {

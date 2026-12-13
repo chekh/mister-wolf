@@ -8,6 +8,10 @@
 | Requirements approved, design needed | wolf-design: contracts and decisions for FULL and new interfaces | A verifiable solution without implementation |
 | Choosing software boundaries, contracts, dependencies | wolf-software-design inside wolf-design; the assigned researcher weighs options and recommends | A justified design for the responsible level to decide |
 
+For research or design that depends on prior project decisions, use
+`wolf-knowledge-retrieve` before repeating discovery. Ground any
+`wolf-knowledge-contribute` proposal in the sources actually checked.
+
 Justified alternatives, a direct council request or a substantial contradiction:
 the lead assigns wolf-council for wolf-expert positions and synthesis. No prior
 deadlock is needed. Sources, research and the decision keep their own
