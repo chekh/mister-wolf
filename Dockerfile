@@ -8,8 +8,8 @@ FROM node:24-bookworm-slim AS base
 WORKDIR /app
 ENV NODE_ENV=development
 
-# Git is used by the worktree integration tests.
-RUN apt-get update && apt-get install -y git && rm -rf /var/lib/apt/lists/*
+# The worktree and delivered helper tests use Git and Python.
+RUN apt-get update && apt-get install -y git python3 && rm -rf /var/lib/apt/lists/*
 
 COPY package*.json ./
 RUN npm ci
