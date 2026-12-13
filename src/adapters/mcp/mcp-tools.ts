@@ -57,6 +57,7 @@ export const MCP_TOOL_NAMES = [
 const KnowledgeInputSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('search'),
+    indexed: z.boolean().optional().describe('Read the last document snapshot without checking for file changes'),
     query: z.string().min(1),
     limit: z.number().int().min(1).max(100).optional(),
     history: z.boolean().optional(),

@@ -10,6 +10,14 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [3.8.1] - 2026-12-13
+
+### Changed
+
+- Reuse the document inventory on warm graph reads and skip the memory schema write lock on initialized databases.
+- Use `wolf graph search --indexed` or MCP knowledge search with `indexed: true` to read a potentially stale document snapshot. Regular searches still check for changes.
+- Inspect and maintain the worktree document index with `wolf graph status`, `doctor`, `optimize` and `rebuild`.
+
 ## [3.8.0] - 2026-12-13
 
 ### Added

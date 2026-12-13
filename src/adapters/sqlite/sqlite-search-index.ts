@@ -109,10 +109,25 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
       mkdirSync(dirname(this.dbPath), { recursive: true });
       const db = new DatabaseSync(this.dbPath, { timeout: DEFAULT_BUSY_TIMEOUT_MS });
       try {
-        withWriteTransaction(db, () => {
-          db.exec(SQLITE_SCHEMA);
-          this.migrateFacetColumns(db);
-        });
+        // An existing 3.8.0 cache already has the schema. Readers can run under
+        // another process's RESERVED lock without acquiring a write lock themselves.
+        const ready = db
+          .prepare(
+            `
+          SELECT 1 WHERE
+            (SELECT count(*) FROM sqlite_master WHERE name IN
+              ('memory_meta','memory_search','learning_signals','learning_cursor','idx_learning_signals_seq')) = 5
+            AND EXISTS (SELECT 1 FROM pragma_table_info('memory_search') WHERE name = 'facet')
+            AND EXISTS (SELECT 1 FROM pragma_table_info('memory_meta') WHERE name = 'facet')
+        `
+          )
+          .get();
+        if (!ready || !db.prepare('SELECT 1 FROM learning_cursor WHERE id = 0').get()) {
+          withWriteTransaction(db, () => {
+            db.exec(SQLITE_SCHEMA);
+            this.migrateFacetColumns(db);
+          });
+        }
       } catch (error) {
         db.close();
         throw error;

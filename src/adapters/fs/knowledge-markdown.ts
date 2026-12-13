@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { constants } from 'node:fs';
+import { constants, lstatSync } from 'node:fs';
 import { open, realpath, stat as pathStat } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -14,9 +14,9 @@ function fileStamp(stat: import('node:fs').Stats): string {
   return [stat.dev, stat.ino, stat.size, stat.mtimeMs, stat.ctimeMs].join(':');
 }
 
-export async function knowledgeDocumentStamp(root: string, sourcePath: string): Promise<string | null> {
+export function knowledgeDocumentStamp(root: string, sourcePath: string): string | null {
   try {
-    const stat = await pathStat(path.join(root, sourcePath));
+    const stat = lstatSync(path.join(root, sourcePath));
     return stat.isFile() && stat.size <= MAX_FILE_BYTES ? fileStamp(stat) : null;
   } catch (error) {
     const { code } = error as NodeJS.ErrnoException;

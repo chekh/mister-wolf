@@ -1,3 +1,4 @@
+import { DatabaseSync } from 'node:sqlite';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -167,4 +168,55 @@ it('ignores symbolic directory cycles and out-of-project source links', () => {
   expect(JSON.parse(wolf(dir, 'graph', 'links', 'doc:links.md#links')).edges).toContainEqual(
     expect.objectContaining({ to: 'doc:external/secret.md', resolved: false })
   );
+});
+
+it('separates indexed reads from live refresh and verifies revisions after maintenance', () => {
+  const dir = project();
+  const file = join(dir, 'topic.md');
+  writeFileSync(file, '# Topic\nOldquartz.');
+  const search = (...options: string[]) => JSON.parse(wolf(dir, 'graph', 'search', 'Oldquartz', ...options));
+  const maintenance = (action: string) => JSON.parse(wolf(dir, 'graph', action));
+  expect(runCli(['graph', 'search', 'Oldquartz', '--indexed'], dir).stderr).toContain('No document snapshot');
+  const initial = search();
+  const { id, revision } = initial.results[0].node;
+  const before = maintenance('status');
+  expect(before.documents).toBe(1);
+  writeFileSync(file, '# Topic\nNewquartz.');
+  expect(search('--indexed')).toEqual({ ...initial, snapshot: 'unchecked' });
+  expect(maintenance('status')).toEqual(before);
+  expect(runCli(['graph', 'open', id, '--revision', revision], dir).stderr).toContain('Knowledge source changed');
+  expect(search().results).toEqual([]);
+  expect(maintenance('optimize').documents).toBe(1);
+  expect(maintenance('doctor').ok).toBe(true);
+  const db = new DatabaseSync(join(dir, '.wolf', 'cache', 'knowledge-v1-main.sqlite'));
+  try {
+    db.exec("INSERT INTO document_search(path, title, body) VALUES ('ghost.md', 'Ghost', 'Ghost')");
+  } finally {
+    db.close();
+  }
+  expect(runCli(['graph', 'doctor'], dir).status).toBe(1);
+  rmSync(file);
+  expect(maintenance('rebuild')).toMatchObject({ documents: 0, searchRows: 0 });
+  expect(maintenance('doctor').ok).toBe(true);
+  expect(JSON.parse(wolf(dir, 'graph', 'search', 'Newquartz', '--indexed')).results).toEqual([]);
+});
+
+it('reads warm databases while another process has reserved both write locks', () => {
+  const dir = project();
+  mkdirSync(join(dir, 'nested'));
+  writeFileSync(join(dir, 'nested', 'a.md'), '# Amberquartz');
+  const search = () => JSON.parse(wolf(dir, 'graph', 'search', 'Amberquartz')).results;
+  const hits = search();
+  expect(hits).toHaveLength(1);
+  const writers = ['index.sqlite', 'knowledge-v1-main.sqlite'].map(
+    (file) => new DatabaseSync(join(dir, '.wolf', 'cache', file))
+  );
+  try {
+    for (const writer of writers) writer.exec('BEGIN IMMEDIATE');
+    expect(search()).toEqual(hits);
+  } finally {
+    for (const writer of writers) writer.close();
+  }
+  rmSync(join(dir, 'nested'), { recursive: true });
+  expect(search()).toEqual([]);
 });
