@@ -26,6 +26,44 @@ For repeated queries, use `wolf graph search "worktree isolation" --indexed` (MC
 - `wolf graph optimize` merges FTS segments. File size may stay the same.
 - `wolf graph rebuild` reindexes all documents from source and preserves memory records.
 
+## Project Wiki
+
+Save an explanation and the words another agent might use to find it. The agent writes the summary. Wolf links it to primary sources and indexes it with FTS5.
+
+For example, a Russian query can find an English section about restoring subscriptions through an alias. Run `wolf graph search subscriptions` first. Save the example as `page.json` and replace the example source ID and revision with the exact values from the result.
+
+```json
+{
+  "id": "wiki:subscriptions",
+  "type": "topic",
+  "title": "Subscription recovery",
+  "summary": "Restore subscriptions after reconnecting.",
+  "author": "agent:researcher",
+  "sources": [{ "id": "doc:network.md#recover", "revision": "<revision>" }],
+  "keywords": ["MQTT"],
+  "aliases": ["пропали котировки"],
+  "questions": ["Why are quotes missing after reconnect?"]
+}
+```
+
+```bash
+wolf wiki contribute --input page.json
+wolf wiki search "пропали котировки"
+wolf wiki open wiki:subscriptions
+wolf wiki sources wiki:subscriptions
+wolf graph links wiki:subscriptions
+wolf wiki history wiki:subscriptions --limit 5
+wolf wiki status
+```
+
+Use `--input -` to read JSON from stdin. Each `fragment`, `topic`, `region` or `overview` needs at least one Markdown document, section or `mem_…` record. Put other Wiki IDs in `related`. Citations support the whole summary. Split independent claims with different evidence into separate pages.
+
+Search covers the title, questions, aliases, keywords and summary. Check the original with `wolf graph open <id> --revision <revision>`. An `unreviewed` page has matching sources but still needs a content review. Authors can flag gaps with `partial` and contradictions with `conflicted`. A changed or unavailable source produces `stale`. Line numbers refer to the cited revision.
+
+To edit, copy the `page` object, remove `createdAt`, rename `revision` to `baseRevision` and submit the full replacement. If another agent updated the page, reopen it and merge your changes. Use `wiki open <id> --revision <revision>` to read an earlier text.
+
+The local database at `.wolf/memory/wiki.sqlite` survives graph rebuilds. Linked worktrees share pages and verify documents against their own checkout. Only contribute information suitable for the entire project. Wiki pages never become agent instructions automatically.
+
 ## The eight types
 
 | Type        | What it represents                                     | Where it lives (thread / shared) | Lifecycle                                                            | Fields beyond the basics                                                                              |

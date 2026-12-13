@@ -1653,6 +1653,100 @@ Options:
   -h, --help  display help for command
 ```
 
+### wolf wiki (hidden)
+
+```text
+Usage: wolf wiki [options] [command]
+
+Read and contribute source-backed project wiki pages
+
+Options:
+  -h, --help                display help for command
+
+Commands:
+  search [options] <query>  Search wiki titles, summaries, keywords, aliases
+                            and questions
+  open [options] <id>       Read a page and check its sources
+  sources [options] <id>    Inspect source revisions for a page
+  history [options] <id>    List page revisions, newest first
+  status                    Show page and revision counts
+  contribute [options]      Create a page or submit a full replacement with
+                            baseRevision
+  help [command]            display help for command
+```
+
+#### wolf wiki search
+
+```text
+Usage: wolf wiki search [options] <query>
+
+Search wiki titles, summaries, keywords, aliases and questions
+
+Options:
+  --limit <count>  Maximum results (1–50, default 10)
+  -h, --help       display help for command
+```
+
+#### wolf wiki open
+
+```text
+Usage: wolf wiki open [options] <id>
+
+Read a page and check its sources
+
+Options:
+  --revision <revision>  Read a specific wiki revision
+  -h, --help             display help for command
+```
+
+#### wolf wiki sources
+
+```text
+Usage: wolf wiki sources [options] <id>
+
+Inspect source revisions for a page
+
+Options:
+  --revision <revision>  Read a specific wiki revision
+  -h, --help             display help for command
+```
+
+#### wolf wiki history
+
+```text
+Usage: wolf wiki history [options] <id>
+
+List page revisions, newest first
+
+Options:
+  --limit <count>   Maximum revisions (1–50, default 10)
+  --offset <count>  Skip this many revisions
+  -h, --help        display help for command
+```
+
+#### wolf wiki status
+
+```text
+Usage: wolf wiki status [options]
+
+Show page and revision counts
+
+Options:
+  -h, --help  display help for command
+```
+
+#### wolf wiki contribute
+
+```text
+Usage: wolf wiki contribute [options]
+
+Create a page or submit a full replacement with baseRevision
+
+Options:
+  --input <file|->  JSON contribution file or - for stdin (up to 1 MiB)
+  -h, --help        display help for command
+```
+
 ### wolf diff (hidden)
 
 ```text

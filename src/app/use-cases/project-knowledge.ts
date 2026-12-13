@@ -1,3 +1,4 @@
+import { wikiNode, type AgentWiki } from './agent-wiki.js';
 import { basename, posix } from 'node:path';
 import { directoriesCurrent, directorySignature } from '../../adapters/fs/knowledge-inventory.js';
 import {
@@ -34,7 +35,7 @@ type MemoryNode = {
 };
 
 type FileNode = { id: string; kind: 'file'; path: string; title: string; revision: string };
-type KnowledgeNode = DocumentNode | MemoryNode | FileNode;
+type KnowledgeNode = DocumentNode | MemoryNode | FileNode | (ReturnType<typeof wikiNode> & { status: string });
 
 export type KnowledgeRequest =
   | { action: 'search'; query: string; limit?: number; history?: boolean; indexed?: boolean }
@@ -135,6 +136,7 @@ interface KnowledgeDependencies {
   index: SearchIndex;
   relations: RelationLog;
   documents: DocumentKnowledgeIndex;
+  wiki: AgentWiki;
 }
 
 export class ProjectKnowledge {
@@ -202,7 +204,7 @@ export class ProjectKnowledge {
       }
       return {
         snapshot: 'unchecked',
-        ...(await this.search(request.query, request.limit ?? 12, request.history ?? false)),
+        ...(await this.search(request.query, request.limit ?? 12, request.history ?? false, true)),
       };
     }
     const paths = await this.refresh();
@@ -235,16 +237,22 @@ export class ProjectKnowledge {
     return [...documents, ...linkedMemory.slice(0, 5).map(memoryNode)];
   }
 
-  private async search(query: string, limit: number, history: boolean) {
+  private async search(query: string, limit: number, history: boolean, indexed = false) {
     const [indexedMemory, docs] = await Promise.all([
       this.deps.index.search(query, { limit: limit + 1, includeSuperseded: history }),
       Promise.resolve(this.deps.documents.search(query, limit)),
     ]);
     const memory = indexedMemory.filter(({ object }) => object.id !== 'project-scan-latest');
-    // Interleave ranks because the two FTS corpora have different score distributions.
+    const pages = this.deps.wiki.index.search(query, limit);
+    const wiki = indexed ? pages.map((page) => ({ page, status: 'unchecked' })) : await this.deps.wiki.inspect(pages);
+    // Keep source matches visible alongside unreviewed agent contributions.
     const results: Array<{ node: KnowledgeNode; excerpt: string }> = [];
-    for (let i = 0; results.length < limit && i < Math.max(memory.length, docs.length); i++) {
+    for (let i = 0; results.length < limit && i < Math.max(memory.length, docs.length, wiki.length); i++) {
       if (docs[i]) results.push(docs[i]);
+      if (wiki[i] && results.length < limit) {
+        const { page, status } = wiki[i];
+        results.push({ node: { ...wikiNode(page), status }, excerpt: page.summary.slice(0, 360) });
+      }
       const match = memory[i];
       if (match && results.length < limit) {
         results.push({ node: memoryNode(match.object), excerpt: match.object.body.slice(0, 360) });
@@ -256,12 +264,19 @@ export class ProjectKnowledge {
   private async links(id: string, paths: Set<string>, type: string | undefined, limit: number, offset: number) {
     const [objects, relations] = await Promise.all([this.deps.store.list(), this.deps.relations.list()]);
     const memory = new Map(objects.map((object) => [object.id, memoryNode(object)]));
-    const findNode = async (target: string) =>
-      memory.get(target) ?? this.deps.documents.get(target) ?? this.linkedFile(target, paths);
+    const findNode = async (target: string) => {
+      if (target.startsWith('wiki:')) {
+        const entry = this.deps.wiki.index.get(target);
+        if (!entry) return null;
+        return { ...wikiNode(entry), status: (await this.deps.wiki.inspect([entry], objects))[0].status };
+      }
+      return memory.get(target) ?? this.deps.documents.get(target) ?? this.linkedFile(target, paths);
+    };
     const node = await findNode(id);
     if (!node) throw new UserFacingError(`Knowledge node not found: ${id}`);
 
     const candidates = [
+      ...this.deps.wiki.index.edges(id),
       ...this.deps.documents.edges(id, type),
       ...relations.map((relation) => ({
         from: relation.subject,
@@ -292,6 +307,14 @@ export class ProjectKnowledge {
 
   private async open(request: Extract<KnowledgeRequest, { action: 'open' }>, paths: Set<string>) {
     const { id, revision, fromLine, lines = 120 } = request;
+    if (id.startsWith('wiki:')) {
+      const entry = this.deps.wiki.index.get(id);
+      if (!entry) throw new UserFacingError(`Knowledge node not found: ${id}`);
+      const [{ status, sources }] = await this.deps.wiki.inspect([entry]);
+      const node = { ...wikiNode(entry), status };
+      ensureCurrent(node, revision);
+      return { node, sources, ...page(entry.summary, 1, Infinity, fromLine, lines) };
+    }
     const object = id.startsWith('doc:') ? null : await this.deps.store.get(id);
     if (object) {
       const node = memoryNode(object);

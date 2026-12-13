@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import { WikiRequestSchema } from '../../domain/wiki.js';
 import {
   EmptyInputSchema,
   MemorySearchInputSchema,
@@ -37,7 +38,7 @@ import { getWolfVersion } from '../version.js';
 /**
  * Каталог MCP-тулов: диета 2.13 (спека §6.2, §7 C11) + REL-231-A P04/W4
  * (AC-A3) council_record + 3.2.0 T-04/T-05 propose_candidate + волна R-4
- * note_contradiction + knowledge = 11 тулов, порог ≤ 12. `ping` — отдельный health-check
+ * note_contradiction + knowledge + wiki = 12 тулов, порог ≤ 12. `ping` — отдельный health-check
  * в mcp-server.ts, в каталог не входит.
  */
 export const MCP_TOOL_NAMES = [
@@ -52,6 +53,7 @@ export const MCP_TOOL_NAMES = [
   'propose_candidate',
   'note_contradiction',
   'knowledge',
+  'wiki',
 ] as const;
 
 const KnowledgeInputSchema = z.discriminatedUnion('action', [
@@ -238,6 +240,19 @@ export function registerMemoryTools(
     },
     async (input: unknown) => {
       const result = await deps.knowledge.run(input as z.infer<typeof KnowledgeInputSchema>);
+      return { content: [{ type: 'text' as const, text: JSON.stringify(result) }] };
+    }
+  );
+
+  register(
+    'wiki',
+    {
+      description:
+        'Search or open project wiki pages, inspect sources, history or status, or contribute a source-backed page with input (include baseRevision for edits)',
+      inputSchema: WikiRequestSchema,
+    },
+    async (input: unknown) => {
+      const result = await deps.wiki.run(input);
       return { content: [{ type: 'text' as const, text: JSON.stringify(result) }] };
     }
   );

@@ -10,6 +10,14 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [3.9.0] - 2026-12-13
+
+### Added
+
+- Agents can contribute local Wiki pages backed by document sections and memory records. Search titles, aliases, questions and summaries with `wolf wiki search` or the `wiki` MCP tool. No additional model or API key is required.
+- Inspect citations, stale sources and revision history with `wolf wiki open`, `sources`, `history` and `status`. Updates require the current `baseRevision` to prevent silent overwrites.
+- Follow Wiki pages and their sources in both directions with `wolf graph links`. Wiki summaries remain unreviewed and never become rules automatically.
+
 ## [3.8.1] - 2026-12-13
 
 ### Changed

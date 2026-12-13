@@ -1,0 +1,135 @@
+import { readKnowledgeDocument } from '../../adapters/fs/knowledge-markdown.js';
+import type { WikiIndex } from '../../adapters/sqlite/wiki-index.js';
+import type { DocumentKnowledgeIndex } from '../../adapters/sqlite/document-knowledge-index.js';
+import { UserFacingError } from '../../domain/errors.js';
+import { learningSignalRevision } from '../../domain/learning-signals.js';
+import { WikiRequestSchema, type WikiPage, type WikiContribution } from '../../domain/wiki.js';
+import type { MemoryObject } from '../../domain/schemas/memory-object-schema.js';
+import type { MemoryStore } from '../../ports/memory-store.port.js';
+
+type Citation = WikiPage['sources'][number];
+type SourceCheck = Citation & {
+  state: 'matching' | 'changed' | 'missing';
+  currentRevision: string | null;
+  path?: string;
+};
+
+export function wikiNode(page: WikiPage) {
+  const { id, title, type, revision } = page;
+  return { kind: 'wiki' as const, id, title, type, revision, review: 'unreviewed' as const };
+}
+
+export class AgentWiki {
+  constructor(
+    private readonly root: string,
+    readonly index: WikiIndex,
+    private readonly documents: DocumentKnowledgeIndex,
+    private readonly store: MemoryStore
+  ) {}
+
+  // A read checks only the cited files. The graph admits canonical IDs at write time.
+  // Never reuse a previous request's freshness verdict in a long-lived MCP server.
+  async inspect<T extends WikiPage | WikiContribution>(pages: T[], knownMemory?: MemoryObject[]) {
+    const citations = pages.flatMap((page) => page.sources);
+    const objects = citations.some(({ id }) => id.startsWith('mem_')) ? (knownMemory ?? (await this.store.list())) : [];
+    const memory = new Map(objects.map((object) => [object.id, object]));
+    const files = new Map<string, string | null>();
+    const checks = new Map<Citation, SourceCheck>();
+    for (const citation of citations) {
+      const { id, revision } = citation;
+      let currentRevision: string | null;
+      let path: string | undefined;
+      if (id.startsWith('doc:')) {
+        path = decodeURIComponent(id.slice(4).split('#')[0]);
+        if (!files.has(path)) files.set(path, (await readKnowledgeDocument(this.root, path))?.revision ?? null);
+        currentRevision = files.get(path)!;
+      } else {
+        const object = memory.get(id);
+        currentRevision = object ? learningSignalRevision(object) : null;
+      }
+      checks.set(citation, {
+        ...citation,
+        path,
+        currentRevision,
+        state: !currentRevision ? 'missing' : currentRevision === revision ? 'matching' : 'changed',
+      });
+    }
+    return pages.map((page) => {
+      const sources = page.sources.map((source) => checks.get(source)!);
+      const stale = sources.some(({ state }) => state !== 'matching');
+      const status = stale ? 'stale' : page.conflicted ? 'conflicted' : page.partial ? 'partial' : 'unreviewed';
+      return { page, status, sources };
+    });
+  }
+
+  private async contribute(input: WikiContribution, refresh: () => Promise<unknown>) {
+    if (
+      new Set(input.sources.map((s) => s.id)).size !== input.sources.length ||
+      new Set(input.related).size !== input.related.length
+    )
+      throw new UserFacingError('Duplicate Wiki reference.');
+    for (const target of input.related) {
+      if (input.id === target || !this.index.get(target))
+        throw new UserFacingError(`Invalid related Wiki page: ${target}`);
+    }
+    const documents = input.sources.filter(({ id }) => id.startsWith('doc:'));
+    if (documents.some(({ id, revision }) => this.documents.get(id)?.revision !== revision)) await refresh();
+    // Keep the ranges of the cited revision even after cache removal or a later edit.
+    const sources = input.sources.map(({ id, revision }) => {
+      if (!id.startsWith('doc:')) return { id, revision };
+      const node = this.documents.get(id);
+      if (!node || node.revision !== revision) {
+        throw new UserFacingError(`Missing or changed Wiki source: ${id}. Run wolf graph search again.`);
+      }
+      return { id, revision, startLine: node.startLine, endLine: node.endLine };
+    });
+    const [checked] = await this.inspect([{ ...input, sources }]);
+    if (checked.status === 'stale')
+      throw new UserFacingError('Missing or changed Wiki source. Run wolf graph search again.');
+    return { ...checked, page: this.index.save(checked.page) };
+  }
+
+  async run(raw: unknown, refresh: () => Promise<unknown>) {
+    const parsed = WikiRequestSchema.safeParse(raw);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      throw new UserFacingError(`Invalid Wiki request at ${issue.path.join('.')}: ${issue.message}`);
+    }
+    const request = parsed.data;
+    switch (request.action) {
+      case 'status':
+        return this.index.status();
+      case 'contribute':
+        return this.contribute(request.input, refresh);
+      case 'search': {
+        const hits = await this.inspect(this.index.search(request.query, request.limit));
+        return {
+          results: hits.map(({ page, status }) => ({
+            ...wikiNode(page),
+            status,
+            summary: page.summary.slice(0, 480),
+            sourceCount: page.sources.length,
+          })),
+        };
+      }
+      case 'history': {
+        const rows = this.index.history(request.id, request.limit + 1, request.offset);
+        if (!rows.length && !this.index.get(request.id))
+          throw new UserFacingError(`Wiki page not found: ${request.id}`);
+        return {
+          revisions: rows.slice(0, request.limit),
+          nextOffset: rows.length > request.limit ? request.offset + request.limit : null,
+        };
+      }
+      case 'open':
+      case 'sources': {
+        const page = this.index.get(request.id, request.revision);
+        if (!page) throw new UserFacingError(`Wiki page or revision not found: ${request.id}`);
+        const [view] = await this.inspect([page]);
+        return request.action === 'open'
+          ? view
+          : { id: page.id, revision: page.revision, status: view.status, sources: view.sources };
+      }
+    }
+  }
+}

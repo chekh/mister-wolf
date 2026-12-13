@@ -89,7 +89,7 @@ export const COMMANDS: CommandSpec[] = [
   },
   {
     name: 'search',
-    description: 'Search memory objects',
+    description: 'Search memory objects (see also wolf wiki search)',
     usage: '[options] <query>',
     load: () => import('./commands/memory-search.js').then((m) => m.memorySearchCommand()),
   },
@@ -139,6 +139,13 @@ export const COMMANDS: CommandSpec[] = [
     usage: '<search|links|open> [options]',
     hidden: true,
     load: () => import('./commands/memory-graph.js').then((m) => m.memoryGraphCommand()),
+  },
+  {
+    name: 'wiki',
+    description: 'Read and contribute source-backed project wiki pages',
+    usage: '<search|open|sources|history|status|contribute> [options]',
+    hidden: true,
+    load: () => import('./commands/wiki.js').then((m) => m.wikiCommand()),
   },
   {
     name: 'brief',
