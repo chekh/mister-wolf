@@ -8,14 +8,8 @@ FROM node:24-bookworm-slim AS base
 WORKDIR /app
 ENV NODE_ENV=development
 
-# Install build dependencies for native modules (better-sqlite3)
-# git — нужен тестам worktree-фикстур (REQ-02 integration: git init/worktree add)
-RUN apt-get update && apt-get install -y \
-    python3 \
-    make \
-    g++ \
-    git \
-    && rm -rf /var/lib/apt/lists/*
+# Git is used by the worktree integration tests.
+RUN apt-get update && apt-get install -y git && rm -rf /var/lib/apt/lists/*
 
 COPY package*.json ./
 RUN npm ci

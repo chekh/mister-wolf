@@ -13,7 +13,7 @@ import {
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 
 // REQ-333-1 (ADR-340-3): апгрейд не теряет активные подавления из
 // worktree-журналов ≤3.3.1. Проверки — РЕАЛЬНЫЕ процессы (spawn node
@@ -185,7 +185,7 @@ describe('upgrade imports worktree journals (3.4.0 REQ-333-1, real processes)', 
     // (б) журнала нет: сброс + legacy SQLite → первый импорт из SQLite + wt
     rmSync(join(proj.dir, JOURNAL));
     rmSync(join(proj.dir, MARKER), { force: true });
-    const db = new Database(join(proj.dir, '.wolf', 'cache', 'index.sqlite'));
+    const db = new DatabaseSync(join(proj.dir, '.wolf', 'cache', 'index.sqlite'));
     db.exec(`CREATE TABLE IF NOT EXISTS micro_note_suppressions (
       memory_id TEXT NOT NULL, revision TEXT NOT NULL, reason TEXT NOT NULL,
       note_evidence TEXT NOT NULL, contradiction_evidence TEXT NOT NULL,

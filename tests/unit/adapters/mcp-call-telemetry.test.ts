@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 import { buildMcpServer } from '../../../src/adapters/mcp/mcp-server.js';
 import { readCallMetrics, recordCallMetrics } from '../../../src/adapters/sqlite/call-metrics.js';
 import { loadWolfConfigSync, renderConfigYaml } from '../../../src/adapters/fs/config-file.js';
@@ -94,7 +94,7 @@ describe('bounded call metrics', () => {
     });
     expect(readCallMetrics(dir, Date.UTC(2026, 10, 10)).rows).toEqual([]);
 
-    const db = new Database(database, { readonly: true });
+    const db = new DatabaseSync(database, { readOnly: true });
     try {
       expect(db.prepare('SELECT count(*) AS count FROM daily_calls').get()).toEqual({ count: 30 });
     } finally {

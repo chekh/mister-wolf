@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 import { SQLiteSearchIndex } from '../../../src/adapters/sqlite/sqlite-search-index.js';
 import { MemoryObject } from '../../../src/domain/schemas/memory-object-schema.js';
 
@@ -47,7 +47,7 @@ const OLD_SCHEMA = `
 `;
 
 function columnsOf(dbPath: string, table: string): string[] {
-  const db = new Database(dbPath);
+  const db = new DatabaseSync(dbPath);
   try {
     return (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
   } finally {
@@ -76,7 +76,7 @@ describe('P212а: facet в SQLite-индексе', () => {
 
   it('миграция старой схемы при открытии: facet добавлен, данные сохранены', async () => {
     const dbPath = join(dir, 'index.sqlite');
-    const raw = new Database(dbPath);
+    const raw = new DatabaseSync(dbPath);
     raw.exec(OLD_SCHEMA);
     raw
       .prepare(
@@ -98,6 +98,28 @@ describe('P212а: facet в SQLite-индексе', () => {
     expect(columnsOf(dbPath, 'memory_search')).toContain('facet');
     // старая строка без фасета фасет-фильтром не находится
     expect(await index.search('legacyterm', { facet: 'howto' })).toEqual([]);
+  });
+
+  it('rolls back a failed facet migration and retries on the same adapter', async () => {
+    const dbPath = join(dir, 'index.sqlite');
+    const raw = new DatabaseSync(dbPath);
+    try {
+      raw.exec(OLD_SCHEMA);
+      raw.exec('CREATE TABLE memory_search_new (id TEXT)');
+
+      await expect(index.search('legacy')).rejects.toThrow('already exists');
+      expect(columnsOf(dbPath, 'memory_meta')).not.toContain('facet');
+      expect(columnsOf(dbPath, 'memory_search')).not.toContain('facet');
+      expect(raw.prepare("SELECT name FROM sqlite_schema WHERE name = 'learning_cursor'").get()).toBeUndefined();
+
+      raw.exec('DROP TABLE memory_search_new');
+      await expect(index.search('legacy')).resolves.toEqual([]);
+      expect(columnsOf(dbPath, 'memory_meta')).toContain('facet');
+      expect(columnsOf(dbPath, 'memory_search')).toContain('facet');
+      expect(raw.prepare('SELECT cursor FROM learning_cursor WHERE id = 0').get()).toEqual({ cursor: 0 });
+    } finally {
+      raw.close();
+    }
   });
 
   it('search facet-фильтр: note howto + note pitfall → только вторая', async () => {

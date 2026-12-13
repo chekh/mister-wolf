@@ -13,7 +13,7 @@ import {
 } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 import {
   JsonlMicroNoteDeliveryLog,
   JournalStateUnknownError,
@@ -259,7 +259,7 @@ describe('JsonlMicroNoteDeliveryLog (patch 3.3.1)', () => {
     expect(new JsonlMicroNoteDeliveryLog(dir).suppressions()).toHaveLength(3);
 
     // legacy-строки сохранены бит-в-бит по содержимому (замороженная копия, design §7)
-    const db = new Database(join(dir, '.wolf', 'cache', 'index.sqlite'), { readonly: true });
+    const db = new DatabaseSync(join(dir, '.wolf', 'cache', 'index.sqlite'), { readOnly: true });
     try {
       const sup = db.prepare('SELECT COUNT(*) AS n FROM micro_note_suppressions').get() as { n: number };
       const del = db.prepare('SELECT COUNT(*) AS n FROM micro_note_deliveries').get() as { n: number };
@@ -286,7 +286,7 @@ describe('JsonlMicroNoteDeliveryLog (patch 3.3.1)', () => {
   // journal + marker (fresh выполняется ровно один раз, T-333-8.4).
   it('T-3.4: a project without legacy tables keeps empty state; the fresh estimate creates the empty journal + marker', () => {
     mkdirSync(join(dir, '.wolf', 'cache'), { recursive: true });
-    const db = new Database(join(dir, '.wolf', 'cache', 'index.sqlite'));
+    const db = new DatabaseSync(join(dir, '.wolf', 'cache', 'index.sqlite'));
     db.exec('CREATE TABLE memory_meta (memory_id TEXT PRIMARY KEY)');
     db.close();
 

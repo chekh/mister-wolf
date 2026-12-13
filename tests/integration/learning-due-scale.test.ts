@@ -3,7 +3,8 @@ import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { cpus, platform } from 'os';
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
+import { withWriteTransaction } from '../../src/adapters/sqlite/sqlite-connection.js';
 import { addMemoryObject, type AddMemoryObjectInput } from '../../src/app/use-cases/add-memory-object.js';
 import {
   getLearningDue,
@@ -58,9 +59,8 @@ describe('learning due queue under load (T-05: S-29, NFR-05)', () => {
       // Схема создаётся при первом обращении адаптера…
       index.getCursor();
       // …затем fixture: 100k сигналов напрямую в learning_signals (одна транзакция).
-      const raw = new Database(indexPath(dir));
-      raw.pragma('busy_timeout = 5000');
-      const seedAll = raw.transaction(() => {
+      const raw = new DatabaseSync(indexPath(dir), { timeout: 5000 });
+      withWriteTransaction(raw, () => {
         const ins = raw.prepare(
           `INSERT INTO learning_signals (memory_id, type, status, title, revision, seq, changed_at, disposition)
            VALUES (?, 'lesson', 'open', ?, ?, ?, ?, 'pending')`
@@ -71,7 +71,6 @@ describe('learning due queue under load (T-05: S-29, NFR-05)', () => {
           ins.run(`mem_seed_${i}`, `Seed signal ${i}`, rev, i, new Date(base + i * 1000).toISOString());
         }
       });
-      seedAll();
       raw.close();
 
       // 100 новых сигналов — через штатный путь записи (проекция bump'ает seq).

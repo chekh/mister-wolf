@@ -1,6 +1,6 @@
 import { mkdirSync } from 'fs';
 import { dirname } from 'path';
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 import { SearchIndex, SearchOptions, SearchResult } from '../../ports/search-index.port.js';
 import {
   LearningSignal,
@@ -11,7 +11,7 @@ import { MemoryObject } from '../../domain/schemas/memory-object-schema.js';
 import { isLearningSignal, learningSignalRevision } from '../../domain/learning-signals.js';
 import { UserFacingError } from '../../domain/errors.js';
 import { SQLITE_SCHEMA } from './sqlite-schema.js';
-import { runWithBusyRetry } from './busy-retry.js';
+import { DEFAULT_BUSY_TIMEOUT_MS, withWriteTransaction } from './sqlite-connection.js';
 
 /** Колонки FTS-таблицы memory_search — единственный источник: SQLITE_SCHEMA. */
 export const FTS_COLUMNS: ReadonlySet<string> = new Set(
@@ -96,7 +96,7 @@ function rowToSignal(row: any): LearningSignal {
 }
 
 export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
-  private db: Database.Database | null = null;
+  private db: DatabaseSync | null = null;
 
   constructor(private readonly dbPath: string) {}
 
@@ -104,13 +104,20 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
    * A8 (lazy SQLite open): каталог + Database + DDL — при первом обращении;
    * read-only команды (конструктор контейнера) не открывают SQLite и не платят DDL.
    */
-  private getDb(): Database.Database {
+  private getDb(): DatabaseSync {
     if (!this.db) {
       mkdirSync(dirname(this.dbPath), { recursive: true });
-      this.db = new Database(this.dbPath);
-      this.db.pragma('busy_timeout = 5000');
-      this.db.exec(SQLITE_SCHEMA);
-      this.migrateFacetColumns();
+      const db = new DatabaseSync(this.dbPath, { timeout: DEFAULT_BUSY_TIMEOUT_MS });
+      try {
+        withWriteTransaction(db, () => {
+          db.exec(SQLITE_SCHEMA);
+          this.migrateFacetColumns(db);
+        });
+      } catch (error) {
+        db.close();
+        throw error;
+      }
+      this.db = db;
     }
     return this.db;
   }
@@ -121,8 +128,7 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
    * виртуальных таблиц — копируем в новую таблицу с facet (drop/rename),
    * данные сохраняются без пересборки индекса.
    */
-  private migrateFacetColumns(): void {
-    const db = this.db!;
+  private migrateFacetColumns(db: DatabaseSync): void {
     const hasFacet = (table: string) =>
       (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === 'facet');
     if (!hasFacet('memory_meta')) {
@@ -140,37 +146,31 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
   }
 
   async indexObject(object: MemoryObject): Promise<void> {
-    runWithBusyRetry(() => {
-      // T-05: signal-проекция атомарна с поисковым индексом (прецедент rebuild)
-      const upsert = this.getDb().transaction(() => {
-        this.removeFromIndex(object.id);
-        this.insertIntoIndex(object);
-        this.syncSignal(object);
-      });
-      upsert();
+    withWriteTransaction(this.getDb(), () => {
+      this.removeFromIndex(object.id);
+      this.insertIntoIndex(object);
+      this.syncSignal(object);
     });
   }
 
   async removeObject(id: string): Promise<void> {
-    runWithBusyRetry(() => {
-      this.getDb().prepare('DELETE FROM learning_signals WHERE memory_id = ?').run(id);
+    const db = this.getDb();
+    withWriteTransaction(db, () => {
+      db.prepare('DELETE FROM learning_signals WHERE memory_id = ?').run(id);
       this.removeFromIndex(id);
     });
   }
 
   async rebuild(objects: MemoryObject[]): Promise<void> {
-    runWithBusyRetry(() => {
-      const rebuild = this.getDb().transaction(() => {
-        this.getDb().exec('DELETE FROM memory_search; DELETE FROM memory_meta; DELETE FROM learning_signals;');
-        // Перенумерация seq сбрасывает домен курсора — курсор 0: после rebuild
-        // все живые pending-сигналы снова due (консистентность, не «тишина»).
-        this.getDb().prepare("UPDATE learning_cursor SET cursor = 0, updated_at = '' WHERE id = 0").run();
-        for (const obj of objects) {
-          this.insertIntoIndex(obj);
-          this.syncSignal(obj);
-        }
-      });
-      rebuild();
+    const db = this.getDb();
+    withWriteTransaction(db, () => {
+      db.exec('DELETE FROM memory_search; DELETE FROM memory_meta; DELETE FROM learning_signals;');
+      // Restart the cursor when rebuilding the sequence so pending signals are visible again.
+      db.prepare("UPDATE learning_cursor SET cursor = 0, updated_at = '' WHERE id = 0").run();
+      for (const obj of objects) {
+        this.insertIntoIndex(obj);
+        this.syncSignal(obj);
+      }
     });
   }
 
@@ -348,24 +348,20 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
 
   advanceCursor(seq: number): void {
     // Только вперёд (S-23): MAX не даёт курсору откатиться при ack меньшим seq.
-    runWithBusyRetry(() =>
-      this.getDb()
-        .prepare('UPDATE learning_cursor SET cursor = MAX(cursor, ?), updated_at = ? WHERE id = 0')
-        .run(seq, new Date().toISOString())
-    );
+    this.getDb()
+      .prepare('UPDATE learning_cursor SET cursor = MAX(cursor, ?), updated_at = ? WHERE id = 0')
+      .run(seq, new Date().toISOString());
   }
 
   setDisposition(memoryId: string, disposition: LearningSignalDisposition): void {
-    runWithBusyRetry(() => {
-      const res = this.getDb()
-        .prepare('UPDATE learning_signals SET disposition = ? WHERE memory_id = ?')
-        .run(disposition, memoryId);
-      if (res.changes === 0) {
-        throw new UserFacingError(
-          `unknown signal "${memoryId}": not in the learning signal index (REQ-03: unknown stays unknown)`
-        );
-      }
-    });
+    const res = this.getDb()
+      .prepare('UPDATE learning_signals SET disposition = ? WHERE memory_id = ?')
+      .run(disposition, memoryId);
+    if (res.changes === 0) {
+      throw new UserFacingError(
+        `unknown signal "${memoryId}": not in the learning signal index (REQ-03: unknown stays unknown)`
+      );
+    }
   }
 
   /** S-29: план фактического due/list SQL — тест asserting SEARCH по

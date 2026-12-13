@@ -5,7 +5,7 @@ import { createHash } from 'crypto';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 import {
   JsonlMicroNoteDeliveryLog,
   JournalMigrationIncompleteError,
@@ -169,7 +169,7 @@ function markerOf(dir: string): { format?: number; complete?: boolean; sources?:
 
 function seedLegacyRow(root: string, memoryId: string, reason: string, revision = 'legacy-rev-330'): void {
   mkdirSync(join(root, LEGACY_DIR), { recursive: true });
-  const db = new Database(indexPath(root));
+  const db = new DatabaseSync(indexPath(root));
   db.exec(`CREATE TABLE IF NOT EXISTS micro_note_suppressions (
     memory_id TEXT NOT NULL, revision TEXT NOT NULL, reason TEXT NOT NULL,
     note_evidence TEXT NOT NULL, contradiction_evidence TEXT NOT NULL,

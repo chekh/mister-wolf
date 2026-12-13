@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync, existsSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 import {
   withMemoryLock,
   withJournalLockSync,
@@ -127,7 +127,7 @@ describe('withJournalLockSync (REQ-333-2, ADR-340-1; patch 3.4.x review: SQLite 
   // удерживает право записи НЕЗАВИСИМО от возраста; ожидающий получает
   // LockHeldError только по busy-тайм-ауту, чужую базу он не трогает.
   it('refuses with LockHeldError after the busy timeout while another holder keeps the transaction open', () => {
-    const foreign = new Database(lockPath, { timeout: 1000 });
+    const foreign = new DatabaseSync(lockPath, { timeout: 1000 });
     try {
       foreign.exec('BEGIN IMMEDIATE');
       expect(() =>
@@ -156,7 +156,7 @@ describe('withJournalLockSync (REQ-333-2, ADR-340-1; patch 3.4.x review: SQLite 
   // Живой владелец сохраняет право записи дольше ЛЮБОГО возраста: никакого
   // кражи по возрасту (старый протокол O_EXCL крал лок ≥ 30 с).
   it('never steals by age: the holder keeps the write right regardless of hold duration', () => {
-    const foreign = new Database(lockPath, { timeout: 1000 });
+    const foreign = new DatabaseSync(lockPath, { timeout: 1000 });
     try {
       foreign.exec('BEGIN IMMEDIATE');
       // «возраст» секции не проверяется: нет ни таймера, ни кражи — только busy

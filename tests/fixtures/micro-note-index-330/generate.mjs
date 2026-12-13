@@ -6,12 +6,12 @@
 // со строками: открытая, разрешённая (resolved_at + resolution), несколько
 // заметок и ревизий, оба evidence, NULL-поля. Значения фиксированы — повторный
 // запуск даёт то же логическое содержимое.
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const db = new Database(join(here, 'index.sqlite'));
+const db = new DatabaseSync(join(here, 'index.sqlite'));
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS micro_note_deliveries (

@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 import { OpencodeBaseSetRenderer } from '../../../src/adapters/render/opencode/opencode-renderer.js';
 
 const repo = process.cwd();
@@ -70,7 +70,7 @@ describe('delivered skills and runtime helpers', () => {
   it('reads root and child locators in bounded pages without changing the source database', () => {
     const d = temp(),
       path = join(d, 'history.db');
-    const db = new Database(path);
+    const db = new DatabaseSync(path);
     db.exec(
       'CREATE TABLE session_v2(id TEXT PRIMARY KEY,parent_id TEXT,time_created INTEGER); CREATE TABLE session_message(id TEXT PRIMARY KEY,session_id TEXT,type TEXT,time_created INTEGER,data TEXT);'
     );
@@ -101,7 +101,7 @@ describe('delivered skills and runtime helpers', () => {
     const path = join(temp(), 'absent.db');
     expect(python(reader, ['--db', path, '--session', 's']).code).toBe(2);
     expect(existsSync(path)).toBe(false);
-    const db = new Database(path);
+    const db = new DatabaseSync(path);
     db.exec('CREATE TABLE unknown(x)');
     db.close();
     expect(python(reader, ['--db', path, '--session', 's']).result.error).toContain('unsupported schema');
