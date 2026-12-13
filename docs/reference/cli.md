@@ -1747,27 +1747,31 @@ Usage: wolf wiki [options] [command]
 Read and contribute source-backed project wiki pages
 
 Options:
-  -h, --help                display help for command
+  -h, --help                 display help for command
 
 Commands:
-  search [options] <query>  Search wiki titles, summaries, keywords, aliases
-                            and questions
-  open [options] <id>       Read a page and check its sources
-  sources [options] <id>    Inspect source revisions for a page
-  history [options] <id>    List page revisions, newest first
-  status                    Show page and revision counts
-  contribute [options]      Create a page or submit a full replacement with
-                            baseRevision
-  apply [options]           Apply an accepted executor knowledge_delta as one
-                            transaction
-  pending [options]         List proposed corrections, disputes and knowledge
-                            gaps
-  map [options]             Explore Knowledge Atlas map
-  regions [options]         Explore Knowledge Atlas regions
-  dependencies [options]    Explore Knowledge Atlas dependencies
-  coverage [options]        Explore Knowledge Atlas coverage
-  gaps [options]            Explore Knowledge Atlas gaps
-  help [command]            display help for command
+  search [options] <query>   Search wiki titles, summaries, keywords, aliases
+                             and questions
+  open [options] <id>        Read a page and check its sources
+  sources [options] <id>     Inspect source revisions for a page
+  history [options] <id>     List page revisions, newest first
+  status                     Show page and revision counts
+  contribute [options]       Create a page or submit a full replacement with
+                             baseRevision
+  apply [options]            Apply an accepted executor knowledge_delta as one
+                             transaction
+  pending [options]          List proposed corrections, disputes and knowledge
+                             gaps
+  map [options]              Explore Knowledge Atlas map
+  regions [options]          Explore Knowledge Atlas regions
+  dependencies [options]     Explore Knowledge Atlas dependencies
+  coverage [options]         Explore Knowledge Atlas coverage
+  gaps [options]             Explore Knowledge Atlas gaps
+  context [options] <query>  Collect ranked, revision-bound evidence within an
+                             estimated token budget
+  confirm [options]          Bind a verified question to a current document or
+                             memory revision
+  help [command]             display help for command
 ```
 
 #### wolf wiki search
@@ -1940,6 +1944,32 @@ Options:
   --region <id>     Inspect a region or Wiki topic
   --indexed         Use cached document inventory
   --offset <count>  Skip rows (default: 0)
+  -h, --help        display help for command
+```
+
+#### wolf wiki context
+
+```text
+Usage: wolf wiki context [options] <query>
+
+Collect ranked, revision-bound evidence within an estimated token budget
+
+Options:
+  --budget <tokens>  Approximate tokens (256–16000) (default: 2500)
+  --mode <mode>      fts, graph, wiki, questions or adaptive (default:
+                     "adaptive")
+  -h, --help         display help for command
+```
+
+#### wolf wiki confirm
+
+```text
+Usage: wolf wiki confirm [options]
+
+Bind a verified question to a current document or memory revision
+
+Options:
+  --input <file|->  JSON with query, id, revision, author and reason
   -h, --help        display help for command
 ```
 

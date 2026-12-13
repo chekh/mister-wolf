@@ -95,5 +95,24 @@ export function wikiCommand(): Command {
         console.log(JSON.stringify(atlas(action, options)));
       });
   }
+  command
+    .command('context <query>')
+    .description('Collect ranked, revision-bound evidence within an estimated token budget')
+    .option('--budget <tokens>', 'Approximate tokens (256–16000)', Number, 2500)
+    .option('--mode <mode>', 'fts, graph, wiki, questions or adaptive', 'adaptive')
+    .action(async (query, options) => {
+      const { knowledge } = createCliContainer(safeCwd());
+      console.log(JSON.stringify(await knowledge.retrieve({ action: 'context', query, ...options })));
+    });
+  command
+    .command('confirm')
+    .description('Bind a verified question to a current document or memory revision')
+    .requiredOption('--input <file|->', 'JSON with query, id, revision, author and reason')
+    .action(async ({ input }) => {
+      const { knowledge } = createCliContainer(safeCwd());
+      console.log(
+        JSON.stringify(await knowledge.retrieve({ action: 'confirm', input: await readContribution(input) }))
+      );
+    });
   return command;
 }

@@ -256,6 +256,35 @@ export class WikiIndex {
     });
   }
 
+  confirm(input: { query: string; id: string; revision: string; author: string; reason: string }) {
+    return this.write((db) => {
+      db.exec(`CREATE TABLE IF NOT EXISTS wiki_confirmations (
+        query TEXT NOT NULL, source TEXT NOT NULL, revision TEXT NOT NULL,
+        author TEXT NOT NULL, reason TEXT NOT NULL, created_at TEXT NOT NULL,
+        PRIMARY KEY(query,source)
+      )`);
+      const result = db
+        .prepare(
+          `INSERT INTO wiki_confirmations VALUES (?,?,?,?,?,?)
+        ON CONFLICT(query,source) DO UPDATE SET revision=excluded.revision,author=excluded.author,
+        reason=excluded.reason,created_at=excluded.created_at WHERE revision<>excluded.revision`
+        )
+        .run(input.query, input.id, input.revision, input.author, input.reason, new Date().toISOString());
+      return { id: input.id, revision: input.revision, status: result.changes ? 'confirmed' : 'duplicate' };
+    });
+  }
+
+  confirmed(query: string) {
+    return this.read([], (db) => {
+      if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE name='wiki_confirmations'").get()) return [];
+      return db
+        .prepare(
+          'SELECT source AS id,revision,author,reason FROM wiki_confirmations WHERE query=? ORDER BY created_at DESC,source LIMIT 12'
+        )
+        .all(query) as unknown as { id: string; revision: string; author: string; reason: string }[];
+    });
+  }
+
   atlas() {
     return this.read([], (db) =>
       db
@@ -413,7 +442,7 @@ export class WikiIndex {
     );
   }
 
-  search(query: string, limit: number): WikiPage[] {
+  search(query: string, limit: number, questions = true): WikiPage[] {
     const title = query.trim().toLowerCase();
     const words = [...new Set(title.match(/[\p{L}\p{N}]+/gu) ?? [])].slice(0, 32);
     if (!words.length) return [];
@@ -427,8 +456,10 @@ export class WikiIndex {
         LIMIT ?
       `);
       const terms = words.map((word) => `"${word}"*`);
-      let rows = find.all(terms.join(' '), title, limit);
-      if (rows.length === 0 && terms.length > 1) rows = find.all(terms.join(' OR '), title, limit);
+      const expression = (join: string) =>
+        questions ? terms.join(join) : '{title aliases keywords summary} : (' + terms.join(join) + ')';
+      let rows = find.all(expression(' '), title, limit);
+      if (rows.length === 0 && terms.length > 1) rows = find.all(expression(' OR '), title, limit);
       return pages(rows as Array<{ page: string }>);
     });
   }

@@ -108,7 +108,7 @@ function projectDocument(path: string, content: { text: string; revision: string
   return { root, stamp, sections, edges };
 }
 
-function memoryEdges(object: MemoryObject): KnowledgeEdge[] {
+export function memoryEdges(object: MemoryObject): KnowledgeEdge[] {
   const edges: KnowledgeEdge[] = [];
   const add = (type: string, to: string) => edges.push({ from: object.id, to, type, source: object.id });
   if (object.superseded_by) add('superseded_by', object.superseded_by);
@@ -130,7 +130,7 @@ function memoryEdges(object: MemoryObject): KnowledgeEdge[] {
   return edges;
 }
 
-interface KnowledgeDependencies {
+export interface KnowledgeDependencies {
   scanner: ProjectScanner;
   store: MemoryStore;
   index: SearchIndex;
@@ -144,6 +144,16 @@ export class ProjectKnowledge {
     private readonly root: string,
     private readonly deps: KnowledgeDependencies
   ) {}
+
+  async retrieve(raw: unknown) {
+    const { retrieve } = await import('./adaptive-retrieval.js');
+    return retrieve(
+      this.deps,
+      raw,
+      () => this.refresh(),
+      async (id, revision, paths) => this.open({ action: 'open', id, revision, lines: 12 }, paths)
+    );
+  }
 
   async atlas(indexed: boolean, query?: string) {
     const { documents, store, wiki } = this.deps;

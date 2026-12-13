@@ -18,3 +18,18 @@ links with `wolf wiki dependencies --region <id>`. Follow `nextOffset` via
 `--offset` only if needed. Verify active constraints and documents with
 `wolf graph open` at the reported revision. Folder and shared-link groups
 are hypotheses. Report missing coverage to the lead with the region ID.
+
+## Adaptive context
+
+When a TASK crosses memory, Wiki and documents and the lead has CLI access,
+start with `wolf wiki context "<task terms>" --budget 2500`. Use a smaller
+budget for a narrow question. Follow the returned IDs and revisions. Treat
+`via` as a retrieval explanation, never as an authority claim. Check active
+constraints against the originals. Do not retry every retrieval mode.
+
+If a miss was later resolved, return a sanitized question, the primary
+source ID and revision, and a reason to the lead. Only after independent
+verification may the lead run `wolf wiki confirm --input -` with JSON fields
+`query`, `id`, `revision`, `author`, `reason`. Never submit secrets, raw
+private prompts, speculative links or a Wiki summary as evidence. Keep
+unverified suggestions in the ordinary review workflow.
