@@ -16,6 +16,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 - Inspect citations, stale sources and revision history with `wolf wiki open`, `sources`, `history` and `status`. Updates require the current `baseRevision` to prevent silent overwrites.
 - Follow Wiki pages and their sources in both directions with `wolf graph links`. Wiki summaries remain unreviewed and never become rules automatically.
 
+## [3.8.1] - 2026-12-13
+
 ### Changed
 
 - Reuse the document inventory on warm graph reads and skip the memory schema write lock on initialized databases.
