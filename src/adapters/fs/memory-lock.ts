@@ -1,6 +1,7 @@
 import { openSync, closeSync, unlinkSync, readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { join } from 'path';
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
+import { isSqliteBusy } from '../sqlite/sqlite-connection.js';
 import type { MemoryLock } from '../../ports/memory-lock.port.js';
 
 /**
@@ -30,7 +31,7 @@ export function withJournalLockSync<T>(
   mkdirSync(dir, { recursive: true });
   const maxWaitMs = opts?.maxWaitMs ?? LOCK_TIMING.MAX_WAIT_MS;
   const path = lockPathFor(dir, lockFileName);
-  const db = new Database(path, { timeout: maxWaitMs });
+  const db = new DatabaseSync(path, { timeout: maxWaitMs });
   try {
     try {
       db.exec('BEGIN IMMEDIATE');
@@ -54,12 +55,6 @@ export function withJournalLockSync<T>(
   } finally {
     db.close();
   }
-}
-
-/** SQLITE_BUSY — лок занят другим владельцем (единственная ожидаемая причина
- *  отказа BEGIN IMMEDIATE); остальное — нетерпимый сбой базы блокировки. */
-function isSqliteBusy(e: unknown): boolean {
-  return e instanceof Error && (e as Error & { code?: string }).code === 'SQLITE_BUSY';
 }
 
 export const LOCK_TIMING = {

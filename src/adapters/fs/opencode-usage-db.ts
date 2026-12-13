@@ -6,7 +6,8 @@
  */
 import { homedir } from 'os';
 import { join } from 'path';
-import Database from 'better-sqlite3';
+import { DatabaseSync, type SQLOutputValue } from 'node:sqlite';
+import { DEFAULT_BUSY_TIMEOUT_MS } from '../sqlite/sqlite-connection.js';
 import type { UsageRun, UsageTurn } from '../../app/use-cases/usage-signal.js';
 
 export const DEFAULT_USAGE_DB_PATH = join(homedir(), '.local', 'share', 'opencode', 'opencode.db');
@@ -16,7 +17,7 @@ export interface UsageSourceReading {
   turns: UsageTurn[];
 }
 
-interface MessageRow {
+interface MessageRow extends Record<string, SQLOutputValue> {
   id: string;
   session_id: string | null;
   seq: number | null;
@@ -24,7 +25,7 @@ interface MessageRow {
   data: string | null;
 }
 
-interface SessionRow {
+interface SessionRow extends Record<string, SQLOutputValue> {
   id: string;
   parent_id: string | null;
   agent: string | null;
@@ -105,9 +106,9 @@ function mapRun(row: SessionRow): UsageRun {
 
 /** Читает только чтение. Окно по time_created turn'ов; ошибка источника → throw. */
 export function readUsageSource(dbPath: string, opts: { sinceMs: number; untilMs: number }): UsageSourceReading {
-  let db: Database.Database;
+  let db: DatabaseSync;
   try {
-    db = new Database(dbPath, { readonly: true, fileMustExist: true });
+    db = new DatabaseSync(dbPath, { readOnly: true, timeout: DEFAULT_BUSY_TIMEOUT_MS });
   } catch (error) {
     throw new Error(`cannot open usage database at ${dbPath}: ${(error as Error).message}`);
   }

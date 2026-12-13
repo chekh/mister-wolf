@@ -16,9 +16,7 @@ describe('package hygiene (спека §5, §7)', () => {
     expect(pkg.files).toEqual(['dist', 'templates', 'update-map.json']);
   });
 
-  it('declares engines.node >= 24 (Node 24 transition; prebuilt better-sqlite3 v13 line)', () => {
-    // Переход на Node 24 (2026-11): prebuilt-линия better-sqlite3 v13 покрывает
-    // Node 24 — npm ci на Node 24 в CI доказывает наличие prebuilds.
+  it('declares Node 24 or newer for the built-in SQLite driver', () => {
     expect(pkg.engines?.node).toBe('>=24');
   });
 
@@ -34,8 +32,9 @@ describe('package hygiene (спека §5, §7)', () => {
     }
   });
 
-  it('depends on prebuilt better-sqlite3 >= 13 (Node 24 prebuilds)', () => {
-    expect(pkg.dependencies['better-sqlite3']).toMatch(/^\^13\./);
+  it('uses the Node SQLite driver without a separate native addon', () => {
+    expect(pkg.dependencies['better-sqlite3']).toBeUndefined();
+    expect(pkg.devDependencies['@types/better-sqlite3']).toBeUndefined();
   });
 
   it('depends on stable @modelcontextprotocol/server (no alpha/beta in runtime)', () => {

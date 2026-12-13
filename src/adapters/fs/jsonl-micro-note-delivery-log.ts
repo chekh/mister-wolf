@@ -13,7 +13,8 @@ import {
   writeFileSync,
 } from 'fs';
 import { join } from 'path';
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
+import { DEFAULT_BUSY_TIMEOUT_MS } from '../sqlite/sqlite-connection.js';
 import { UserFacingError } from '../../domain/errors.js';
 import {
   MicroNoteDeliveryLog,
@@ -1216,7 +1217,7 @@ export class JsonlMicroNoteDeliveryLog implements MicroNoteDeliveryLog {
     const st = sourceState(legacyPath);
     if (st.state === 'absent') return [];
     if (st.state === 'refused') throw new UserFacingError(st.reason);
-    const db = new Database(legacyPath, { readonly: true, fileMustExist: true });
+    const db = new DatabaseSync(legacyPath, { readOnly: true, timeout: DEFAULT_BUSY_TIMEOUT_MS });
     try {
       const tableExists = (name: string): boolean =>
         db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) !== undefined;

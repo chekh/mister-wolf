@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync, rmSync, existsSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import { DatabaseSync } from 'node:sqlite';
 import { SQLiteSearchIndex } from '../../../src/adapters/sqlite/sqlite-search-index.js';
 import { MemoryObject } from '../../../src/domain/schemas/memory-object-schema.js';
 
@@ -45,6 +46,26 @@ describe('SQLiteSearchIndex', () => {
     const results = await index.search('reconnect');
     expect(results).toHaveLength(1);
     expect(results[0].object.id).toBe('mem_1');
+  });
+
+  it('rolls back removal from both the search index and learning queue if a delete fails', async () => {
+    const id = 'mem_rollback';
+    await index.indexObject(makeObject({ id, title: 'Rollback', body: 'transaction marker' }));
+    const db = new DatabaseSync(join(dir, 'index.sqlite'));
+    try {
+      db.exec(`CREATE TRIGGER reject_delete BEFORE DELETE ON memory_meta
+        BEGIN SELECT RAISE(ABORT, 'delete failed'); END`);
+      await expect(index.removeObject(id)).rejects.toThrow('delete failed');
+      expect((await index.search('marker')).map(({ object }) => object.id)).toEqual([id]);
+      expect(index.duePage(10).map(({ memory_id }) => memory_id)).toEqual([id]);
+
+      db.exec('DROP TRIGGER reject_delete');
+      await index.removeObject(id);
+      expect(await index.search('marker')).toEqual([]);
+      expect(index.duePage(10)).toEqual([]);
+    } finally {
+      db.close();
+    }
   });
 
   it('ranks objects by match count', async () => {

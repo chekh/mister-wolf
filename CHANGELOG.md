@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [3.7.1] - 2026-12-13
+
+### Fixed
+
+- The npm package uses the SQLite driver built into Node.js 24 and no longer requires a separate native addon. Existing Wolf databases open in place.
+- Search index initialization and legacy facet migration are atomic. A failed initialization closes the connection and the next call can retry.
+- Removing a memory object updates the full-text index, metadata and learning queue in one transaction. Index writers wait for SQLite locks using the connection timeout, and the journal still reports a dedicated lock error when another process holds the lock too long.
+
 ## [3.7.0] - 2026-12-12
 
 ### Added since the last published release

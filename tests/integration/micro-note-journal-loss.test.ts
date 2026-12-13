@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 
 // REQ-333-4 (ADR-340-2): маркер миграции различает первый импорт и утрату уже
 // мигрированного журнала. Проверки — РЕАЛЬНЫЕ процессы (spawn node
@@ -71,7 +71,7 @@ function createProject(parent: string, title: string): Proj {
 
 /** Legacy-таблица 3.3.0 с одной suppression-строкой (источник восстановления). */
 function insertLegacyRow(proj: Proj): void {
-  const db = new Database(join(proj.dir, '.wolf', 'cache', 'index.sqlite'));
+  const db = new DatabaseSync(join(proj.dir, '.wolf', 'cache', 'index.sqlite'));
   db.exec(`CREATE TABLE IF NOT EXISTS micro_note_suppressions (
     memory_id TEXT NOT NULL, revision TEXT NOT NULL, reason TEXT NOT NULL,
     note_evidence TEXT NOT NULL, contradiction_evidence TEXT NOT NULL,

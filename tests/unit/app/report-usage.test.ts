@@ -2,7 +2,7 @@ import { createHash } from 'crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 import { afterAll, describe, expect, it } from 'vitest';
 import { reportUsage } from '../../../src/app/use-cases/report-usage.js';
 import { metricsLogPath, readSignalLog } from '../../../src/adapters/fs/session-metrics-log.js';
@@ -38,7 +38,7 @@ interface TurnRow {
 
 function sourceDb(turns: TurnRow[]): string {
   const path = join(tempDir('wolf-usage-src-'), 'opencode.db');
-  const db = new Database(path);
+  const db = new DatabaseSync(path);
   db.exec(`
     CREATE TABLE session_v2 (id TEXT PRIMARY KEY, parent_id TEXT, agent TEXT, model TEXT, time_created INTEGER, time_busy INTEGER);
     CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT, type TEXT, seq INTEGER, time_created INTEGER, time_updated INTEGER, data TEXT);

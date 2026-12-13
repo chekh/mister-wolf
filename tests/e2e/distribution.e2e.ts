@@ -74,13 +74,12 @@ describe('tarball-assert (спека §5, §7)', () => {
 });
 
 describe('global install from tarball into isolated HOME (спека §3, §7)', () => {
-  it('npm install -g works without gyp (prebuild) — install itself proves it', () => {
-    execSync(`npm install -g --prefix "${prefix}" "${tarball}"`, {
+  it('installs the packed CLI without dependency install scripts', () => {
+    execSync(`npm install -g --ignore-scripts --prefix "${prefix}" "${tarball}"`, {
       encoding: 'utf-8',
       timeout: 120_000,
       env: isolatedEnv(),
     });
-    // если бы пребилда не было — install упал бы или ушёл в node-gyp с ошибкой в CI
   });
 
   it('wolf init in a dual-platform project writes both configs + registry + brief answers', () => {

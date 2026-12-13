@@ -2,7 +2,7 @@ import { createHash } from 'crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 import { afterAll, describe, expect, it } from 'vitest';
 import { readUsageSource } from '../../../src/adapters/fs/opencode-usage-db.js';
 
@@ -38,7 +38,7 @@ interface SessionRow {
 
 function buildDb(turns: TurnRow[], sessions: SessionRow[]): string {
   const path = tempPath();
-  const db = new Database(path);
+  const db = new DatabaseSync(path);
   db.exec(`
     CREATE TABLE session_v2 (id TEXT PRIMARY KEY, parent_id TEXT, agent TEXT, model TEXT, time_created INTEGER, time_busy INTEGER);
     CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT, type TEXT, seq INTEGER, time_created INTEGER, time_updated INTEGER, data TEXT);
@@ -143,7 +143,7 @@ describe('readUsageSource', () => {
 
   it('throws a diagnosable error for a database without the expected tables', () => {
     const path = tempPath();
-    new Database(path).close();
+    new DatabaseSync(path).close();
     expect(() => readUsageSource(path, { sinceMs: 0, untilMs: 1 })).toThrow(/lacks session_message, session_v2/);
   });
 

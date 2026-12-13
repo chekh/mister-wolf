@@ -13,7 +13,7 @@ import {
 } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 import {
   JsonlMicroNoteDeliveryLog,
   JournalMigrationIncompleteError,
@@ -109,7 +109,7 @@ function seedWtJournal(wt: string, text: string): void {
 
 function seedLegacyRow(root: string, memoryId: string, reason: string): void {
   mkdirSync(join(root, '.wolf', 'cache'), { recursive: true });
-  const db = new Database(indexPath(root));
+  const db = new DatabaseSync(indexPath(root));
   db.exec(`CREATE TABLE IF NOT EXISTS micro_note_suppressions (
     memory_id TEXT NOT NULL, revision TEXT NOT NULL, reason TEXT NOT NULL,
     note_evidence TEXT NOT NULL, contradiction_evidence TEXT NOT NULL,
@@ -427,7 +427,7 @@ describe('first import validate-before-publish (patch 3.4.x review F3.4)', () =>
     // портим строку: reason = NULL в таблице → String(null) = 'null'... вместо
     // этого удалим обязательное поле: unsupported revision type — эмулируем
     // невалидную ПОЛНУЮ запись через пустой memory_id
-    const db = new Database(indexPath(root));
+    const db = new DatabaseSync(indexPath(root));
     db.prepare('UPDATE micro_note_suppressions SET memory_id = ?').run('');
     db.close();
 
@@ -529,7 +529,7 @@ describe('restore validate-before-publish (patch 3.4.x review F3.6)', () => {
     const root = mkdtempSync(join(tmpdir(), 'wolf-mig-restore-'));
     cleanupDirs.push(root);
     seedLegacyRow(root, 'n5', 'legacy reason');
-    const db = new Database(indexPath(root));
+    const db = new DatabaseSync(indexPath(root));
     db.prepare('UPDATE micro_note_suppressions SET memory_id = ?').run('');
     db.close();
     lossState(root);
@@ -548,7 +548,7 @@ describe('restore validate-before-publish (patch 3.4.x review F3.6)', () => {
     expect(existsSync(join(root, MARKER))).toBe(true);
 
     // исправление источника → restore успешен
-    const db2 = new Database(indexPath(root));
+    const db2 = new DatabaseSync(indexPath(root));
     db2.prepare('UPDATE micro_note_suppressions SET memory_id = ?').run('n5');
     db2.close();
     const report = log.restoreFromSources();
