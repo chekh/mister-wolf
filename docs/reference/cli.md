@@ -1762,6 +1762,11 @@ Commands:
                             transaction
   pending [options]         List proposed corrections, disputes and knowledge
                             gaps
+  map [options]             Explore Knowledge Atlas map
+  regions [options]         Explore Knowledge Atlas regions
+  dependencies [options]    Explore Knowledge Atlas dependencies
+  coverage [options]        Explore Knowledge Atlas coverage
+  gaps [options]            Explore Knowledge Atlas gaps
   help [command]            display help for command
 ```
 
@@ -1860,6 +1865,81 @@ List proposed corrections, disputes and knowledge gaps
 Options:
   --limit <count>   Maximum proposals (1–50, default 10)
   --offset <count>  Skip this many proposals
+  -h, --help        display help for command
+```
+
+#### wolf wiki map
+
+```text
+Usage: wolf wiki map [options]
+
+Explore Knowledge Atlas map
+
+Options:
+  --query <text>    Find regions via document and Wiki search
+  --region <id>     Inspect a region or Wiki topic
+  --indexed         Use cached document inventory
+  --offset <count>  Skip rows (default: 0)
+  -h, --help        display help for command
+```
+
+#### wolf wiki regions
+
+```text
+Usage: wolf wiki regions [options]
+
+Explore Knowledge Atlas regions
+
+Options:
+  --query <text>    Find regions via document and Wiki search
+  --region <id>     Inspect a region or Wiki topic
+  --indexed         Use cached document inventory
+  --offset <count>  Skip rows (default: 0)
+  -h, --help        display help for command
+```
+
+#### wolf wiki dependencies
+
+```text
+Usage: wolf wiki dependencies [options]
+
+Explore Knowledge Atlas dependencies
+
+Options:
+  --query <text>    Find regions via document and Wiki search
+  --region <id>     Inspect a region or Wiki topic
+  --indexed         Use cached document inventory
+  --offset <count>  Skip rows (default: 0)
+  -h, --help        display help for command
+```
+
+#### wolf wiki coverage
+
+```text
+Usage: wolf wiki coverage [options]
+
+Explore Knowledge Atlas coverage
+
+Options:
+  --query <text>    Find regions via document and Wiki search
+  --region <id>     Inspect a region or Wiki topic
+  --indexed         Use cached document inventory
+  --offset <count>  Skip rows (default: 0)
+  -h, --help        display help for command
+```
+
+#### wolf wiki gaps
+
+```text
+Usage: wolf wiki gaps [options]
+
+Explore Knowledge Atlas gaps
+
+Options:
+  --query <text>    Find regions via document and Wiki search
+  --region <id>     Inspect a region or Wiki topic
+  --indexed         Use cached document inventory
+  --offset <count>  Skip rows (default: 0)
   -h, --help        display help for command
 ```
 

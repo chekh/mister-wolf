@@ -1,11 +1,11 @@
 {
-  "version": "3.11.0",
-  "prev": "3.10.0",
+  "version": "3.12.0",
+  "prev": "3.11.0",
   "files": [
     {
       "path": "base/agents/mr-wolf.md",
       "kind": "agent",
-      "category": "changed"
+      "category": "unchanged"
     },
     {
       "path": "base/agents/wolf-architect.md",
@@ -45,7 +45,7 @@
     {
       "path": "base/agents/wolf-steward.md",
       "kind": "agent",
-      "category": "changed"
+      "category": "unchanged"
     },
     {
       "path": "base/agents/wolf-tester.md",
@@ -160,7 +160,7 @@
     {
       "path": "base/skills/using-skills/references/routes-state.md",
       "kind": "skill",
-      "category": "changed"
+      "category": "unchanged"
     },
     {
       "path": "base/skills/using-skills/SKILL.md",
@@ -275,7 +275,7 @@
     {
       "path": "base/skills/wolf-knowledge-contribute/SKILL.md",
       "kind": "skill",
-      "category": "changed"
+      "category": "unchanged"
     },
     {
       "path": "base/skills/wolf-knowledge-retrieve/SKILL.md",

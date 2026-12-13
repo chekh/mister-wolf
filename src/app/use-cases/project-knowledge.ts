@@ -145,6 +145,25 @@ export class ProjectKnowledge {
     private readonly deps: KnowledgeDependencies
   ) {}
 
+  async atlas(indexed: boolean, query?: string) {
+    const { documents, store, wiki } = this.deps;
+    if (!indexed) await this.refresh();
+    else if (!documents.hasInventory()) throw new UserFacingError('Build the graph with wolf wiki map first.');
+    const { buildAtlas } = await import('./knowledge-atlas.js');
+    const objects = await store.list();
+    return buildAtlas(
+      documents.atlas(),
+      wiki.index.atlas(),
+      objects
+        .filter((m) => ['decision', 'rule'].includes(m.type) && ['active', 'accepted'].includes(m.status))
+        .map((m) => ({ id: m.id, title: m.title, type: m.type, targets: memoryEdges(m).map((e) => e.to) })),
+      query
+        ? [...documents.search(query, 30).map((hit) => hit.node.id), ...wiki.index.search(query, 20).map((p) => p.id)]
+        : [],
+      new Map(objects.map((m) => [m.id, learningSignalRevision(m)]))
+    );
+  }
+
   async refresh(rebuild = false): Promise<Set<string>> {
     for (let attempt = 0; attempt < 3; attempt++) {
       const state = this.deps.documents.state();

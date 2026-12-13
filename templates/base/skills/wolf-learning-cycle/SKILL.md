@@ -146,3 +146,15 @@ itself.
   it as a method, not as an automatic runtime.
 - The steward writes no memory or files; results travel as a
   RESULT through the assigned writer.
+
+## Atlas candidates
+
+At a milestone, use `wolf wiki regions` and `wolf wiki gaps` to select at
+most one relevant candidate with weak coverage. Inspect `wolf wiki map
+--region <id>`. If no matching overview or pending proposal exists, submit
+one evidence-backed `gap` through the usual accepted Wiki delta with the
+stable region ID in its reason. Include the map and original sources when
+that gap reaches a Steward mandate. Ask for a boundary check, constraints,
+a concise description and contrary evidence. The lead verifies the result,
+contributes a cited Wiki page of type `region` with the candidate ID as an
+alias, and resolves the proposal. Leave uncertain candidates open.

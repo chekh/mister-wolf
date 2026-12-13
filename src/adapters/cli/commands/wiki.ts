@@ -74,5 +74,26 @@ export function wikiCommand(): Command {
     .option('--limit <count>', 'Maximum proposals (1–50, default 10)', Number)
     .option('--offset <count>', 'Skip this many proposals', Number)
     .action((options) => run({ action: 'pending', ...options }));
+  for (const action of ['map', 'regions', 'dependencies', 'coverage', 'gaps'] as const) {
+    command
+      .command(action)
+      .description('Explore Knowledge Atlas ' + action)
+      .option('--query <text>', 'Find regions via document and Wiki search')
+      .option('--region <id>', 'Inspect a region or Wiki topic')
+      .option('--indexed', 'Use cached document inventory')
+      .option('--offset <count>', 'Skip rows', Number, 0)
+      .action(async (options) => {
+        if (
+          !Number.isSafeInteger(options.offset) ||
+          options.offset < 0 ||
+          options.query?.trim() === '' ||
+          options.query?.length > 512
+        )
+          throw new UserFacingError('Invalid Atlas offset or query.');
+        const { knowledge } = createCliContainer(safeCwd());
+        const atlas = await knowledge.atlas(options.indexed, options.query);
+        console.log(JSON.stringify(atlas(action, options)));
+      });
+  }
   return command;
 }

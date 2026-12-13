@@ -351,3 +351,20 @@ The lead verifies evidence and submits `wolf steward review --input review.json`
 ```
 
 Review does not acknowledge lessons or complaints. Verify the processed prefix with `wolf learn due` before advancing the cursor. Binding changes need owner approval. Set `WOLF_STEWARD=off` to disable assignments and review writes. History remains readable.
+
+## Knowledge Atlas
+
+When a task names a symptom, start with its terms. Replace REGION with a returned ID.
+
+```bash
+wolf wiki map --query "transaction retries"
+wolf wiki regions
+wolf wiki map --region REGION
+wolf wiki dependencies --region REGION
+wolf wiki coverage
+wolf wiki gaps
+```
+
+Regions can overlap. A folder, shared link, component or active constraint yields a candidate. Wiki regions, topics and overviews retain their page IDs. Verify rules, decisions and documents via `wolf graph open <id> --revision <revision>`. Dependencies reflect document links and related pages. A link alone cannot establish a runtime dependency.
+
+Coverage counts unique documents cited by at least one complete, unconflicted page with matching source revisions. Isolation means no detected connection beyond folder membership. Pass `nextOffset` as `--offset` to continue. Use `--indexed` for cached documents when stale results are acceptable. Memory and Wiki metadata are still read. At a milestone, send a candidate ID and supporting citations as a Wiki gap for Steward review.
