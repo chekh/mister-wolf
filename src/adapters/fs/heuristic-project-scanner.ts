@@ -1,8 +1,24 @@
 import path from 'node:path';
 import * as fs from 'node:fs/promises';
+import ignore from 'ignore';
 import type { FileSystem } from '../../ports/file-system.port.js';
 import type { ProjectScanner } from '../../ports/project-scanner.port.js';
 import type { ProjectSnapshot } from '../../domain/schemas/project-scan-schema.js';
+
+/** One parsed .gitignore level: rules are relative to their own directory. */
+interface IgnoreLevel {
+  base: string; // posix relative directory path, '.' for the project root
+  matcher: ReturnType<typeof ignore>;
+}
+
+function toPosix(rel: string): string {
+  return rel.split(path.sep).join('/');
+}
+
+function relativeToBase(base: string, relPosix: string): string | null {
+  if (base === '.') return relPosix;
+  return relPosix.startsWith(`${base}/`) ? relPosix.slice(base.length + 1) : null;
+}
 
 /** Каталоги, исключаемые из обхода сканером (и из сигнатуры дерева). */
 export const IGNORED_DIRS = new Set([
@@ -81,7 +97,6 @@ export class HeuristicProjectScanner implements ProjectScanner {
     const counters = { fileCount: 0 };
 
     await this.walk(root, root, files, docs, markdownPaths, languages, configFiles, topLevelDirectories, counters);
-
     const packageJson = await this.readPackageJson(root);
     const entryPoints = this.detectEntryPoints(packageJson, files);
     const dependencies = this.extractDependencies(packageJson);
@@ -116,17 +131,22 @@ export class HeuristicProjectScanner implements ProjectScanner {
     languages: Set<string>,
     configFiles: Set<string>,
     topLevelDirectories: Set<string>,
-    counters: { fileCount: number }
+    counters: { fileCount: number },
+    ignores: IgnoreLevel[] = []
   ): Promise<void> {
+    const currentRel = toPosix(path.relative(root, current) || '.');
+    await this.enterIgnoreLevel(current, currentRel, ignores);
     const entries = await this.fs.listDirectory(current);
 
     for (const entry of entries) {
       if (entry.isSymbolicLink) continue;
       const rel = path.relative(root, entry.path);
       const depth = rel.split(path.sep).length;
+      const relPosix = toPosix(rel);
 
       if (entry.isDirectory) {
         if (IGNORED_DIRS.has(entry.name)) continue;
+        if (this.isIgnored(relPosix, ignores)) continue;
         if (depth === 1) topLevelDirectories.add(entry.name);
         await this.walk(
           root,
@@ -137,9 +157,11 @@ export class HeuristicProjectScanner implements ProjectScanner {
           languages,
           configFiles,
           topLevelDirectories,
-          counters
+          counters,
+          ignores
         );
       } else {
+        if (this.isIgnored(relPosix, ignores)) continue;
         const ext = path.extname(entry.name).slice(1).toLowerCase();
         if (ext === 'md' || ext === 'markdown' || ext === 'mdx') markdownPaths.push(rel);
         if (entry.size > MAX_FILE_BYTES) continue;
@@ -157,6 +179,30 @@ export class HeuristicProjectScanner implements ProjectScanner {
         }
       }
     }
+  }
+
+  /**
+   * Stack one .gitignore level (if present) for the directory being entered.
+   * Rules apply relative to their own directory; deeper levels take precedence.
+   */
+  private async enterIgnoreLevel(dir: string, rel: string, ignores: IgnoreLevel[]): Promise<void> {
+    const raw = await this.fs.readSmallTextFile(path.join(dir, '.gitignore'));
+    if (!raw) return;
+    const matcher = ignore();
+    matcher.add(raw);
+    ignores.push({ base: rel, matcher });
+  }
+
+  /** Deepest .gitignore level that decides wins (git negation precedence). */
+  private isIgnored(relPosix: string, ignores: IgnoreLevel[]): boolean {
+    for (let i = ignores.length - 1; i >= 0; i--) {
+      const rel = relativeToBase(ignores[i].base, relPosix);
+      if (rel === null) continue;
+      const verdict = ignores[i].matcher.test(rel);
+      if (verdict.ignored) return true;
+      if (verdict.unignored) return false;
+    }
+    return false;
   }
 
   private isProjectDocument(rel: string, ext: string): boolean {
