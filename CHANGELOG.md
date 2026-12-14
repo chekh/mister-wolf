@@ -4,6 +4,15 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [3.13.1] - 2026-12-14
+
+### Fixed
+
+- Document scan respects `.gitignore` at every directory level with git negation precedence; ignored files stop entering the knowledge index (run `wolf graph rebuild` once to drop files indexed before this fix).
+- `graph open` and link lookups resolve section IDs in decoded form as well as the percent-encoded form returned by search.
+- Stale Wiki proposals now explain their resolution path: a key-only review closes a proposal whose base moved on, and target-less proposals (gaps) report the key-only route instead of a bare mismatch.
+- b0 S-33 doctor check passes when the repository checkout itself lives under the OS temp directory; the sandbox-pruned output is the documented behavior there (spec 2.14 §8.2).
+
 ## [3.13.0] - 2026-12-14
 
 ### Added
