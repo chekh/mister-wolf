@@ -895,8 +895,8 @@ Commands:
                          processed; works in any mode)
   ack [options]          Mark the processed batch: advance the cursor
                          (monotonic; does not dispatch anything)
-  dismiss <id>           Dismiss a signal: excluded from due; a new revision
-                         does not bring it back automatically (REQ-03)
+  dismiss <ids...>       Dismiss signals: excluded from due; a new revision
+                         does not bring them back automatically (REQ-03)
   help [command]         display help for command
 ```
 
@@ -995,9 +995,9 @@ Options:
 #### wolf learn dismiss
 
 ```text
-Usage: wolf learn dismiss [options] <id>
+Usage: wolf learn dismiss [options] <ids...>
 
-Dismiss a signal: excluded from due; a new revision does not bring it back
+Dismiss signals: excluded from due; a new revision does not bring them back
 automatically (REQ-03)
 
 Options:
