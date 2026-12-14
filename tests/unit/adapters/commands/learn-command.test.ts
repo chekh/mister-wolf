@@ -41,10 +41,10 @@ describe('learnCommand (T-05/T-06): структура группы wolf learn',
     expect(flags).toEqual(expect.arrayContaining(['--limit', '--after-seq', '--json']));
   });
 
-  it('ack takes --seq and dismiss takes the signal id argument (REQ-03/REQ-12)', () => {
+  it('ack takes --seq and dismiss takes the signal id arguments (REQ-03/REQ-12)', () => {
     expect(sub('ack').options.map((o) => o.long)).toContain('--seq');
-    // публичный help: аргумент <id> обязателен у dismiss
-    expect(sub('dismiss').helpInformation()).toContain('<id>');
+    // публичный help: аргумент <ids...> обязателен у dismiss (батч-форма)
+    expect(sub('dismiss').helpInformation()).toContain('<ids...>');
   });
 
   it('accept requires --verdict-ref; apply/rollback take the candidate id (REQ-08)', () => {

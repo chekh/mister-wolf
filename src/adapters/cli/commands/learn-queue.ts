@@ -114,13 +114,15 @@ export function registerLearningQueueCommands(cmd: Command, baseDir: string): vo
     });
 
   cmd
-    .command('dismiss <id>')
-    .description('Dismiss a signal: excluded from due; a new revision does not bring it back automatically (REQ-03)')
-    .action((id: string) => {
+    .command('dismiss <ids...>')
+    .description('Dismiss signals: excluded from due; a new revision does not bring them back automatically (REQ-03)')
+    .action((ids: string[]) => {
       const { index } = createCliContainer(baseDir);
-      const result = dismissLearningSignal({ signals: index }, { memory_id: id });
-      console.log(
-        `Signal dismissed: ${result.memory_id} (disposition=${result.disposition}; it will not return automatically)`
-      );
+      for (const id of ids) {
+        const result = dismissLearningSignal({ signals: index }, { memory_id: id });
+        console.log(
+          `Signal dismissed: ${result.memory_id} (disposition=${result.disposition}; it will not return automatically)`
+        );
+      }
     });
 }
