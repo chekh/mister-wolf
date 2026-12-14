@@ -79,6 +79,8 @@ it('resolves a stale proposal by key-only review when the page head moved on', (
       page: { ...page, baseRevision, summary: 'Head moved on.' },
     })
   );
+  // a lead review marks the page reviewed
+  expect(json('wiki', 'open', page.id).status).toBe('reviewed');
   // a page review bound to the moved head is rejected with a directed error
   const stale = runCli(
     input('steward review', {
@@ -113,3 +115,17 @@ it('blocks recursion, keeps memory usable while disabled and leaves learning cur
   expect(json('steward', 'run').items[0].kind).toBe('lesson');
   expect(json('steward', 'status').signals).toBe(1);
 }, 30000);
+
+it('dismisses several signals in one command', () => {
+  const ids = ['a', 'b'].map((tag) => {
+    const res = runCli(
+      ['add', '--type', 'lesson', '--title', `Batch ${tag}`, '--body', 'Evidence kept.', '--created-by', author],
+      dir
+    );
+    expect(res.status).toBe(0);
+    return res.stdout.match(/mem_[a-z0-9_]+/)?.[0];
+  });
+  const res = runCli(['learn', 'dismiss', ...ids], dir);
+  expect(res.status).toBe(0);
+  for (const id of ids) expect(res.stdout).toContain(`Signal dismissed: ${id}`);
+});

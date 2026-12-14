@@ -84,7 +84,9 @@ export class AgentWiki {
           ? 'conflicted'
           : page.partial
             ? 'partial'
-            : 'unreviewed';
+            : this.index.isReviewed(page.id, page.revision)
+              ? 'reviewed'
+              : 'unreviewed';
     return { page, status, sources };
   }
 
