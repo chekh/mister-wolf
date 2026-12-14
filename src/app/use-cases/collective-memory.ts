@@ -26,6 +26,21 @@ export const collectiveSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('signals'), limit: z.number().int().min(1).max(50).default(10) }),
 ]);
 
+const requestFamily = (action: unknown): string => {
+  if (action === 'context' || action === 'confirm') return 'retrieval';
+  if (action === 'steward') return 'Steward';
+  if (
+    action === 'map' ||
+    action === 'regions' ||
+    action === 'dependencies' ||
+    action === 'coverage' ||
+    action === 'gaps'
+  )
+    return 'Atlas';
+  if (action === 'feedback' || action === 'signals') return 'feedback';
+  return 'Wiki';
+};
+
 export function collectiveMemory(
   pages: AgentWiki,
   knowledge: ProjectKnowledge,
@@ -34,7 +49,15 @@ export function collectiveMemory(
   return {
     async run(raw: unknown) {
       const parsed = collectiveSchema.safeParse(raw);
-      if (!parsed.success) throw new UserFacingError('Invalid Wiki request: ' + parsed.error.issues[0].message);
+      if (!parsed.success) {
+        // Keep the per-request wording of the operations this dispatcher
+        // unifies: an owner fixing a nested input needs the family and, for
+        // page requests, the field path (3.15.0 format).
+        const issue = parsed.error.issues[0];
+        const family = requestFamily((raw as { action?: unknown } | null)?.action);
+        const at = family === 'Wiki' && issue.path.length ? ` at ${issue.path.join('.')}` : '';
+        throw new UserFacingError(`Invalid ${family} request${at}: ${issue.message}`);
+      }
       const r = parsed.data;
       switch (r.action) {
         case 'feedback':

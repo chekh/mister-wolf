@@ -1996,7 +1996,7 @@ Usage: wolf wiki signals [options]
 Show 30-day feedback for current Wiki revisions
 
 Options:
-  --limit <count>  Maximum pages (1–50)
+  --limit <count>  Maximum pages (1–50, default 10) (default: 10)
   -h, --help       display help for command
 ```
 

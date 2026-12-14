@@ -105,7 +105,7 @@ export function wikiCommand(): Command {
   command
     .command('signals')
     .description('Show 30-day feedback for current Wiki revisions')
-    .option('--limit <count>', 'Maximum pages (1–50)', Number)
+    .option('--limit <count>', 'Maximum pages (1–50, default 10)', Number, 10)
     .action((options) => run({ action: 'signals', ...options }));
   return command;
 }

@@ -375,7 +375,7 @@ Coverage counts unique documents cited by at least one complete, unconflicted pa
 wolf wiki context "Replace SQLite driver and preserve compatibility" --budget 2500
 ```
 
-The response ranks documents, current memory and Wiki hints. Inspect `via`, follow region IDs with `wolf wiki map --region` and check decisive evidence with `wolf graph open <id> --revision <revision>`. The budget estimates three UTF-8 bytes per token. A truncated packet may omit evidence. Use `--mode fts|graph|wiki|questions|adaptive` to compare rankings.
+The response ranks documents, current memory and Wiki hints. Inspect `via`, follow region IDs with `wolf wiki map --region` and check decisive evidence with `wolf graph open <id> --revision <revision>`. The budget estimates three UTF-8 bytes per token. A truncated packet may omit evidence. Use `--mode fts|graph|wiki|questions|adaptive|vector|hybrid` to compare rankings; `vector` and `hybrid` fall back to `adaptive` while the embedding worker is busy or the model is unavailable.
 
 After a failed search, the lead can verify a primary source and run `wolf wiki confirm --input -`. Supply JSON with `query`, source `id`, `revision`, `author` and `reason`. Use a sanitized question. These fields persist in the project's shared Wiki database. Wolf checks the revision. The lead checks the meaning. The normalized question receives an exact-match boost for that revision only. Use Wiki aliases and questions for alternate wording.
 
@@ -383,7 +383,7 @@ After a failed search, the lead can verify a primary source and run `wolf wiki c
 
 For a change the lead shows one input, baseline and expected result before editing. The developer runs that case, refines the output and checks a boundary. The lead compares fresh evidence with the original expectation. A small fix can use one brief example.
 
-Use `wolf wiki context` once for a cross-source question. Open primary evidence before relying on a summary. After acceptance, preserve reusable discoveries with `wolf wiki apply`. For an evaluated page send one outcome through `wolf wiki feedback --input -`. Supply `id`, `revision` and `signal` (used, helpful, insufficient, irrelevant, outdated or incorrect). Record a missing answer as a gap. Do not retry an uncertain write. Reports count observations, not unique tasks.
+Use `wolf wiki context` once for a cross-source question. Open primary evidence before relying on a summary. After acceptance, preserve reusable discoveries with `wolf wiki apply`. For an evaluated page send one outcome through `wolf wiki feedback --input -`. Supply `id`, `revision` and `signal` (used, helpful, insufficient, irrelevant, outdated or incorrect). The same page, revision and signal are recorded at most once per UTC day, so a repeated or uncertain call is harmless; distinct signals count separately. Record a missing answer as a gap.
 
 `wolf wiki signals` shows current revisions over 30 UTC days. Negative reports enter the Steward worklist for independent verification. They never authorize edits or increase ranking. The lead starts one bounded review at a checkpoint and verifies the result. The host enforces roles and model limits.
 

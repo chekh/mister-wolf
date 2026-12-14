@@ -265,12 +265,16 @@ export class WikiIndex {
   feedback(input: { id: string; revision: string; signal: string }) {
     return this.write((db) => {
       checkBase(db, input.id, input.revision);
+      // One outcome per page, revision and signal per UTC day: `n` stays 1 and a
+      // repeated call (a retry, a second session on the same day) is a no-op, so
+      // duplicates cannot inflate the Steward worklist. Distinct signals on the
+      // same revision are separate rows.
       db.exec(`CREATE TABLE IF NOT EXISTS wiki_feedback(day TEXT, id TEXT,revision TEXT,signal TEXT,n INTEGER NOT NULL,
       PRIMARY KEY(day,id,revision,signal));
       DELETE FROM wiki_feedback WHERE day<date('now','-29 days');`);
       db.prepare(
         `INSERT INTO wiki_feedback VALUES(date('now'),?,?,?,1)
-      ON CONFLICT(day,id,revision,signal) DO UPDATE SET n=n+1`
+      ON CONFLICT(day,id,revision,signal) DO NOTHING`
       ).run(input.id, input.revision, input.signal);
       return { recorded: true };
     });
@@ -278,7 +282,7 @@ export class WikiIndex {
 
   signals(limit: number) {
     return this.read([], (db) => {
-      if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE name='wiki_feedback'").get()) return [];
+      if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='wiki_feedback'").get()) return [];
       return db
         .prepare(
           `SELECT f.id,f.revision,sum(n) total,
@@ -291,7 +295,17 @@ export class WikiIndex {
         FROM wiki_feedback f JOIN wiki_heads h ON h.id=f.id JOIN wiki_revisions r ON r.seq=h.seq AND r.revision=f.revision
         WHERE day>=date('now','-29 days') GROUP BY f.id,f.revision ORDER BY problems DESC,total DESC,f.id LIMIT ?`
         )
-        .all(limit) as unknown as { id: string; revision: string; total: number; problems: number }[];
+        .all(limit) as unknown as {
+        id: string;
+        revision: string;
+        total: number;
+        problems: number;
+        helpful: number;
+        incorrect: number;
+        irrelevant: number;
+        insufficient: number;
+        outdated: number;
+      }[];
     });
   }
 

@@ -11,7 +11,9 @@ For each page actually evaluated, the lead records one outcome per TASK and
 revision using `wolf wiki feedback --input -` or `mr-wolf_wiki` action
 `feedback` with input containing id, revision and signal. Choose helpful
 (saved research), used (applied), insufficient, irrelevant, outdated or
-incorrect. Do not count delivery as use. Skip retries with uncertain delivery.
+incorrect. Do not count delivery as use. The same page, revision and signal
+are stored at most once per UTC day, so a retry or a second session is
+harmless; distinct signals count separately.
 On a changed head reassess before recording. A missing answer has no page:
 use a cited gap if useful. For a verified correction or dispute also use the
 existing proposal route with evidence. Feedback alone cannot authorize an edit.
