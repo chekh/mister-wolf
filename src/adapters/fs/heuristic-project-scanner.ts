@@ -135,49 +135,55 @@ export class HeuristicProjectScanner implements ProjectScanner {
     ignores: IgnoreLevel[] = []
   ): Promise<void> {
     const currentRel = toPosix(path.relative(root, current) || '.');
-    await this.enterIgnoreLevel(current, currentRel, ignores);
-    const entries = await this.fs.listDirectory(current);
+    const entered = await this.enterIgnoreLevel(current, currentRel, ignores);
+    try {
+      const entries = await this.fs.listDirectory(current);
 
-    for (const entry of entries) {
-      if (entry.isSymbolicLink) continue;
-      const rel = path.relative(root, entry.path);
-      const depth = rel.split(path.sep).length;
-      const relPosix = toPosix(rel);
+      for (const entry of entries) {
+        if (entry.isSymbolicLink) continue;
+        const rel = path.relative(root, entry.path);
+        const depth = rel.split(path.sep).length;
+        const relPosix = toPosix(rel);
 
-      if (entry.isDirectory) {
-        if (IGNORED_DIRS.has(entry.name)) continue;
-        if (this.isIgnored(relPosix, ignores)) continue;
-        if (depth === 1) topLevelDirectories.add(entry.name);
-        await this.walk(
-          root,
-          entry.path,
-          files,
-          docs,
-          markdownPaths,
-          languages,
-          configFiles,
-          topLevelDirectories,
-          counters,
-          ignores
-        );
-      } else {
-        if (this.isIgnored(relPosix, ignores)) continue;
-        const ext = path.extname(entry.name).slice(1).toLowerCase();
-        if (ext === 'md' || ext === 'markdown' || ext === 'mdx') markdownPaths.push(rel);
-        if (entry.size > MAX_FILE_BYTES) continue;
-        if (BINARY_EXTENSIONS.has(ext)) continue;
+        if (entry.isDirectory) {
+          if (IGNORED_DIRS.has(entry.name)) continue;
+          if (this.isIgnored(relPosix, ignores)) continue;
+          if (depth === 1) topLevelDirectories.add(entry.name);
+          await this.walk(
+            root,
+            entry.path,
+            files,
+            docs,
+            markdownPaths,
+            languages,
+            configFiles,
+            topLevelDirectories,
+            counters,
+            ignores
+          );
+        } else {
+          if (this.isIgnored(relPosix, ignores)) continue;
+          const ext = path.extname(entry.name).slice(1).toLowerCase();
+          if (ext === 'md' || ext === 'markdown' || ext === 'mdx') markdownPaths.push(rel);
+          if (entry.size > MAX_FILE_BYTES) continue;
+          if (BINARY_EXTENSIONS.has(ext)) continue;
 
-        files.push({ path: rel, extension: ext || undefined, size: entry.size });
-        counters.fileCount++;
+          files.push({ path: rel, extension: ext || undefined, size: entry.size });
+          counters.fileCount++;
 
-        if (ext) languages.add(ext);
-        if (CONFIG_FILE_NAMES.has(entry.name)) configFiles.add(rel);
+          if (ext) languages.add(ext);
+          if (CONFIG_FILE_NAMES.has(entry.name)) configFiles.add(rel);
 
-        if (this.isProjectDocument(rel, ext)) {
-          const title = (await this.inferDocumentTitle(root, rel)) ?? entry.name;
-          docs.push({ path: rel, title });
+          if (this.isProjectDocument(rel, ext)) {
+            const title = (await this.inferDocumentTitle(root, rel)) ?? entry.name;
+            docs.push({ path: rel, title });
+          }
         }
       }
+    } finally {
+      // keep the stack a strict ancestor chain: sibling subtrees must not see
+      // each other's levels, and lookups stay O(depth) instead of O(visited)
+      if (entered) ignores.pop();
     }
   }
 
@@ -185,12 +191,18 @@ export class HeuristicProjectScanner implements ProjectScanner {
    * Stack one .gitignore level (if present) for the directory being entered.
    * Rules apply relative to their own directory; deeper levels take precedence.
    */
-  private async enterIgnoreLevel(dir: string, rel: string, ignores: IgnoreLevel[]): Promise<void> {
-    const raw = await this.fs.readSmallTextFile(path.join(dir, '.gitignore'));
-    if (!raw) return;
+  private async enterIgnoreLevel(dir: string, rel: string, ignores: IgnoreLevel[]): Promise<boolean> {
+    let raw: string | null = null;
+    try {
+      raw = await this.fs.readSmallTextFile(path.join(dir, '.gitignore'));
+    } catch {
+      return false; // unreadable .gitignore — scan proceeds without this level
+    }
+    if (!raw) return false;
     const matcher = ignore();
     matcher.add(raw);
     ignores.push({ base: rel, matcher });
+    return true;
   }
 
   /** Deepest .gitignore level that decides wins (git negation precedence). */

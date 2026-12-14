@@ -63,6 +63,12 @@ it('reads legacy stores without migrating, resolves once and reopens the origina
   expect(index.pendingCount()).toBe(1);
 });
 
+it('directs target-less gap proposals to a key-only review', () => {
+  index.applyDelta([{ ...gap, key: 'gap-only' }]);
+  expect(() => index.review({ ...review, key: 'gap-only', page })).toThrow(/key-only/);
+  expect(index.pendingCount()).toBe(1);
+});
+
 function setup() {
   const { id, revision } = index.save(page);
   const other = index.save(duplicate);
