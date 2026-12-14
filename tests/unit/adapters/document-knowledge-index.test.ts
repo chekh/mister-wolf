@@ -53,6 +53,17 @@ it('reports allocation and validates both single-root and section projections', 
   if (report.storage) expect(report.storage.some((row) => row.name === 'document_search_content')).toBe(true);
 });
 
+it('resolves section nodes and edges from decoded and encoded id forms', () => {
+  index.update(0, [], [document('a.md', 'введение')]);
+  const encoded = documentNodeId('a.md', 'введение');
+  const decoded = 'doc:a.md#введение';
+  expect(encoded).toContain('%');
+  expect(index.get(encoded)?.id).toBe(encoded);
+  expect(index.get(decoded)?.id).toBe(encoded);
+  expect(index.edges(decoded)).toHaveLength(1);
+  expect(index.edges(encoded)).toHaveLength(1);
+});
+
 it('reports logical damage even when SQLite integrity_check succeeds', () => {
   index.update(0, [], [document('a.md'), document('b.md', 'intro')]);
   const db = new DatabaseSync(file);
