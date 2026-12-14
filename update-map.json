@@ -1,6 +1,6 @@
 {
-  "version": "3.14.0",
-  "prev": "3.13.1",
+  "version": "3.14.1",
+  "prev": "3.14.0",
   "files": [
     {
       "path": "base/agents/mr-wolf.md",

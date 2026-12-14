@@ -10,7 +10,14 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
-## [3.14.0] - Unreleased
+## [3.14.1] - 2026-12-14
+
+### Fixed
+
+- Adaptive retrieval regression: Steward-reviewed Wiki pages disappeared from `wiki context` output because the Wiki pass only offered `unreviewed` pages. Reviewed pages are offered again (with a small rank edge over equally matching unreviewed pages), stale/conflicted/merged pages stay excluded, and a regression test covers the full review cycle.
+- Release hygiene: the 3.14.0 changelog entry is dated.
+
+## [3.14.0] - 2026-12-14
 
 ### Added
 
