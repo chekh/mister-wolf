@@ -14,6 +14,8 @@ type SourceCheck = Citation & {
   currentRevision: string | null;
   path?: string;
 };
+/** id → current memory object (or null): index lookup with point store.get fallback. */
+export type RevisionResolver = (id: string) => Promise<MemoryObject | null>;
 
 export function wikiNode(page: WikiPage) {
   const { id, title, type, revision } = page;
@@ -37,9 +39,7 @@ export class AgentWiki {
 
   // A read checks only the cited files. The graph admits canonical IDs at write time.
   // Never reuse a previous request's freshness verdict in a long-lived MCP server.
-  private async checkSources(citations: Citation[], knownMemory?: MemoryObject[]) {
-    const objects = citations.some(({ id }) => id.startsWith('mem_')) ? (knownMemory ?? (await this.store.list())) : [];
-    const memory = new Map(objects.map((object) => [object.id, object]));
+  private async checkSources(citations: Citation[], resolveRevision?: RevisionResolver) {
     const files = new Map<string, string | null>();
     const checks = new Map<Citation, SourceCheck>();
     for (const citation of citations) {
@@ -51,7 +51,9 @@ export class AgentWiki {
         if (!files.has(path)) files.set(path, (await readKnowledgeDocument(this.root, path))?.revision ?? null);
         currentRevision = files.get(path)!;
       } else {
-        const object = memory.get(id);
+        // 3.15.0 phase A: the caller's revision resolver (index-backed) or a
+        // single point read replaces the previous full memory traversal here.
+        const object = resolveRevision ? await resolveRevision(id) : await this.store.get(id);
         currentRevision = object ? learningSignalRevision(object) : null;
       }
       checks.set(citation, {
@@ -64,10 +66,10 @@ export class AgentWiki {
     return checks;
   }
 
-  async inspect(pages: WikiPage[], knownMemory?: MemoryObject[]) {
+  async inspect(pages: WikiPage[], resolveRevision?: RevisionResolver) {
     const checks = await this.checkSources(
       pages.flatMap((page) => page.sources),
-      knownMemory
+      resolveRevision
     );
     return pages.map((page) => this.view(page, checks));
   }

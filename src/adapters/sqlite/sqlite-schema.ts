@@ -54,6 +54,33 @@ export const SQLITE_SCHEMA = `
   );
   INSERT OR IGNORE INTO learning_cursor (id, cursor, updated_at) VALUES (0, 0, '');
 
+  -- 3.15.0 phase A (design §3.2): materialized edges of memory objects,
+  -- memoryEdges(object) per row. origin is duplicated into source so each row
+  -- has the KnowledgeEdge shape (from=origin, source=origin). target_root is
+  -- root(target) = the part before '#' — the graph traversal matches anchors
+  -- by root. Rows cover every indexed status; live/type filters belong to the
+  -- queries that need them (edgesTouching/hasMemoryEdgeTo must see superseded
+  -- origins exactly like the previous full markdown scan did).
+  CREATE TABLE IF NOT EXISTS memory_edges (
+    origin TEXT NOT NULL,
+    target TEXT NOT NULL,
+    target_root TEXT NOT NULL,
+    type TEXT NOT NULL,
+    source TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_memory_edges_target ON memory_edges(target);
+  CREATE INDEX IF NOT EXISTS idx_memory_edges_root ON memory_edges(target_root);
+  CREATE INDEX IF NOT EXISTS idx_memory_edges_origin ON memory_edges(origin);
+
+  -- One-shot migration flags. learning_cursor is a CHECK(id = 0) single-row
+  -- table, so the edges_backfilled marker gets its own key/value table
+  -- (same pattern as the cursor row: one row per database).
+  CREATE TABLE IF NOT EXISTS memory_edges_meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  INSERT OR IGNORE INTO memory_edges_meta (key, value) VALUES ('edges_backfilled', '0');
+
   -- 3.3.1 (REQ-331-2, design §7): the micro_note_deliveries /
   -- micro_note_suppressions / micro_note_observations journal tables are removed
   -- from the cache schema — the journal moved to the persistent file

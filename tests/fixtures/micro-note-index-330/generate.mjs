@@ -43,9 +43,7 @@ db.exec(`
   );
 `);
 
-db.exec(
-  'DELETE FROM micro_note_suppressions; DELETE FROM micro_note_deliveries; DELETE FROM micro_note_observations;'
-);
+db.exec('DELETE FROM micro_note_suppressions; DELETE FROM micro_note_deliveries; DELETE FROM micro_note_observations;');
 
 // suppressions: порядок миграции = suppressed_at, затем memory_id →
 //   1) 09:00 mem_a (разрешённая)  2) 10:00 mem_b (открытая)  3) 10:00 mem_c (тай-брейк по memory_id).
@@ -56,9 +54,36 @@ const insSup = db.prepare(
      (memory_id, revision, reason, note_evidence, contradiction_evidence, suppressed_at, resolved_at, resolution)
    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
 );
-insSup.run('mem_a', 'rev_a1', 'note says A', 'mem_a@rev_a1', 'observed B (session s1)', '2026-11-01T09:00:00.000Z', '2026-11-02T09:00:00.000Z', 'confirmed by lead');
-insSup.run('mem_b', 'rev_b1', 'note says B', 'mem_b@rev_b1', 'observed C (session s2)', '2026-11-01T10:00:00.000Z', null, null);
-insSup.run('mem_c', 'rev_c1', 'note says C', 'mem_c@rev_c1', 'observed D (session s3)', '2026-11-01T10:00:00.000Z', null, null);
+insSup.run(
+  'mem_a',
+  'rev_a1',
+  'note says A',
+  'mem_a@rev_a1',
+  'observed B (session s1)',
+  '2026-11-01T09:00:00.000Z',
+  '2026-11-02T09:00:00.000Z',
+  'confirmed by lead'
+);
+insSup.run(
+  'mem_b',
+  'rev_b1',
+  'note says B',
+  'mem_b@rev_b1',
+  'observed C (session s2)',
+  '2026-11-01T10:00:00.000Z',
+  null,
+  null
+);
+insSup.run(
+  'mem_c',
+  'rev_c1',
+  'note says C',
+  'mem_c@rev_c1',
+  'observed D (session s3)',
+  '2026-11-01T10:00:00.000Z',
+  null,
+  null
+);
 
 // deliveries: одинаковый ts у первых двух → детерминизм по rowid (порядок INSERT)
 const insDel = db.prepare(

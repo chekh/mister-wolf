@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { UserFacingError } from '../../domain/errors.js';
 import { learningSignalRevision } from '../../domain/learning-signals.js';
-import { memoryEdges, type KnowledgeDependencies } from './project-knowledge.js';
+import { isLiveMemoryObject } from '../../domain/knowledge-edges.js';
+import type { KnowledgeDependencies } from './project-knowledge.js';
+import { resolveObjects, revisionResolver } from './object-resolver.js';
 
 const text = (max: number) =>
   z
@@ -60,7 +62,7 @@ type Open = (
   revision: string,
   paths: Set<string>
 ) => Promise<{ text: string; node: { kind: string; title: string }; startLine: number }>;
-const live = (status: string) => ['active', 'accepted', 'resolved', 'completed'].includes(status);
+const live = (status: string) => isLiveMemoryObject({ status });
 const root = (id: string) => id.split('#')[0];
 
 export async function retrieve(
@@ -104,8 +106,6 @@ export async function retrieve(
   const { mode, query: q, budget } = request;
   const graph = mode === 'graph' || mode === 'adaptive';
   const useWiki = mode !== 'fts' && mode !== 'graph';
-  const objects = await store.list();
-  const memory = new Map(objects.filter((m) => live(m.status) && m.id !== 'project-scan-latest').map((m) => [m.id, m]));
   const ranked = new Map<string, { score: number; row: Result }>();
   function offer(score: number, row: Result) {
     row.title = row.title.slice(0, 160);
@@ -131,7 +131,27 @@ export async function retrieve(
       via: 'fts',
     })
   );
-  (await index.search(q, { limit: 12 })).forEach(({ object }, i) => recall(object.id, 84 - i * 3, 'fts'));
+  const ftsHits = await index.search(q, { limit: 12 });
+  const confirmed = mode === 'adaptive' ? wiki.index.confirmed(q) : [];
+  const pages = useWiki ? wiki.index.search(q, 8, mode !== 'wiki') : [];
+  // Candidate ids are collected before resolving (design §3.4): fts hits,
+  // confirmed bindings and page mem sources; resolution goes through the index
+  // without any markdown reparse (§3.3).
+  const resolved = await resolveObjects(
+    [
+      ...ftsHits.map(({ object }) => object.id),
+      ...confirmed.filter((c) => c.id.startsWith('mem_')).map((c) => c.id),
+      ...pages.flatMap((p) => p.sources.map((s) => s.id)).filter((id) => id.startsWith('mem_')),
+    ],
+    index,
+    store,
+    { liveOnly: false }
+  );
+  const memory = new Map(
+    [...resolved].filter(([id, object]) => id !== 'project-scan-latest' && isLiveMemoryObject(object))
+  );
+  const resolveRevision = revisionResolver(resolved, store);
+  ftsHits.forEach(({ object }, i) => recall(object.id, 84 - i * 3, 'fts'));
   async function cite(id: string, revision: string, score: number, via: string) {
     if (id.startsWith('wiki:')) {
       const entry = wiki.index.get(id);
@@ -157,9 +177,8 @@ export async function retrieve(
       if (!(error instanceof UserFacingError)) throw error;
     }
   }
-  if (mode === 'adaptive') for (const c of wiki.index.confirmed(q)) await cite(c.id, c.revision, 120, 'confirmed');
-  const pages = useWiki ? wiki.index.search(q, 8, mode !== 'wiki') : [];
-  for (const [i, { page, status }] of (await wiki.inspect(pages, objects)).entries()) {
+  if (mode === 'adaptive') for (const c of confirmed) await cite(c.id, c.revision, 120, 'confirmed');
+  for (const [i, { page, status }] of (await wiki.inspect(pages, resolveRevision)).entries()) {
     if (
       (status !== 'unreviewed' && status !== 'reviewed') ||
       page.sources.some((s) => s.id.startsWith('mem_') && !memory.has(s.id))
@@ -185,10 +204,12 @@ export async function retrieve(
   }
   if (graph) {
     const anchors = new Set([...ranked.keys()].slice(0, 48).map(root));
-    for (const m of memory.values()) {
-      if (!['lesson', 'decision', 'rule'].includes(m.type)) continue;
-      if (memoryEdges(m).some((e) => anchors.has(root(e.to)))) recall(m.id, 88, 'linked');
-    }
+    // Graph traversal over the materialized edges (design §3.4): SQL returns the
+    // origins already filtered by live status and type; missing origins are
+    // resolved into memory point-wise (no full traversal anymore).
+    const origins = await index.edgeOriginsForTargets(anchors, ['lesson', 'decision', 'rule']);
+    await resolveObjects(origins, index, store, { into: memory });
+    for (const origin of origins) recall(origin, 88, 'linked');
     const regions = new Map<string, Set<string>>();
     if (useWiki) {
       const revisions = new Map<string, string>();
@@ -212,7 +233,14 @@ export async function retrieve(
       if (related) row.regions = [...related].slice(0, 3);
       if (row.id.startsWith('doc:')) seeds.push(row.id);
     }
-    for (const { id, node } of documents.neighbours(seeds)) {
+    const neighbours = documents.neighbours(seeds);
+    await resolveObjects(
+      neighbours.filter(({ id }) => id.startsWith('mem_')).map(({ id }) => id),
+      index,
+      store,
+      { into: memory }
+    );
+    for (const { id, node } of neighbours) {
       if (id.startsWith('mem_')) recall(id, 87, 'linked');
       else if (node)
         offer(55, {

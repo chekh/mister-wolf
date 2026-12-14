@@ -1,6 +1,7 @@
 import { mkdirSync, statSync } from 'fs';
 import { join } from 'path';
-import { DatabaseSync, type SQLOutputValue } from 'node:sqlite';
+import { type DatabaseSync, type SQLOutputValue } from 'node:sqlite';
+import { openSqlite } from './sqlite-connection.js';
 import { loadWolfConfigSync } from '../fs/config-file.js';
 import { resolveMemoryRoot } from '../fs/memory-root.js';
 import { metricsDir } from '../fs/project-paths.js';
@@ -67,7 +68,7 @@ export function recordCallMetrics(
     if (loadWolfConfigSync(root)?.analytics?.collect !== true) return;
 
     mkdirSync(metricsDir(root), { recursive: true });
-    const db = new DatabaseSync(databasePath(root), { timeout: 100 });
+    const db = openSqlite(databasePath(root), { timeout: 100 });
     try {
       db.exec(SCHEMA);
       const day = Math.floor(now / DAY_MS);
@@ -98,7 +99,7 @@ export function readCallMetrics(baseDir: string, now = Date.now()) {
   let db: DatabaseSync | undefined;
   try {
     statSync(path);
-    db = new DatabaseSync(path, { readOnly: true, timeout: 100 });
+    db = openSqlite(path, { readOnly: true, timeout: 100 });
     const table = db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'daily_calls'").get();
     if (!table) return { collecting, retention_days: CALL_METRICS_DAYS, rows: [] };
     rows = db

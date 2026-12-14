@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { DEFAULT_BUSY_TIMEOUT_MS, withWriteTransaction } from './sqlite-connection.js';
+import { openSqlite, withWriteRetry, withWriteTransaction } from './sqlite-connection.js';
 
 /**
  * Candidate spellings of a node id. Search returns percent-encoded section
@@ -110,7 +110,7 @@ export class DocumentKnowledgeIndex {
 
   private use<T>(read: (db: DatabaseSync) => T): T {
     mkdirSync(dirname(this.file), { recursive: true });
-    const db = new DatabaseSync(this.file, { timeout: DEFAULT_BUSY_TIMEOUT_MS });
+    const db = openSqlite(this.file);
     try {
       if (db.prepare('PRAGMA user_version').get()?.user_version === 0) {
         withWriteTransaction(db, () => {
@@ -183,15 +183,17 @@ export class DocumentKnowledgeIndex {
     });
   }
 
-  optimize() {
-    return this.use((db) => {
-      // VACUUM may renumber implicit knowledge_documents.rowid values used by FTS.
-      withWriteTransaction(db, () => {
-        db.exec("INSERT INTO document_search(document_search) VALUES ('optimize')");
-        db.exec('PRAGMA optimize');
-      });
-      return indexStatus(db);
-    });
+  async optimize() {
+    return withWriteRetry(() =>
+      this.use((db) => {
+        // VACUUM may renumber implicit knowledge_documents.rowid values used by FTS.
+        withWriteTransaction(db, () => {
+          db.exec("INSERT INTO document_search(document_search) VALUES ('optimize')");
+          db.exec('PRAGMA optimize');
+        });
+        return indexStatus(db);
+      })
+    );
   }
 
   hasInventory(): boolean {
@@ -215,60 +217,62 @@ export class DocumentKnowledgeIndex {
     });
   }
 
-  update(
+  async update(
     generation: number,
     removed: readonly string[],
     changed: readonly DocumentProjection[],
     inventory?: FileInventory,
     rebuild = false
-  ): boolean {
+  ): Promise<boolean> {
     if (removed.length === 0 && changed.length === 0 && !inventory) return true;
-    return this.use((db) =>
-      withWriteTransaction(db, () => {
-        if (db.prepare('SELECT generation FROM knowledge_refresh').get()?.generation !== generation) return false;
-        if (rebuild) {
-          // A full refresh also removes orphan rows that cannot be found by path.
-          db.exec(`
+    return withWriteRetry(() =>
+      this.use((db) =>
+        withWriteTransaction(db, () => {
+          if (db.prepare('SELECT generation FROM knowledge_refresh').get()?.generation !== generation) return false;
+          if (rebuild) {
+            // A full refresh also removes orphan rows that cannot be found by path.
+            db.exec(`
             DELETE FROM document_search;
             DELETE FROM knowledge_documents;
             DELETE FROM knowledge_document_edges;
             DELETE FROM knowledge_file_stamps;
           `);
-        } else {
-          const deleteSearch = db.prepare(
-            'DELETE FROM document_search WHERE rowid IN (SELECT rowid FROM knowledge_documents WHERE path = ?)'
-          );
-          const deleteStamp = db.prepare('DELETE FROM knowledge_file_stamps WHERE path = ?');
-          const deleteNodes = db.prepare('DELETE FROM knowledge_documents WHERE path = ?');
-          const deleteEdges = db.prepare('DELETE FROM knowledge_document_edges WHERE path = ?');
-          for (const path of [...removed, ...changed.map(({ root }) => root.path)]) {
-            deleteSearch.run(path);
-            deleteNodes.run(path);
-            deleteEdges.run(path);
-            deleteStamp.run(path);
+          } else {
+            const deleteSearch = db.prepare(
+              'DELETE FROM document_search WHERE rowid IN (SELECT rowid FROM knowledge_documents WHERE path = ?)'
+            );
+            const deleteStamp = db.prepare('DELETE FROM knowledge_file_stamps WHERE path = ?');
+            const deleteNodes = db.prepare('DELETE FROM knowledge_documents WHERE path = ?');
+            const deleteEdges = db.prepare('DELETE FROM knowledge_document_edges WHERE path = ?');
+            for (const path of [...removed, ...changed.map(({ root }) => root.path)]) {
+              deleteSearch.run(path);
+              deleteNodes.run(path);
+              deleteEdges.run(path);
+              deleteStamp.run(path);
+            }
           }
-        }
-        const insertNode = db.prepare('INSERT INTO knowledge_documents VALUES (?, ?, ?, ?)');
-        const insertText = db.prepare('INSERT INTO document_search(rowid, path, title, body) VALUES (?, ?, ?, ?)');
-        const insertEdge = db.prepare('INSERT OR IGNORE INTO knowledge_document_edges VALUES (?, ?, ?, ?)');
-        const storeNode = (node: DocumentNode) => {
-          return insertNode.run(node.id, node.path, node.revision, JSON.stringify(node)).lastInsertRowid;
-        };
-        const insertStamp = db.prepare('INSERT INTO knowledge_file_stamps VALUES (?, ?)');
-        for (const { root, stamp, sections, edges } of changed) {
-          insertStamp.run(root.path, stamp);
-          const rootRow = storeNode(root);
-          for (const { node, text } of sections) {
-            const row = node.id === root.id ? rootRow : storeNode(node);
-            insertText.run(row, node.path, node.title, text);
+          const insertNode = db.prepare('INSERT INTO knowledge_documents VALUES (?, ?, ?, ?)');
+          const insertText = db.prepare('INSERT INTO document_search(rowid, path, title, body) VALUES (?, ?, ?, ?)');
+          const insertEdge = db.prepare('INSERT OR IGNORE INTO knowledge_document_edges VALUES (?, ?, ?, ?)');
+          const storeNode = (node: DocumentNode) => {
+            return insertNode.run(node.id, node.path, node.revision, JSON.stringify(node)).lastInsertRowid;
+          };
+          const insertStamp = db.prepare('INSERT INTO knowledge_file_stamps VALUES (?, ?)');
+          for (const { root, stamp, sections, edges } of changed) {
+            insertStamp.run(root.path, stamp);
+            const rootRow = storeNode(root);
+            for (const { node, text } of sections) {
+              const row = node.id === root.id ? rootRow : storeNode(node);
+              insertText.run(row, node.path, node.title, text);
+            }
+            for (const edge of edges) insertEdge.run(root.path, edge.from, edge.to, edge.type);
           }
-          for (const edge of edges) insertEdge.run(root.path, edge.from, edge.to, edge.type);
-        }
-        db.prepare('UPDATE knowledge_refresh SET generation = generation + 1, inventory = coalesce(?, inventory)').run(
-          inventory ? JSON.stringify(inventory) : null
-        );
-        return true;
-      })
+          db.prepare(
+            'UPDATE knowledge_refresh SET generation = generation + 1, inventory = coalesce(?, inventory)'
+          ).run(inventory ? JSON.stringify(inventory) : null);
+          return true;
+        })
+      )
     );
   }
 

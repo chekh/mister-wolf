@@ -1,0 +1,152 @@
+{
+  "fixture": "retrieval-fixture",
+  "cases": [
+    {
+      "id": "map:plain",
+      "output": {
+        "indexed": false,
+        "regions": 4,
+        "documents": 4,
+        "covered": 2,
+        "isolated": 3,
+        "rows": [
+          {
+            "id": "wiki:billing",
+            "title": "Billing",
+            "kind": "wiki",
+            "documents": 1,
+            "covered": 1,
+            "dependencies": 0
+          },
+          {
+            "id": "wiki:transport-overview",
+            "title": "Transport overview",
+            "kind": "wiki",
+            "documents": 1,
+            "covered": 1,
+            "dependencies": 0
+          },
+          {
+            "id": "region:ed4f43d17744e1185196",
+            "title": "docs",
+            "kind": "folder",
+            "documents": 4,
+            "covered": 2,
+            "dependencies": 0
+          },
+          {
+            "id": "region:ff4b85c1a095fde40c8d",
+            "title": "Rate limit policy",
+            "kind": "constraint",
+            "documents": 1,
+            "covered": 1,
+            "dependencies": 0
+          }
+        ],
+        "nextOffset": null
+      }
+    },
+    {
+      "id": "map:query:reconnect recovery backoff",
+      "output": {
+        "indexed": false,
+        "regions": 2,
+        "documents": 4,
+        "covered": 2,
+        "isolated": 3,
+        "rows": [
+          {
+            "id": "wiki:transport-overview",
+            "title": "Transport overview",
+            "kind": "wiki",
+            "documents": 1,
+            "covered": 1,
+            "dependencies": 0
+          },
+          {
+            "id": "region:ed4f43d17744e1185196",
+            "title": "docs",
+            "kind": "folder",
+            "documents": 4,
+            "covered": 2,
+            "dependencies": 0
+          }
+        ],
+        "nextOffset": null
+      }
+    },
+    {
+      "id": "regions:query:Почему прервалась подписка?",
+      "output": {
+        "indexed": false,
+        "regions": 3,
+        "documents": 4,
+        "covered": 2,
+        "isolated": 3,
+        "rows": [
+          {
+            "id": "wiki:billing",
+            "title": "Billing",
+            "kind": "wiki",
+            "documents": 1,
+            "covered": 1,
+            "dependencies": 0
+          },
+          {
+            "id": "region:ed4f43d17744e1185196",
+            "title": "docs",
+            "kind": "folder",
+            "documents": 4,
+            "covered": 2,
+            "dependencies": 0
+          },
+          {
+            "id": "region:ff4b85c1a095fde40c8d",
+            "title": "Rate limit policy",
+            "kind": "constraint",
+            "documents": 1,
+            "covered": 1,
+            "dependencies": 0
+          }
+        ],
+        "nextOffset": null
+      }
+    },
+    {
+      "id": "map:region:wiki:billing",
+      "output": {
+        "indexed": false,
+        "regions": 1,
+        "documents": 1,
+        "covered": 1,
+        "isolated": 0,
+        "rows": [
+          {
+            "id": "mem_golden_dec_rate",
+            "type": "decision",
+            "title": "Rate limit policy",
+            "revision": "df05262320831d1bc04b153024274ae56a397ea9b6f45a0cb4a3b3cf62d55c28"
+          },
+          {
+            "id": "doc:docs/billing.md",
+            "revision": "57194bb052d74c1d7183d790d11ea3edec618643bbd1ea0db0ebc661ae3df247",
+            "wiki": ["wiki:billing"]
+          }
+        ],
+        "nextOffset": null
+      }
+    },
+    {
+      "id": "coverage:plain",
+      "output": {
+        "indexed": false,
+        "regions": 4,
+        "documents": 4,
+        "covered": 2,
+        "isolated": 3,
+        "rows": [],
+        "nextOffset": null
+      }
+    }
+  ]
+}

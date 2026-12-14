@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { UserFacingError } from '../../domain/errors.js';
 import type { DeltaReceipt, PreparedDelta, WikiContribution, WikiPage } from '../../domain/wiki.js';
 import type { KnowledgeEdge } from './document-knowledge-index.js';
-import { DEFAULT_BUSY_TIMEOUT_MS, withWriteTransaction } from './sqlite-connection.js';
+import { openSqlite, withWriteRetry, withWriteTransaction } from './sqlite-connection.js';
 
 // Revisions own the full text. FTS and edges project only the latest accepted contribution.
 const SCHEMA = `
@@ -126,7 +126,7 @@ export class WikiIndex {
 
   private read<T>(empty: T, query: (db: DatabaseSync) => T): T {
     if (!existsSync(this.file)) return empty;
-    const db = new DatabaseSync(this.file, { readOnly: true, timeout: DEFAULT_BUSY_TIMEOUT_MS });
+    const db = openSqlite(this.file, { readOnly: true });
     try {
       // The first writer may still be creating the schema.
       return schemaVersion(db) === 0 ? empty : query(db);
@@ -146,16 +146,19 @@ export class WikiIndex {
   }
 
   private write<T>(fn: (db: DatabaseSync) => T): T {
-    mkdirSync(dirname(this.file), { recursive: true });
-    const db = new DatabaseSync(this.file, { timeout: DEFAULT_BUSY_TIMEOUT_MS });
-    try {
-      return withWriteTransaction(db, () => {
-        if (schemaVersion(db) === 0) db.exec(SCHEMA);
-        return fn(db);
-      });
-    } finally {
-      db.close();
-    }
+    // REQ-A3: a busy write reopens and retries instead of surfacing SQLITE_BUSY.
+    return withWriteRetry(() => {
+      mkdirSync(dirname(this.file), { recursive: true });
+      const db = openSqlite(this.file);
+      try {
+        return withWriteTransaction(db, () => {
+          if (schemaVersion(db) === 0) db.exec(SCHEMA);
+          return fn(db);
+        });
+      } finally {
+        db.close();
+      }
+    });
   }
 
   save(input: WikiContribution): WikiPage {

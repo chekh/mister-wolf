@@ -88,6 +88,7 @@ async function wikiItems({ wiki, store }: Dependencies, offset: number) {
     row.sources?.some((s) => s.id.startsWith('mem_'))
   );
   const memory = cited ? await store.list() : [];
+  const knownMemory = new Map(memory.map((object) => [object.id, object]));
   const binding = new Set(
     memory
       .filter((m) => ['rule', 'decision'].includes(m.type) && ['active', 'accepted'].includes(m.status))
@@ -102,7 +103,7 @@ async function wikiItems({ wiki, store }: Dependencies, offset: number) {
       p.action === 'gap' ? 'P3' : p.action === 'dispute' && p.sources.some((s) => binding.has(s.id)) ? 'P0' : 'P2',
   }));
   const titles = new Map<string, string>();
-  for (const { page, status } of await wiki.inspect(pages, memory)) {
+  for (const { page, status } of await wiki.inspect(pages, (id) => Promise.resolve(knownMemory.get(id) ?? null))) {
     const { id, revision, title } = page;
     const base = { id, revision, hint: title.slice(0, 180) };
     const folded = title.trim().toLowerCase();
