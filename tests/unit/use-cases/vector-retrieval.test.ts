@@ -268,3 +268,24 @@ describe('vector/hybrid retrieval', () => {
     store.close();
   });
 });
+
+it('drops unchanged Wiki revisions after their primary document changes and respects a busy provider', async () => {
+  const cfg = config({ retrieval: { mode: 'hybrid', fallback: 'adaptive' } });
+  const store = await buildVectors(cfg);
+  try {
+    const deps = vectors({ store }, cfg);
+    const k = knowledgeWith(deps);
+    const before = await retrieve(k, 'vector');
+    expect(before.results.some((r) => r.id === 'wiki:queue')).toBe(true);
+    writeFileSync(join(dir, 'queue.md'), '# Queue\n\nPolicy withdrawn.');
+    for (const mode of ['vector', 'hybrid']) {
+      const result = await retrieve(k, mode);
+      expect(result.results.some((r) => r.id === 'wiki:queue')).toBe(false);
+      expect(result.dropped_stale).toBeGreaterThan(0);
+    }
+    const busy = knowledgeWith({ ...deps, tryLease: () => null });
+    expect(await retrieve(busy, 'vector')).toMatchObject({ mode_fallback: 'vector→adaptive' });
+  } finally {
+    store.close();
+  }
+});

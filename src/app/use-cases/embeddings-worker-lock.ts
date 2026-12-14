@@ -123,7 +123,7 @@ export class EmbeddingsWorkerLock {
     else rmSync(join(this.dir, PAUSED_FILE), { force: true });
   }
 
-  private tryAcquire(project: string): WorkerHandle | null {
+  tryAcquire(project: string): WorkerHandle | null {
     this.ensureDir();
     try {
       const fd = openSync(join(this.dir, LOCK_FILE), 'wx');

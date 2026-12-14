@@ -1,0 +1,60 @@
+import { z } from 'zod';
+import { WikiRequestSchema, WikiContributionSchema } from '../../domain/wiki.js';
+import { UserFacingError } from '../../domain/errors.js';
+import { retrievalSchema } from './adaptive-retrieval.js';
+import { stewardSchema } from './steward.js';
+import type { AgentWiki } from './agent-wiki.js';
+import type { ProjectKnowledge } from './project-knowledge.js';
+
+const feedback = z.strictObject({
+  id: WikiContributionSchema.shape.id,
+  revision: WikiContributionSchema.shape.baseRevision.unwrap(),
+  signal: z.enum(['used', 'helpful', 'insufficient', 'irrelevant', 'outdated', 'incorrect']),
+});
+export const collectiveSchema = z.discriminatedUnion('action', [
+  ...WikiRequestSchema.options,
+  ...retrievalSchema.options,
+  z.strictObject({
+    action: z.enum(['map', 'regions', 'dependencies', 'coverage', 'gaps']),
+    query: z.string().trim().min(1).max(512).optional(),
+    region: z.string().min(1).max(128).optional(),
+    indexed: z.boolean().default(false),
+    offset: z.number().int().nonnegative().default(0),
+  }),
+  z.strictObject({ action: z.literal('steward'), input: stewardSchema }),
+  z.strictObject({ action: z.literal('feedback'), input: feedback }),
+  z.strictObject({ action: z.literal('signals'), limit: z.number().int().min(1).max(50).default(10) }),
+]);
+
+export function collectiveMemory(
+  pages: AgentWiki,
+  knowledge: ProjectKnowledge,
+  review: (input: unknown) => Promise<unknown>
+) {
+  return {
+    async run(raw: unknown) {
+      const parsed = collectiveSchema.safeParse(raw);
+      if (!parsed.success) throw new UserFacingError('Invalid Wiki request: ' + parsed.error.issues[0].message);
+      const r = parsed.data;
+      switch (r.action) {
+        case 'feedback':
+          return pages.index.feedback(r.input);
+        case 'signals':
+          return { signals: pages.index.signals(r.limit) };
+        case 'steward':
+          return review(r.input);
+        case 'context':
+        case 'confirm':
+          return knowledge.retrieve(r);
+        case 'map':
+        case 'regions':
+        case 'dependencies':
+        case 'coverage':
+        case 'gaps':
+          return (await knowledge.atlas(r.indexed, r.query))(r.action, r);
+        default:
+          return pages.run(r, () => knowledge.refresh());
+      }
+    },
+  };
+}

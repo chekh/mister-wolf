@@ -3,6 +3,13 @@ name: wolf-knowledge-retrieve
 description: "Find the smallest cited project context needed before researching a TASK, designing a change or writing documentation."
 ---
 
+For cross-source work use one bounded `wolf wiki context` or MCP
+`mr-wolf_wiki` action `context` with query and budget. If the subsystem is
+unclear, use action `map` with query or region. Use `mr-wolf_knowledge`
+action `open` with id and revision for decisive evidence. Reuse an existing
+packet when sufficient. A restricted executor asks the lead for missing
+evidence. Never replay both transports just to check agreement.
+
 # Reuse a prior investigation
 
 1. Start with the TASK's addressed constraints, decisions and Wiki references. If the packet already answers the question, use it and stop. Respect isolation, source limits and the call budget. When an executor lacks an allowed read channel, the lead supplies the relevant excerpt, IDs and revisions. Stay within tool permissions.

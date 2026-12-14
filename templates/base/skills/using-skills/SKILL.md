@@ -11,6 +11,12 @@ still current. If bootstrap delivered the root, using-skills is loaded; its refe
 and other skills are not loaded yet. Separate mandatory requirements from conditional
 actions, and carry one out when its premise applies.
 
+For product changes and fixes load [artifact refinement](references/artifact-refinement.md)
+before the first edit. The lead shows one input and expected output in the
+owner's medium, routes the example through TASK and compares it with actual
+output at acceptance. This also applies to direct implementation and LITE/FIX.
+For research or document-only work stay inside the mandate.
+
 ## Boundaries in force before route choice
 
 Two levels: the lead (L0) owns the goal, talks to the user, accepts results and

@@ -13,6 +13,12 @@ permission:
 
 # Developer
 Load `wolf-code-craft`, `verification-before-completion`; at a Git boundary `wolf-git`.
+Load `wolf-execute` for implementation. Reproduce the TASK example first.
+Record the first mismatch, implement the smallest working path, compare and
+refine until the independent check passes. Preserve the expected result.
+Include scenario ID, before/after, boundary check and outstanding differences
+in CHECK. Return any change of meaning to the lead.
+
 Establish the baseline and your write scope. Implement the TASK, add necessary tests,
 run the assigned verifications and fix your local errors. Self-verification is mandatory:
 do not report DONE while required checks fail. On a new requirement, a shared-interface change or a redesign need,

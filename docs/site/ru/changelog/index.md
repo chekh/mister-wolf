@@ -10,6 +10,18 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [4.0.0] - Unreleased
+
+### Added
+
+- Collective Intelligence connects example-driven implementation, verified Wiki contributions, revision-specific feedback and bounded Steward review. The Wiki MCP tool also accepts Atlas, context, confirm, feedback, signals and nested Steward requests.
+- A read-only delivery check verifies installed OpenCode instructions. The pilot guide includes an independent behavior check for fresh sessions.
+
+### Fixed
+
+- Retrieval checks primary evidence for confirmed and vector Wiki hits. All seven context modes account for output metadata and UTF-8 bytes within the estimated budget.
+- Opt-in vector requests share the indexing lock and fall back to adaptive when busy. Embeddings remain disabled by default.
+
 ## [3.15.0] - 2026-12-14
 
 ### Added

@@ -1,3 +1,4 @@
+import { isLiveMemoryObject } from '../../domain/knowledge-edges.js';
 import { applyKnowledgeDelta } from './knowledge-delta.js';
 import { readKnowledgeDocument } from '../../adapters/fs/knowledge-markdown.js';
 import type { WikiIndex } from '../../adapters/sqlite/wiki-index.js';
@@ -72,6 +73,14 @@ export class AgentWiki {
       resolveRevision
     );
     return pages.map((page) => this.view(page, checks));
+  }
+
+  async eligible(pages: WikiPage[], resolve?: RevisionResolver) {
+    const lookup: RevisionResolver = async (id) => {
+      const object = await (resolve ? resolve(id) : this.store.get(id));
+      return object && isLiveMemoryObject(object) ? object : null;
+    };
+    return (await this.inspect(pages, lookup)).filter(({ status }) => status === 'reviewed' || status === 'unreviewed');
   }
 
   private view(page: WikiPage, checks: Map<Citation, SourceCheck>) {

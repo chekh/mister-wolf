@@ -1771,6 +1771,9 @@ Commands:
                              estimated token budget
   confirm [options]          Bind a verified question to a current document or
                              memory revision
+  feedback [options]         Record a single outcome for a current Wiki
+                             revision
+  signals [options]          Show 30-day feedback for current Wiki revisions
   help [command]             display help for command
 ```
 
@@ -1956,8 +1959,8 @@ Collect ranked, revision-bound evidence within an estimated token budget
 
 Options:
   --budget <tokens>  Approximate tokens (256–16000) (default: 2500)
-  --mode <mode>      fts, graph, wiki, questions or adaptive (default:
-                     "adaptive")
+  --mode <mode>      fts, graph, wiki, questions, adaptive, vector or hybrid
+                     (default: "adaptive")
   -h, --help         display help for command
 ```
 
@@ -1971,6 +1974,30 @@ Bind a verified question to a current document or memory revision
 Options:
   --input <file|->  JSON with query, id, revision, author and reason
   -h, --help        display help for command
+```
+
+#### wolf wiki feedback
+
+```text
+Usage: wolf wiki feedback [options]
+
+Record a single outcome for a current Wiki revision
+
+Options:
+  --input <file|->  JSON with id, revision and signal
+  -h, --help        display help for command
+```
+
+#### wolf wiki signals
+
+```text
+Usage: wolf wiki signals [options]
+
+Show 30-day feedback for current Wiki revisions
+
+Options:
+  --limit <count>  Maximum pages (1–50)
+  -h, --help       display help for command
 ```
 
 ### wolf embeddings (hidden)

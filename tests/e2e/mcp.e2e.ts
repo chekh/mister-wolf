@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { rmSync, writeFileSync } from 'fs';
 import { join } from 'node:path';
 import { spawn, type ChildProcess } from 'child_process';
-import { ensureBuilt, cliPath, tmpProject } from './helpers.js';
+import { ensureBuilt, cliPath, tmpProject, runCli } from './helpers.js';
 
 function sendAndReceive(proc: ChildProcess, message: unknown): Promise<unknown> {
   return new Promise((resolve, reject) => {
@@ -200,4 +200,33 @@ describe('MCP stdio: catalog diet (2.13 survivors + council_record + propose_can
     expect(text).toContain('reason');
     expect(text).toContain('contradiction_evidence');
   });
+  it('shares CLI evidence with an MCP replacement, handles feedback and withdraws stale answers', async () => {
+    writeFileSync(join(cwd, 'handoff.md'), '# SessionBridge\n\nRetain the original receipt.');
+    const { node } = (await call(501, { action: 'search', query: 'SessionBridge' })).results[0];
+    const query = 'свидетельство';
+    const author = 'agent:lead';
+    const input = {
+      id: 'wiki:bridge',
+      type: 'region',
+      title: 'Bridge',
+      author,
+      summary: 'Retain the receipt.',
+      sources: [{ id: node.id, revision: node.revision }],
+    };
+    writeFileSync(join(cwd, 'page.json'), JSON.stringify(input));
+    const cli = runCli(['wiki', 'contribute', '--input', 'page.json'], cwd);
+    expect(cli.status, cli.stderr).toBe(0);
+    const { id, revision } = JSON.parse(cli.stdout).page;
+    await call(502, { action: 'confirm', input: { id, revision, author, query, reason: 'Verified original' } }, 'wiki');
+    const ctx = await call(503, { action: 'context', query }, 'wiki');
+    expect(ctx.results[0].id).toBe(id);
+    expect(JSON.parse(runCli(['wiki', 'context', query], cwd).stdout)).toEqual(ctx);
+    expect((await call(504, { action: 'map', region: id }, 'wiki')).documents).toBe(1);
+    await call(505, { action: 'feedback', input: { id, revision, signal: 'insufficient' } }, 'wiki');
+    expect((await call(506, { action: 'signals' }, 'wiki')).signals[0].problems).toBe(1);
+    const list = await call(507, { action: 'steward', input: { action: 'worklist', limit: 20 } }, 'wiki');
+    expect(list.items).toContainEqual(expect.objectContaining({ id, kind: 'feedback' }));
+    writeFileSync(join(cwd, 'handoff.md'), '# SessionBridge\n\nReplace the receipt.');
+    expect((await call(508, { action: 'context', query }, 'wiki')).results).toEqual([]);
+  }, 30000);
 });

@@ -29,7 +29,9 @@ export function wikiCommand(): Command {
   const command = new Command('wiki').description('Read and contribute source-backed project wiki pages');
   async function run(request: unknown): Promise<void> {
     const { wiki } = createCliContainer(safeCwd());
-    console.log(JSON.stringify(await wiki.run(request), null, 2));
+    console.log(
+      JSON.stringify(await wiki.run(request), null, (request as { action: string }).action === 'context' ? 0 : 2)
+    );
   }
   command
     .command('search <query>')
@@ -82,37 +84,28 @@ export function wikiCommand(): Command {
       .option('--region <id>', 'Inspect a region or Wiki topic')
       .option('--indexed', 'Use cached document inventory')
       .option('--offset <count>', 'Skip rows', Number, 0)
-      .action(async (options) => {
-        if (
-          !Number.isSafeInteger(options.offset) ||
-          options.offset < 0 ||
-          options.query?.trim() === '' ||
-          options.query?.length > 512
-        )
-          throw new UserFacingError('Invalid Atlas offset or query.');
-        const { knowledge } = createCliContainer(safeCwd());
-        const atlas = await knowledge.atlas(options.indexed, options.query);
-        console.log(JSON.stringify(atlas(action, options)));
-      });
+      .action((options) => run({ action, ...options }));
   }
   command
     .command('context <query>')
     .description('Collect ranked, revision-bound evidence within an estimated token budget')
     .option('--budget <tokens>', 'Approximate tokens (256–16000)', Number, 2500)
-    .option('--mode <mode>', 'fts, graph, wiki, questions or adaptive', 'adaptive')
-    .action(async (query, options) => {
-      const { knowledge } = createCliContainer(safeCwd());
-      console.log(JSON.stringify(await knowledge.retrieve({ action: 'context', query, ...options })));
-    });
+    .option('--mode <mode>', 'fts, graph, wiki, questions, adaptive, vector or hybrid', 'adaptive')
+    .action((query, options) => run({ action: 'context', query, ...options }));
   command
     .command('confirm')
     .description('Bind a verified question to a current document or memory revision')
     .requiredOption('--input <file|->', 'JSON with query, id, revision, author and reason')
-    .action(async ({ input }) => {
-      const { knowledge } = createCliContainer(safeCwd());
-      console.log(
-        JSON.stringify(await knowledge.retrieve({ action: 'confirm', input: await readContribution(input) }))
-      );
-    });
+    .action(async ({ input }) => run({ action: 'confirm', input: await readContribution(input) }));
+  command
+    .command('feedback')
+    .description('Record a single outcome for a current Wiki revision')
+    .requiredOption('--input <file|->', 'JSON with id, revision and signal')
+    .action(async ({ input }) => run({ action: 'feedback', input: await readContribution(input) }));
+  command
+    .command('signals')
+    .description('Show 30-day feedback for current Wiki revisions')
+    .option('--limit <count>', 'Maximum pages (1–50)', Number)
+    .action((options) => run({ action: 'signals', ...options }));
   return command;
 }

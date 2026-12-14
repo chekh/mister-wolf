@@ -20,7 +20,7 @@ const selection = {
     .number()
     .int()
     .min(0)
-    .max(windowSize * 3)
+    .max(windowSize * 4)
     .default(0),
 };
 const reason = z.string().trim().min(1).max(1200);
@@ -42,7 +42,7 @@ const review = z
     (r) => (r.undo ? !(r.key || r.page || r.merge) : !!r.page || (!!r.key && !r.merge)),
     'Use a key, a full page with optional merge, or undo alone.'
   );
-const requestSchema = z.discriminatedUnion('action', [
+export const stewardSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('status') }),
   z.strictObject({ action: z.literal('worklist'), ...selection }),
   z.strictObject({
@@ -102,6 +102,17 @@ async function wikiItems({ wiki, store }: Dependencies, offset: number) {
     priority:
       p.action === 'gap' ? 'P3' : p.action === 'dispute' && p.sources.some((s) => binding.has(s.id)) ? 'P0' : 'P2',
   }));
+  if (offset === 0)
+    for (const signal of wiki.index.signals?.(windowSize) ?? []) {
+      if (signal.problems > 0)
+        items.push({
+          id: signal.id,
+          revision: signal.revision,
+          kind: 'feedback',
+          priority: 'P2',
+          hint: signal.problems + ' negative reports. Verify independently.',
+        });
+    }
   const titles = new Map<string, string>();
   for (const { page, status } of await wiki.inspect(pages, (id) => Promise.resolve(knownMemory.get(id) ?? null))) {
     const { id, revision, title } = page;
@@ -138,7 +149,7 @@ async function applyReview({ wiki, refresh }: Dependencies, input: z.infer<typeo
 }
 
 export async function steward(deps: Dependencies, raw: unknown) {
-  const parsed = requestSchema.safeParse(raw);
+  const parsed = stewardSchema.safeParse(raw);
   if (!parsed.success) throw new UserFacingError('Invalid Steward request: ' + parsed.error.issues[0].message);
   const request = parsed.data;
   const { wiki, env } = deps;
@@ -154,13 +165,15 @@ export async function steward(deps: Dependencies, raw: unknown) {
   const due = enabled ? getLearningDue(deps.learning, { limit: windowSize }) : null;
   const pending = wiki.index.pendingCount();
   const signals = due?.pending_count ?? 0;
-  const queueReady = pending + signals >= threshold;
+  const flagged = enabled ? (wiki.index.signals?.(threshold) ?? []).filter((s) => s.problems > 0).length : 0;
+  const queueReady = pending + signals + flagged >= threshold;
   if (request.action === 'status')
     return {
       enabled,
       nested,
       pending,
       signals,
+      flaggedAtThreshold: flagged,
       threshold,
       queueReady: enabled && queueReady,
       learning: due?.mode ?? null,

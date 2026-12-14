@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { WikiRequestSchema } from '../../domain/wiki.js';
+import { collectiveSchema } from '../../app/use-cases/collective-memory.js';
 import {
   EmptyInputSchema,
   MemorySearchInputSchema,
@@ -248,8 +248,8 @@ export function registerMemoryTools(
     'wiki',
     {
       description:
-        'Search or open project wiki pages, inspect sources, history or status, contribute a page with input, apply an accepted knowledge_delta or list pending proposals',
-      inputSchema: WikiRequestSchema,
+        'Search or open project wiki pages, inspect sources, history or status, contribute a page with input, apply an accepted knowledge_delta list pending proposals, get context, confirm, map regions, inspect dependencies, gaps and coverage, record feedback, list signals or invoke steward with nested input',
+      inputSchema: collectiveSchema,
     },
     async (input: unknown) => {
       const result = await deps.wiki.run(input);

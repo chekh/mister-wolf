@@ -34,6 +34,12 @@ no core obligation is dropped.
 For a TASK needing project context, follow `wolf-knowledge-retrieve` within
 the permitted channels. Start with any supplied evidence.
 
+For a change, carry one observable example inside TASK inputs: scenario ID,
+baseline, fixture, expected output and independent check. Return actual output
+and any remaining mismatch under CHECK. Use the same ID across revisions.
+When a Wiki page was tested, include its ID, revision and one outcome under
+OUT. The lead records it once through `wolf-knowledge-contribute`.
+
 ## RESULT and state
 
 `RESULT <id> DONE|DONE_WITH_CONCERNS|NEEDS_CONTEXT|BLOCKED`

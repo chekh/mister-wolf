@@ -1,3 +1,4 @@
+import { fitBudget } from './retrieval-policy.js';
 import { z } from 'zod';
 import { UserFacingError } from '../../domain/errors.js';
 import { learningSignalRevision } from '../../domain/learning-signals.js';
@@ -26,11 +27,11 @@ const loose = (t: string) =>
     .toLowerCase()
     .replace(/\s+/gu, ' ')
     .replace(/[?!.:;,]+$/u, '');
-const schema = z.discriminatedUnion('action', [
+export const retrievalSchema = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('confirm'),
     input: z.strictObject({
-      query,
+      query: text(512),
       id: text(2048).regex(/^(doc:.+|mem_[a-zA-Z0-9_-]+|wiki:[^\s#]+)$/),
       revision: z.string().regex(/^[a-f0-9]{64}$/),
       author: text(128),
@@ -39,7 +40,7 @@ const schema = z.discriminatedUnion('action', [
   }),
   z.strictObject({
     action: z.literal('context'),
-    query,
+    query: text(512),
     budget: z.number().int().min(256).max(16000).default(2500),
     mode: z.enum(['fts', 'graph', 'wiki', 'questions', 'adaptive', 'vector', 'hybrid']).default('adaptive'),
   }),
@@ -71,9 +72,13 @@ export async function retrieve(
   open: Open
 ): Promise<import('./vector-retrieval.js').RetrievalResult | { id: string; revision: string; status: string }> {
   const { documents, store, wiki, index, vectors } = deps;
-  const parsed = schema.safeParse(raw);
+  const parsed = retrievalSchema.safeParse(raw);
   if (!parsed.success) throw new UserFacingError('Invalid retrieval request: ' + parsed.error.issues[0].message);
   const request = parsed.data;
+  const target = request.action === 'confirm' ? request.input : request;
+  const normalized = query.safeParse(target.query);
+  if (!normalized.success) throw new UserFacingError('Invalid retrieval request: empty or oversized query.');
+  target.query = normalized.data;
   const paths = await refresh();
   if (request.action === 'confirm') {
     const { id, revision } = request.input;
@@ -82,6 +87,8 @@ export async function retrieve(
     if (id.startsWith('wiki:')) {
       const entry = wiki.index.get(id);
       if (!entry) throw new UserFacingError('Choose an existing Wiki page.');
+      if (!(await wiki.eligible([entry])).length)
+        throw new UserFacingError('Choose a current complete Wiki page with live sources.');
       if (entry.revision !== revision) throw new UserFacingError('Choose the current revision of the Wiki page.');
     }
     const evidence = await open(id, revision, paths);
@@ -114,7 +121,7 @@ export async function retrieve(
       (await retrieve(
         deps,
         { action: 'context', query: q, budget, mode: 'adaptive' },
-        refresh,
+        async () => paths,
         open
       )) as import('./vector-retrieval.js').RetrievalResult;
     return vectorModeRetrieve(mode, { documents, store, wiki, index, vectors }, { query: q, budget }, runAdaptive);
@@ -171,7 +178,17 @@ export async function retrieve(
     if (id.startsWith('wiki:')) {
       const entry = wiki.index.get(id);
       if (!entry || entry.revision !== revision || (ranked.get(id)?.score ?? 0) >= score) return;
-      offer(score, { id, revision, kind: 'wiki', title: entry.title, excerpt: entry.summary, via });
+      const [view] = await wiki.eligible([entry], resolveRevision);
+      if (view)
+        offer(score, {
+          id,
+          revision,
+          kind: 'wiki',
+          title: entry.title,
+          excerpt: entry.summary,
+          via,
+          status: view.status,
+        });
       return;
     }
     if (id.startsWith('mem_')) return recall(id, score, via, revision);
@@ -193,12 +210,7 @@ export async function retrieve(
     }
   }
   if (mode === 'adaptive') for (const c of confirmed) await cite(c.id, c.revision, 120, 'confirmed');
-  for (const [i, { page, status }] of (await wiki.inspect(pages, resolveRevision)).entries()) {
-    if (
-      (status !== 'unreviewed' && status !== 'reviewed') ||
-      page.sources.some((s) => s.id.startsWith('mem_') && !memory.has(s.id))
-    )
-      continue;
+  for (const [i, { page, status }] of (await wiki.eligible(pages, resolveRevision)).entries()) {
     const exact = [...page.aliases, ...page.keywords, ...(mode === 'wiki' ? [] : page.questions)].some(
       (t) => loose(t) === q
     );
@@ -269,14 +281,11 @@ export async function retrieve(
         });
     }
   }
-  const result = { mode, budget, unit: 'estimated_tokens', truncated: false, results: [] as Result[] };
-  for (const { row } of [...ranked.values()].sort((a, b) => b.score - a.score)) {
-    result.results.push(row);
-    if (Buffer.byteLength(JSON.stringify(result)) + 1 > budget * 3) {
-      result.truncated = true;
-      row.excerpt = row.excerpt.slice(0, 80);
-      if (Buffer.byteLength(JSON.stringify(result)) + 1 > budget * 3) result.results.pop();
-    }
-  }
-  return result;
+  return fitBudget({
+    mode,
+    budget,
+    unit: 'estimated_tokens',
+    truncated: false,
+    results: [...ranked.values()].sort((a, b) => b.score - a.score).map((x) => x.row),
+  });
 }

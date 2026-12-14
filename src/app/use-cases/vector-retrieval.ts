@@ -1,3 +1,4 @@
+import { fitBudget } from './retrieval-policy.js';
 import type { DocumentKnowledgeIndex } from '../../adapters/sqlite/document-knowledge-index.js';
 import type { MemoryStore } from '../../ports/memory-store.port.js';
 import type { SearchIndex } from '../../ports/search-index.port.js';
@@ -49,6 +50,7 @@ export interface VectorKnowledgeDependencies {
   store: VectorStore;
   provider: EmbeddingProvider;
   paused: () => boolean;
+  tryLease?: () => { release(): void } | null;
 }
 
 export interface VectorRetrievalDeps {
@@ -98,6 +100,8 @@ async function vectorLeg(
   query: string,
   k = VECTOR_TOP_K
 ): Promise<VectorLeg | VectorLegFailure> {
+  const lease = vectors.tryLease?.();
+  if (lease === null) return { ok: false, reason: 'Embedding worker busy' };
   try {
     const vector = await vectors.provider.embedQuery(query);
     const hits = vectors.store.queryKnn(vector, k);
@@ -109,7 +113,8 @@ async function vectorLeg(
       const { sourceId, sourceRevision } = hit;
       if (sourceId.startsWith('wiki:')) {
         const entry = deps.wiki.index.get(sourceId);
-        if (!entry || entry.revision !== sourceRevision) {
+        const view = entry && entry.revision === sourceRevision ? (await deps.wiki.eligible([entry]))[0] : undefined;
+        if (!entry || !view) {
           droppedStale++;
           continue;
         }
@@ -118,6 +123,7 @@ async function vectorLeg(
           revision: entry.revision,
           kind: 'wiki',
           title: entry.title,
+          status: view.status,
           excerpt: hit.text,
           via: 'vector',
         });
@@ -161,6 +167,8 @@ async function vectorLeg(
   } catch (error) {
     if (fallbackable(error)) return { ok: false, reason: (error as Error).message };
     throw error;
+  } finally {
+    lease?.release();
   }
 }
 
@@ -181,34 +189,6 @@ function mergeHybrid(adaptiveRows: ResultRow[], vectorRows: ResultRow[]): Result
     });
 }
 
-/** Byte budget truncation identical to adaptive. */
-function truncateToBudget(result: RetrievalResult, budget: number): void {
-  for (const row of result.results) {
-    row.title = row.title.slice(0, 160);
-    row.excerpt = row.excerpt.slice(0, 360);
-    if (Buffer.byteLength(JSON.stringify(result)) + 1 > budget * 3) {
-      result.truncated = true;
-      row.excerpt = row.excerpt.slice(0, 80);
-      if (Buffer.byteLength(JSON.stringify(result)) + 1 > budget * 3) result.results.pop();
-    }
-  }
-}
-
-function assemble(mode: string, budget: number, rows: ResultRow[]): RetrievalResult {
-  // Rows arrive in final order; presentation scores follow the offer scale
-  // (110−position, ADR-7) and, as in adaptive, order itself is the contract —
-  // no score field leaves the use-case.
-  const result: RetrievalResult = {
-    mode,
-    budget,
-    unit: 'estimated_tokens',
-    truncated: false,
-    results: rows.map((row) => ({ ...row })),
-  };
-  truncateToBudget(result, budget);
-  return result;
-}
-
 export async function vectorModeRetrieve(
   mode: 'vector' | 'hybrid',
   deps: VectorRetrievalDeps,
@@ -216,26 +196,15 @@ export async function vectorModeRetrieve(
   runAdaptive: AdaptiveLeg
 ): Promise<RetrievalResult> {
   const vectors = deps.vectors;
-  if (vectors === undefined || availabilityReason(mode, vectors) !== undefined) {
-    const adaptive = await runAdaptive();
-    return { ...adaptive, mode_fallback: `${mode}→adaptive` };
-  }
-  if (mode === 'vector') {
-    const leg = await vectorLeg(deps, vectors, request.query);
-    if (!leg.ok) {
-      const adaptive = await runAdaptive();
-      return { ...adaptive, mode_fallback: `${mode}→adaptive` };
-    }
-    const result = assemble('vector', request.budget, leg.rows);
-    if (leg.droppedStale > 0) result.dropped_stale = leg.droppedStale;
-    return result;
-  }
-  // hybrid: both legs independently; a vector failure is a fallback, not an error.
-  const adaptive = await runAdaptive();
-  const leg = await vectorLeg(deps, vectors, request.query);
-  if (!leg.ok) return { ...adaptive, mode_fallback: 'hybrid→adaptive' };
-  const merged = mergeHybrid(adaptive.results, leg.rows);
-  const result = assemble('hybrid', request.budget, merged);
-  if (leg.droppedStale > 0) result.dropped_stale = leg.droppedStale;
-  return result;
+  const adaptive = mode === 'hybrid' ? await runAdaptive() : undefined;
+  const leg = vectors && !availabilityReason(mode, vectors) ? await vectorLeg(deps, vectors, request.query) : undefined;
+  if (!leg?.ok) return fitBudget({ ...(adaptive ?? (await runAdaptive())), mode_fallback: mode + '→adaptive' });
+  return fitBudget({
+    mode,
+    budget: request.budget,
+    unit: 'estimated_tokens',
+    truncated: adaptive?.truncated ?? false,
+    results: adaptive ? mergeHybrid(adaptive.results, leg.rows) : leg.rows,
+    ...(leg.droppedStale ? { dropped_stale: leg.droppedStale } : {}),
+  });
 }

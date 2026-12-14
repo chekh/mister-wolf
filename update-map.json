@@ -1,11 +1,11 @@
 {
-  "version": "3.15.0",
-  "prev": "3.14.1",
+  "version": "4.0.0",
+  "prev": "3.15.0",
   "files": [
     {
       "path": "base/agents/mr-wolf.md",
       "kind": "agent",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/agents/wolf-architect.md",
@@ -15,7 +15,7 @@
     {
       "path": "base/agents/wolf-developer.md",
       "kind": "agent",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/agents/wolf-editor.md",
@@ -50,7 +50,7 @@
     {
       "path": "base/agents/wolf-tester.md",
       "kind": "agent",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/commands/analyze-doc.md",
@@ -165,7 +165,7 @@
     {
       "path": "base/skills/using-skills/SKILL.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/verification-before-completion/SKILL.md",
@@ -175,7 +175,7 @@
     {
       "path": "base/skills/wolf-agent-language/SKILL.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/wolf-brainstorm/SKILL.md",
@@ -275,17 +275,17 @@
     {
       "path": "base/skills/wolf-knowledge-contribute/SKILL.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/wolf-knowledge-retrieve/SKILL.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/wolf-learning-cycle/SKILL.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/wolf-memory/SKILL.md",
