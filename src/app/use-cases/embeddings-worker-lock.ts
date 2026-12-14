@@ -1,14 +1,14 @@
 import {
   existsSync,
+  linkSync,
   mkdirSync,
   readFileSync,
   readdirSync,
   renameSync,
   rmSync,
+  statSync,
   unlinkSync,
   writeFileSync,
-  openSync,
-  closeSync,
 } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { hostname } from 'node:os';
@@ -125,54 +125,91 @@ export class EmbeddingsWorkerLock {
 
   tryAcquire(project: string): WorkerHandle | null {
     this.ensureDir();
+    const path = join(this.dir, LOCK_FILE);
+    const id = randomBytes(8).toString('hex');
+    const now = Date.now();
+    const info: WorkerLockInfo = {
+      id,
+      pid: process.pid,
+      hostname: hostname(),
+      project,
+      startedAt: new Date(now).toISOString(),
+      heartbeatAt: now,
+    };
+    // Write the record first and publish it with an atomic hard link: a reader
+    // must never observe an empty lock file. `link` raises EEXIST when another
+    // holder won, which is exactly the non-blocking "busy" answer.
+    const tmp = join(this.dir, `worker.lock.${process.pid}.${id}.tmp`);
     try {
-      const fd = openSync(join(this.dir, LOCK_FILE), 'wx');
-      const now = Date.now();
-      const id = randomBytes(8).toString('hex');
-      const info: WorkerLockInfo = {
-        id,
-        pid: process.pid,
-        hostname: hostname(),
-        project,
-        startedAt: new Date(now).toISOString(),
-        heartbeatAt: now,
-      };
-      try {
-        writeFileSync(fd, JSON.stringify(info));
-      } finally {
-        closeSync(fd);
-      }
-      return {
-        heartbeat: () => this.writeHeartbeat(id, project, info.startedAt),
-        release: () => this.releaseOwned(id),
-      };
+      writeFileSync(tmp, JSON.stringify(info));
+      linkSync(tmp, path);
     } catch {
+      rmSync(tmp, { force: true });
       return null;
     }
+    rmSync(tmp, { force: true });
+    const timer = this.startHeartbeat(id, project, info.startedAt);
+    return {
+      heartbeat: () => this.writeHeartbeat(id, project, info.startedAt),
+      release: () => {
+        clearInterval(timer);
+        this.releaseOwned(id);
+      },
+    };
   }
 
-  private writeHeartbeat(id: string, project: string, startedAt: string): void {
+  /**
+   * Refresh the heartbeat on a timer so a long batch or a cold model load never
+   * looks like a crashed holder. The timer stops as soon as the lock is no
+   * longer ours: a stolen lock must not be rewritten under the new holder.
+   */
+  private startHeartbeat(id: string, project: string, startedAt: string): NodeJS.Timeout {
+    const timer = setInterval(() => {
+      if (!this.writeHeartbeat(id, project, startedAt)) clearInterval(timer);
+    }, this.timing.heartbeatMs);
+    timer.unref?.();
+    return timer;
+  }
+
+  private writeHeartbeat(id: string, project: string, startedAt: string): boolean {
+    if (this.holderInfo()?.id !== id) return false; // lost or stolen: stop refreshing
     // tmp+rename keeps readers from seeing a half-written record.
     const path = join(this.dir, LOCK_FILE);
     const tmp = `${path}.${process.pid}.tmp`;
-    writeFileSync(
-      tmp,
-      JSON.stringify({
-        id,
-        pid: process.pid,
-        hostname: hostname(),
-        project,
-        startedAt,
-        heartbeatAt: Date.now(),
-      } satisfies WorkerLockInfo)
-    );
-    renameSync(tmp, path);
+    try {
+      writeFileSync(
+        tmp,
+        JSON.stringify({
+          id,
+          pid: process.pid,
+          hostname: hostname(),
+          project,
+          startedAt,
+          heartbeatAt: Date.now(),
+        } satisfies WorkerLockInfo)
+      );
+      renameSync(tmp, path);
+      return true;
+    } catch {
+      rmSync(tmp, { force: true });
+      return false;
+    }
   }
 
   /** Drop request files of dead pids (crashed waiters never leave the queue otherwise). */
   private dropDeadRequests(): void {
     for (const request of this.requests()) {
       if (!alive(request.pid)) rmSync(requestFile(this.dir, request.pid), { force: true });
+    }
+    // Orphaned publish temporaries (a process killed between write and link).
+    for (const name of readdirSync(this.dir)) {
+      if (!/^worker\.lock\..+\.tmp$/.test(name)) continue;
+      const path = join(this.dir, name);
+      try {
+        if (Date.now() - statSync(path).mtimeMs > this.timing.staleMs) rmSync(path, { force: true });
+      } catch {
+        // vanished meanwhile
+      }
     }
   }
 
@@ -184,13 +221,34 @@ export class EmbeddingsWorkerLock {
 
   private stealIfStale(): boolean {
     const info = this.holderInfo();
-    if (info === null) return true; // lock file unreadable/garbage — treat as freeable
+    if (info === null) {
+      // Unreadable or empty lock: either a holder died between creation and the
+      // record write (no longer possible: the record is published by an atomic
+      // link) or the file is corrupt. Only age proves that nobody is about to
+      // finish writing it, so wait out the stale window instead of spinning.
+      const path = join(this.dir, LOCK_FILE);
+      let ageMs: number;
+      try {
+        ageMs = Date.now() - statSync(path).mtimeMs;
+      } catch {
+        return false; // already gone: the next iteration will acquire it
+      }
+      if (ageMs < this.timing.staleMs) return false;
+      try {
+        unlinkSync(path);
+      } catch {
+        return false;
+      }
+      this.dropDeadRequests();
+      return true;
+    }
     if (!this.stale(info)) return false;
     // Liveness via process.kill(pid, 0) treats EPERM (a live process of
     // ANOTHER user, not signalable by us) as dead — a known limitation of the
     // machine-per-user approximation ("one worker per OS account", design
     // §4.5); multi-user hosts may transiently double-worker. Accepted for the
-    // 3.15.0 prototype.
+    // 3.15.0 prototype. A healthy holder now refreshes on a timer, so a stale
+    // record here means a hung or killed process.
     try {
       unlinkSync(join(this.dir, LOCK_FILE));
     } catch {
@@ -219,13 +277,15 @@ export class EmbeddingsWorkerLock {
         return handle;
       }
       const holder = this.holderInfo();
-      if (holder !== null && alive(holder.pid) === false) {
+      const deadHolder = holder !== null && alive(holder.pid) === false;
+      if (deadHolder) {
         // Holder pid is dead without a stale heartbeat (SIGKILL leaves the
         // file untouched only if the machine crashed; a dead pid is enough).
         rmSync(join(this.dir, LOCK_FILE), { force: true });
-        continue;
       }
-      if (!this.stealIfStale()) {
+      // Every iteration that made no progress must yield: an unreachable lock
+      // costs one poll interval, never a busy loop.
+      if (!deadHolder && !this.stealIfStale()) {
         writeFileSync(mine, JSON.stringify({ pid: process.pid, project, requestedAt: new Date().toISOString() }));
         await this.sleep(this.timing.pollMs);
       }
