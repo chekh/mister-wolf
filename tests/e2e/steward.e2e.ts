@@ -81,6 +81,9 @@ it('resolves a stale proposal by key-only review when the page head moved on', (
   );
   // a lead review marks the page reviewed
   expect(json('wiki', 'open', page.id).status).toBe('reviewed');
+  // regression 3.14.1: the reviewed page must stay in adaptive output
+  const adaptive = json('wiki', 'context', 'Head moved on');
+  expect(adaptive.results[0]).toMatchObject({ id: 'wiki:stale', status: 'reviewed' });
   // a page review bound to the moved head is rejected with a directed error
   const stale = runCli(
     input('steward review', {

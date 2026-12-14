@@ -160,11 +160,17 @@ export async function retrieve(
   if (mode === 'adaptive') for (const c of wiki.index.confirmed(q)) await cite(c.id, c.revision, 120, 'confirmed');
   const pages = useWiki ? wiki.index.search(q, 8, mode !== 'wiki') : [];
   for (const [i, { page, status }] of (await wiki.inspect(pages, objects)).entries()) {
-    if (status !== 'unreviewed' || page.sources.some((s) => s.id.startsWith('mem_') && !memory.has(s.id))) continue;
+    if (
+      (status !== 'unreviewed' && status !== 'reviewed') ||
+      page.sources.some((s) => s.id.startsWith('mem_') && !memory.has(s.id))
+    )
+      continue;
     const exact = [...page.aliases, ...page.keywords, ...(mode === 'wiki' ? [] : page.questions)].some(
       (t) => loose(t) === q
     );
-    const score = (exact ? 99 : 86) - i * 3;
+    // a Steward-reviewed page is verified content: it keeps its rank and edges
+    // out an equally matching unreviewed page
+    const score = (exact ? 99 : 86) + (status === 'reviewed' ? 2 : 0) - i * 3;
     offer(score, {
       id: page.id,
       revision: page.revision,
