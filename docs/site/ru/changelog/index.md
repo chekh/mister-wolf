@@ -10,6 +10,18 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [3.15.0] - 2026-12-14
+
+### Added
+
+- Performance: the retrieval path no longer reparses the whole memory on every query — adaptive/wiki/graph lookups resolve through the SQLite index with a point fallback; warm adaptive on a 511 MB store is 3.3–6.1× faster, parallel wolf processes no longer surface SQLITE_BUSY (WAL + retry). Golden baselines keep the output identical.
+- Vector search over the intelligence layer (experimental, off by default): `--mode vector` and `--mode hybrid` (reciprocal rank fusion), `wolf embeddings status/build/pause/resume/rebuild/purge`, a `config.yaml` `embeddings` section and doctor status. Model `Xenova/multilingual-e5-small` ONNX INT8 via an optional peer (`onnxruntime-node` — not installed with wolf, pinned ^1.19.2); a separate fully rebuildable vector base; incremental indexing by content hash; one indexing worker per machine; single-threaded ONNX with batch pacing.
+- E5 tokenizer implemented in-repo (zero dependencies; 100% token ids vs the HF reference on the committed 30-phrase golden set).
+
+### Changed
+
+- CLI reference generator renders help in-process instead of ~90 spawned processes (guard file 189s → 6s; removes the RPC flake in the check gate).
+
 ## [3.14.1] - 2026-12-14
 
 ### Fixed

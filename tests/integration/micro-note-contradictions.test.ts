@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { SQLiteSearchIndex } from '../../src/adapters/sqlite/sqlite-search-index.js';
+import { removeSqliteFiles } from '../../src/adapters/sqlite/sqlite-connection.js';
 import { JsonlMicroNoteDeliveryLog } from '../../src/adapters/fs/jsonl-micro-note-delivery-log.js';
 import { MarkdownMemoryStore } from '../../src/adapters/fs/markdown-memory-store.js';
 import { HashIdGenerator } from '../../src/adapters/fs/hash-id-generator.js';
@@ -110,8 +111,9 @@ describe('micro-note contradictions on the persistent journal (patch 3.3.1)', ()
   }
 
   async function recreateIndex(): Promise<void> {
-    // кэш мог ни разу не открыться (ленивый DDL) — «утрата» устойчива к отсутствию
-    rmSync(indexPath(dir), { force: true });
+    // кэш мог ни разу не открыться (ленивый DDL) — «утрата» устойчива к отсутствию;
+    // WAL-сопутствующие -wal/-shm чистятся вместе с базой (3.15.0 REQ-A3)
+    removeSqliteFiles(indexPath(dir));
     await rebuildMemoryIndex({ store: store(), index: freshIndex() });
   }
 

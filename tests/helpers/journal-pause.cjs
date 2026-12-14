@@ -10,8 +10,16 @@ const MATCH = process.env.PAUSE333_MATCH || 'micro-note-delivery.jsonl';
 const MS = parseInt(process.env.PAUSE333_MS || '2500', 10);
 const LOGF = process.env.PAUSE333_LOG;
 const SAB = new SharedArrayBuffer(4);
-const sleep = (ms) => { Atomics.wait(new Int32Array(SAB), 0, 0, ms); };
-const log = (m) => { if (LOGF) { try { fs.appendFileSync(LOGF, m + '\n'); } catch {} } };
+const sleep = (ms) => {
+  Atomics.wait(new Int32Array(SAB), 0, 0, ms);
+};
+const log = (m) => {
+  if (LOGF) {
+    try {
+      fs.appendFileSync(LOGF, m + '\n');
+    } catch {}
+  }
+};
 const pathOf = (p) => (typeof p === 'string' ? p : Buffer.isBuffer(p) ? p.toString() : String(p));
 
 // PAUSE333_READ_N: pause BEFORE the Nth readFileSync of the journal (0 = off)
@@ -22,7 +30,11 @@ fs.readFileSync = function (p, ...rest) {
   const s = pathOf(p);
   if (READ_N > 0 && s.includes(MATCH)) {
     readN++;
-    if (readN === READ_N) { log(`PAUSE before read #${readN} of ${s}`); sleep(MS); log(`RESUME after read #${readN} of ${s}`); }
+    if (readN === READ_N) {
+      log(`PAUSE before read #${readN} of ${s}`);
+      sleep(MS);
+      log(`RESUME after read #${readN} of ${s}`);
+    }
   }
   return origRead.call(fs, p, ...rest);
 };
@@ -32,7 +44,11 @@ if (process.env.PAUSE333_TRUNCATE_MS) {
   const origTr = fs.truncateSync;
   fs.truncateSync = function (p, ...rest) {
     const s = pathOf(p);
-    if (s.includes(MATCH)) { log(`PAUSE before truncate ${s} (arg=${rest[0]})`); sleep(parseInt(process.env.PAUSE333_TRUNCATE_MS, 10)); log(`RESUME after truncate ${s}`); }
+    if (s.includes(MATCH)) {
+      log(`PAUSE before truncate ${s} (arg=${rest[0]})`);
+      sleep(parseInt(process.env.PAUSE333_TRUNCATE_MS, 10));
+      log(`RESUME after truncate ${s}`);
+    }
     return origTr.call(fs, p, ...rest);
   };
 }
@@ -42,7 +58,11 @@ if (process.env.PAUSE333_RENAME_MS) {
   const origRn = fs.renameSync;
   fs.renameSync = function (a, b) {
     const sb = pathOf(b);
-    if (sb.includes(MATCH)) { log(`PAUSE before rename -> ${sb}`); sleep(parseInt(process.env.PAUSE333_RENAME_MS, 10)); log(`RESUME after rename -> ${sb}`); }
+    if (sb.includes(MATCH)) {
+      log(`PAUSE before rename -> ${sb}`);
+      sleep(parseInt(process.env.PAUSE333_RENAME_MS, 10));
+      log(`RESUME after rename -> ${sb}`);
+    }
     return origRn.call(fs, a, b);
   };
 }
@@ -60,7 +80,12 @@ if (process.env.PAUSE333_APPEND_MS) {
         log(`PAUSE before append ${s} (gate=${process.env.PAUSE333_GATE})`);
         const cap = 120_000;
         for (let i = 0; i < cap / 50; i++) {
-          try { fs.statSync(process.env.PAUSE333_GATE); break; } catch { sleep(50); }
+          try {
+            fs.statSync(process.env.PAUSE333_GATE);
+            break;
+          } catch {
+            sleep(50);
+          }
         }
         log(`RESUME before append ${s} (gate released)`);
       } else {
@@ -106,4 +131,6 @@ fs.appendFileSync = function (p, data, ...rest) {
   }
   return origApp.call(fs, p, data, ...rest);
 };
-log(`journal-pause loaded pid=${process.pid} READ_N=${READ_N} TRUNC=${process.env.PAUSE333_TRUNCATE_MS || '-'} RENAME=${process.env.PAUSE333_RENAME_MS || '-'}`);
+log(
+  `journal-pause loaded pid=${process.pid} READ_N=${READ_N} TRUNC=${process.env.PAUSE333_TRUNCATE_MS || '-'} RENAME=${process.env.PAUSE333_RENAME_MS || '-'}`
+);

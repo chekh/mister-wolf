@@ -16,6 +16,10 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: ['tests/**/*.test.ts'],
+    // Concurrency tests (WAL worker_threads + sync Atomics.wait) run in the e2e
+    // singleFork pool: a fork busy >10s in this parallel pool fails with RPC
+    // onTaskUpdate timeouts (see tests/e2e/vitest.config.ts).
+    exclude: ['tests/integration/**/*.concurrency.test.ts'],
     setupFiles: ['./tests/setup.ts'], // F16: XDG-изоляция юзер-конфига в tmp
     // Интеграционные тесты с полными init --full близки к дефолтным 5s под
     // нагрузкой полного прогона (изолированно ~2s): 20s снимает чувствительность

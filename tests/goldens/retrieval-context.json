@@ -1,0 +1,407 @@
+{
+  "fixture": "retrieval-fixture",
+  "cases": [
+    {
+      "id": "context:fts:reconnect recovery backoff",
+      "output": {
+        "mode": "fts",
+        "budget": 2500,
+        "unit": "estimated_tokens",
+        "truncated": false,
+        "results": [
+          {
+            "id": "doc:docs/transport.md#recovery",
+            "title": "Recovery",
+            "kind": "section",
+            "revision": "0c6c38f9fd8cab88abff53056abb2bbe0418b3a664f69d62c72ba9821a6cb69c",
+            "startLine": 3,
+            "excerpt": "## Recovery\n\nReconnect with exponential backoff after a dropped link.\n",
+            "via": "fts"
+          },
+          {
+            "id": "mem_golden_dec_backoff",
+            "revision": "e2ea5939c6ee61ccfb50d0827f56e6f0a5504bd74e939aaa38e5c6d970902319",
+            "kind": "decision",
+            "title": "Reconnect with exponential backoff",
+            "status": "active",
+            "excerpt": "Chosen after the transport outage. Runbook: [transport recovery](../../../docs/transport.md).",
+            "via": "fts"
+          },
+          {
+            "id": "mem_golden_lesson_retry",
+            "revision": "942955ad21d8c8d7472a454e1199ce657ce381b8ce38ea877ac485818b812c7b",
+            "kind": "lesson",
+            "title": "Backoff beats immediate reconnect",
+            "status": "active",
+            "excerpt": "Immediate reconnects storm the peer. Lesson learned from [transport recovery](../../../docs/transport.md).",
+            "via": "fts"
+          }
+        ]
+      }
+    },
+    {
+      "id": "context:graph:reconnect recovery backoff",
+      "output": {
+        "mode": "graph",
+        "budget": 2500,
+        "unit": "estimated_tokens",
+        "truncated": false,
+        "results": [
+          {
+            "id": "mem_golden_dec_chain",
+            "revision": "f9f887fe4dac6747951f91bf3a5a1bbbda6448b8e604b7dc7f34a6405c4fb049",
+            "kind": "decision",
+            "title": "Escalation chain decision",
+            "status": "active",
+            "excerpt": "Escalate through the on-call chain.",
+            "via": "linked"
+          },
+          {
+            "id": "mem_golden_rule_retry",
+            "revision": "cbb5721f8f1330a35cbaf38def17a1690891459ac01e884cbb5f942eb2007241",
+            "kind": "rule",
+            "title": "Retry budget rule",
+            "status": "active",
+            "excerpt": "Never exceed the retry budget. Follows [the backoff decision](memory:mem_golden_dec_backoff).",
+            "via": "linked"
+          },
+          {
+            "id": "doc:docs/transport.md#recovery",
+            "title": "Recovery",
+            "kind": "section",
+            "revision": "0c6c38f9fd8cab88abff53056abb2bbe0418b3a664f69d62c72ba9821a6cb69c",
+            "startLine": 3,
+            "excerpt": "## Recovery\n\nReconnect with exponential backoff after a dropped link.\n",
+            "via": "fts"
+          },
+          {
+            "id": "mem_golden_dec_backoff",
+            "revision": "e2ea5939c6ee61ccfb50d0827f56e6f0a5504bd74e939aaa38e5c6d970902319",
+            "kind": "decision",
+            "title": "Reconnect with exponential backoff",
+            "status": "active",
+            "excerpt": "Chosen after the transport outage. Runbook: [transport recovery](../../../docs/transport.md).",
+            "via": "fts"
+          },
+          {
+            "id": "mem_golden_lesson_retry",
+            "revision": "942955ad21d8c8d7472a454e1199ce657ce381b8ce38ea877ac485818b812c7b",
+            "kind": "lesson",
+            "title": "Backoff beats immediate reconnect",
+            "status": "active",
+            "excerpt": "Immediate reconnects storm the peer. Lesson learned from [transport recovery](../../../docs/transport.md).",
+            "via": "fts"
+          }
+        ]
+      }
+    },
+    {
+      "id": "context:wiki:reconnect recovery backoff",
+      "output": {
+        "mode": "wiki",
+        "budget": 2500,
+        "unit": "estimated_tokens",
+        "truncated": false,
+        "results": [
+          {
+            "id": "wiki:transport-overview",
+            "revision": "116af8a0784e90a3ed9f75830e172428cfb27ed62b08e476a1c11164b7e16f73",
+            "kind": "wiki",
+            "title": "Transport overview",
+            "excerpt": "Curated transport recovery overview.",
+            "via": "wiki",
+            "source": "doc:docs/transport.md#recovery",
+            "status": "unreviewed"
+          },
+          {
+            "id": "doc:docs/transport.md#recovery",
+            "title": "Recovery",
+            "kind": "section",
+            "revision": "0c6c38f9fd8cab88abff53056abb2bbe0418b3a664f69d62c72ba9821a6cb69c",
+            "startLine": 3,
+            "excerpt": "## Recovery\n\nReconnect with exponential backoff after a dropped link.\n",
+            "via": "fts"
+          },
+          {
+            "id": "mem_golden_dec_backoff",
+            "revision": "e2ea5939c6ee61ccfb50d0827f56e6f0a5504bd74e939aaa38e5c6d970902319",
+            "kind": "decision",
+            "title": "Reconnect with exponential backoff",
+            "status": "active",
+            "excerpt": "Chosen after the transport outage. Runbook: [transport recovery](../../../docs/transport.md).",
+            "via": "fts"
+          },
+          {
+            "id": "mem_golden_lesson_retry",
+            "revision": "942955ad21d8c8d7472a454e1199ce657ce381b8ce38ea877ac485818b812c7b",
+            "kind": "lesson",
+            "title": "Backoff beats immediate reconnect",
+            "status": "active",
+            "excerpt": "Immediate reconnects storm the peer. Lesson learned from [transport recovery](../../../docs/transport.md).",
+            "via": "fts"
+          }
+        ]
+      }
+    },
+    {
+      "id": "context:questions:reconnect recovery backoff",
+      "output": {
+        "mode": "questions",
+        "budget": 2500,
+        "unit": "estimated_tokens",
+        "truncated": false,
+        "results": [
+          {
+            "id": "wiki:transport-overview",
+            "revision": "116af8a0784e90a3ed9f75830e172428cfb27ed62b08e476a1c11164b7e16f73",
+            "kind": "wiki",
+            "title": "Transport overview",
+            "excerpt": "Curated transport recovery overview.",
+            "via": "wiki",
+            "source": "doc:docs/transport.md#recovery",
+            "status": "unreviewed"
+          },
+          {
+            "id": "doc:docs/transport.md#recovery",
+            "title": "Recovery",
+            "kind": "section",
+            "revision": "0c6c38f9fd8cab88abff53056abb2bbe0418b3a664f69d62c72ba9821a6cb69c",
+            "startLine": 3,
+            "excerpt": "## Recovery\n\nReconnect with exponential backoff after a dropped link.\n",
+            "via": "fts"
+          },
+          {
+            "id": "mem_golden_dec_backoff",
+            "revision": "e2ea5939c6ee61ccfb50d0827f56e6f0a5504bd74e939aaa38e5c6d970902319",
+            "kind": "decision",
+            "title": "Reconnect with exponential backoff",
+            "status": "active",
+            "excerpt": "Chosen after the transport outage. Runbook: [transport recovery](../../../docs/transport.md).",
+            "via": "fts"
+          },
+          {
+            "id": "mem_golden_lesson_retry",
+            "revision": "942955ad21d8c8d7472a454e1199ce657ce381b8ce38ea877ac485818b812c7b",
+            "kind": "lesson",
+            "title": "Backoff beats immediate reconnect",
+            "status": "active",
+            "excerpt": "Immediate reconnects storm the peer. Lesson learned from [transport recovery](../../../docs/transport.md).",
+            "via": "fts"
+          }
+        ]
+      }
+    },
+    {
+      "id": "context:adaptive:reconnect recovery backoff",
+      "output": {
+        "mode": "adaptive",
+        "budget": 2500,
+        "unit": "estimated_tokens",
+        "truncated": false,
+        "results": [
+          {
+            "id": "doc:docs/transport.md#recovery",
+            "revision": "0c6c38f9fd8cab88abff53056abb2bbe0418b3a664f69d62c72ba9821a6cb69c",
+            "kind": "section",
+            "title": "Recovery",
+            "startLine": 3,
+            "excerpt": "## Recovery\n\nReconnect with exponential backoff after a dropped link.\n",
+            "via": "confirmed"
+          },
+          {
+            "id": "mem_golden_dec_chain",
+            "revision": "f9f887fe4dac6747951f91bf3a5a1bbbda6448b8e604b7dc7f34a6405c4fb049",
+            "kind": "decision",
+            "title": "Escalation chain decision",
+            "status": "active",
+            "excerpt": "Escalate through the on-call chain.",
+            "via": "linked"
+          },
+          {
+            "id": "mem_golden_rule_retry",
+            "revision": "cbb5721f8f1330a35cbaf38def17a1690891459ac01e884cbb5f942eb2007241",
+            "kind": "rule",
+            "title": "Retry budget rule",
+            "status": "active",
+            "excerpt": "Never exceed the retry budget. Follows [the backoff decision](memory:mem_golden_dec_backoff).",
+            "via": "linked"
+          },
+          {
+            "id": "wiki:transport-overview",
+            "revision": "116af8a0784e90a3ed9f75830e172428cfb27ed62b08e476a1c11164b7e16f73",
+            "kind": "wiki",
+            "title": "Transport overview",
+            "excerpt": "Curated transport recovery overview.",
+            "via": "wiki",
+            "source": "doc:docs/transport.md#recovery",
+            "status": "unreviewed"
+          },
+          {
+            "id": "mem_golden_dec_backoff",
+            "revision": "e2ea5939c6ee61ccfb50d0827f56e6f0a5504bd74e939aaa38e5c6d970902319",
+            "kind": "decision",
+            "title": "Reconnect with exponential backoff",
+            "status": "active",
+            "excerpt": "Chosen after the transport outage. Runbook: [transport recovery](../../../docs/transport.md).",
+            "via": "fts"
+          },
+          {
+            "id": "mem_golden_lesson_retry",
+            "revision": "942955ad21d8c8d7472a454e1199ce657ce381b8ce38ea877ac485818b812c7b",
+            "kind": "lesson",
+            "title": "Backoff beats immediate reconnect",
+            "status": "active",
+            "excerpt": "Immediate reconnects storm the peer. Lesson learned from [transport recovery](../../../docs/transport.md).",
+            "via": "fts"
+          }
+        ]
+      }
+    },
+    {
+      "id": "context:adaptive:Почему прервалась подписка?",
+      "output": {
+        "mode": "adaptive",
+        "budget": 2500,
+        "unit": "estimated_tokens",
+        "truncated": false,
+        "results": [
+          {
+            "id": "wiki:billing",
+            "revision": "8021df4a205ff90cb584d53654e65ba7d0b6f6e20399cb4211e1b52999cfbed0",
+            "kind": "wiki",
+            "title": "Billing",
+            "excerpt": "Curated billing overview: renewal and subscriptions.",
+            "via": "confirmed"
+          },
+          {
+            "id": "doc:docs/billing.md#subscription-renewal",
+            "revision": "57194bb052d74c1d7183d790d11ea3edec618643bbd1ea0db0ebc661ae3df247",
+            "kind": "section",
+            "title": "Subscription renewal",
+            "startLine": 3,
+            "excerpt": "## Subscription renewal\n\nThe subscription renewal job recharges the account every month.\n",
+            "via": "citation",
+            "regions": ["wiki:billing"]
+          },
+          {
+            "id": "mem_golden_dec_rate",
+            "revision": "df05262320831d1bc04b153024274ae56a397ea9b6f45a0cb4a3b3cf62d55c28",
+            "kind": "decision",
+            "title": "Rate limit policy",
+            "status": "active",
+            "excerpt": "Keep retry budget under five attempts per window: [limits](../../../docs/transport.md#limits).",
+            "via": "citation",
+            "regions": ["wiki:billing"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "context:questions:Почему прервалась подписка?",
+      "output": {
+        "mode": "questions",
+        "budget": 2500,
+        "unit": "estimated_tokens",
+        "truncated": false,
+        "results": [
+          {
+            "id": "wiki:billing",
+            "revision": "8021df4a205ff90cb584d53654e65ba7d0b6f6e20399cb4211e1b52999cfbed0",
+            "kind": "wiki",
+            "title": "Billing",
+            "excerpt": "Curated billing overview: renewal and subscriptions.",
+            "via": "phrase",
+            "source": "doc:docs/billing.md#subscription-renewal",
+            "status": "unreviewed"
+          },
+          {
+            "id": "doc:docs/billing.md#subscription-renewal",
+            "revision": "57194bb052d74c1d7183d790d11ea3edec618643bbd1ea0db0ebc661ae3df247",
+            "kind": "section",
+            "title": "Subscription renewal",
+            "startLine": 3,
+            "excerpt": "## Subscription renewal\n\nThe subscription renewal job recharges the account every month.\n",
+            "via": "citation"
+          },
+          {
+            "id": "mem_golden_dec_rate",
+            "revision": "df05262320831d1bc04b153024274ae56a397ea9b6f45a0cb4a3b3cf62d55c28",
+            "kind": "decision",
+            "title": "Rate limit policy",
+            "status": "active",
+            "excerpt": "Keep retry budget under five attempts per window: [limits](../../../docs/transport.md#limits).",
+            "via": "citation"
+          }
+        ]
+      }
+    },
+    {
+      "id": "context:wiki:Почему прервалась подписка?",
+      "output": {
+        "mode": "wiki",
+        "budget": 2500,
+        "unit": "estimated_tokens",
+        "truncated": false,
+        "results": []
+      }
+    },
+    {
+      "id": "context:adaptive:escalation runbook",
+      "output": {
+        "mode": "adaptive",
+        "budget": 2500,
+        "unit": "estimated_tokens",
+        "truncated": false,
+        "results": [
+          {
+            "id": "doc:docs/oncall.md#on-call-runbook",
+            "title": "On-call runbook",
+            "kind": "section",
+            "revision": "244a87406d8d5482fbf6d49009bdddcf55940f9e54c5198299d2a2deee22f78c",
+            "startLine": 1,
+            "excerpt": "# On-call runbook\n",
+            "via": "fts"
+          },
+          {
+            "id": "doc:docs/oncall.md#escalation",
+            "title": "Escalation",
+            "kind": "section",
+            "revision": "244a87406d8d5482fbf6d49009bdddcf55940f9e54c5198299d2a2deee22f78c",
+            "startLine": 3,
+            "excerpt": "## Escalation\n\nEscalate a dropped page to the transport owner after two attempts.\n",
+            "via": "fts"
+          }
+        ]
+      }
+    },
+    {
+      "id": "context:graph:escalation runbook",
+      "output": {
+        "mode": "graph",
+        "budget": 2500,
+        "unit": "estimated_tokens",
+        "truncated": false,
+        "results": [
+          {
+            "id": "doc:docs/oncall.md#on-call-runbook",
+            "title": "On-call runbook",
+            "kind": "section",
+            "revision": "244a87406d8d5482fbf6d49009bdddcf55940f9e54c5198299d2a2deee22f78c",
+            "startLine": 1,
+            "excerpt": "# On-call runbook\n",
+            "via": "fts"
+          },
+          {
+            "id": "doc:docs/oncall.md#escalation",
+            "title": "Escalation",
+            "kind": "section",
+            "revision": "244a87406d8d5482fbf6d49009bdddcf55940f9e54c5198299d2a2deee22f78c",
+            "startLine": 3,
+            "excerpt": "## Escalation\n\nEscalate a dropped page to the transport owner after two attempts.\n",
+            "via": "fts"
+          }
+        ]
+      }
+    }
+  ]
+}

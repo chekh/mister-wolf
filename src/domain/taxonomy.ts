@@ -2,6 +2,7 @@ import { CORE_TAXONOMY, MemoryType, MemoryTypeDeclaration, MemoryStatus } from '
 import { ALLOWED_TRANSITIONS } from './governance.js';
 import type { PricingTable } from './pricing.js';
 import type { LearningMode } from './learning-mode.js';
+import type { EmbeddingsConfig } from './embeddings.js';
 
 export interface WolfConfig {
   artifact_sources: string[];
@@ -34,6 +35,8 @@ export interface WolfConfig {
   wolfVersion?: string;
   /** P214 (C8): delivery round-trip (само чтение настроек — loadDeliverySettings). */
   delivery?: { contextBudgetTokens?: number; contextWarningPct?: number };
+  /** 3.15.0 phase B (REQ-B6): resolved embeddings config; undefined = untouched defaults. */
+  embeddings?: EmbeddingsConfig;
 }
 
 export class ProjectTypeConflictError extends Error {}

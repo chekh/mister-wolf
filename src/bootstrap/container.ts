@@ -6,7 +6,14 @@ import { HashIdGenerator } from '../adapters/fs/hash-id-generator.js';
 import { FsProjectInitializer } from '../adapters/fs/fs-project-initializer.js';
 import { FsFileSystem } from '../adapters/fs/fs-file-system.js';
 import { HeuristicProjectScanner } from '../adapters/fs/heuristic-project-scanner.js';
-import { eventsPath, indexPath, relationsPath, memoryDir, cacheDir } from '../adapters/fs/project-paths.js';
+import {
+  eventsPath,
+  indexPath,
+  relationsPath,
+  memoryDir,
+  cacheDir,
+  vectorsPath,
+} from '../adapters/fs/project-paths.js';
 import { JsonlRelationLog } from '../adapters/fs/jsonl-relation-log.js';
 import { FsMemoryLock } from '../adapters/fs/memory-lock.js';
 import { loadWolfConfigSync } from '../adapters/fs/config-file.js';
@@ -19,7 +26,15 @@ import { wolfUserConfigDir } from '../adapters/fs/user-config.js';
 import { existsSync } from 'fs';
 import { join } from 'path';
 import { DocumentKnowledgeIndex } from '../adapters/sqlite/document-knowledge-index.js';
+import { SqliteVectorStore } from '../adapters/sqlite/sqlite-vector-store.js';
 import { WikiIndex } from '../adapters/sqlite/wiki-index.js';
+import {
+  OnnxEmbeddingProvider,
+  EMBEDDING_DIM,
+  embeddingModelDir,
+} from '../adapters/embeddings/onnx-embedding-provider.js';
+import { EmbeddingsWorkerLock } from '../app/use-cases/embeddings-worker-lock.js';
+import { DEFAULT_EMBEDDINGS_CONFIG } from '../domain/embeddings.js';
 import { AgentWiki } from '../app/use-cases/agent-wiki.js';
 import { ProjectKnowledge } from '../app/use-cases/project-knowledge.js';
 
@@ -75,7 +90,33 @@ export function createCliContainer(baseDir: string) {
     join(cacheDir(mem.root), `knowledge-v1-${mem.worktree ?? 'main'}.sqlite`)
   );
   const pages = new AgentWiki(baseDir, new WikiIndex(join(memoryDir(mem.root), 'wiki.sqlite')), documents, deps.store);
-  const knowledge = new ProjectKnowledge(baseDir, { ...deps, documents, wiki: pages });
+  // 3.15.0 phase B (REQ-B1/B8): embeddings wiring is lazy and cheap — the
+  // provider object never imports onnxruntime-node at construction, so a base
+  // install without optional dependencies boots exactly as before.
+  const embeddingsConfig = loadWolfConfigSync(mem.root)?.embeddings ?? DEFAULT_EMBEDDINGS_CONFIG;
+  const vectors = {
+    config: embeddingsConfig,
+    store: new SqliteVectorStore(vectorsPath(mem.root, mem.worktree), {
+      model: embeddingsConfig.model,
+      dim: EMBEDDING_DIM,
+    }),
+    provider: new OnnxEmbeddingProvider({
+      model: embeddingsConfig.model,
+      quantization: embeddingsConfig.quantization,
+      threads: embeddingsConfig.resources.threads,
+      batchSize: embeddingsConfig.resources.batchSize,
+      batchDelayMs: embeddingsConfig.resources.batchPauseMs,
+      modelDir: () => embeddingModelDir(wolfUserConfigDir(), embeddingsConfig.model, embeddingsConfig.quantization),
+    }),
+    paused: () => {
+      try {
+        return new EmbeddingsWorkerLock(join(wolfUserConfigDir(), 'embeddings')).paused();
+      } catch {
+        return false; // no user config dir → no pause flag possible
+      }
+    },
+  };
+  const knowledge = new ProjectKnowledge(baseDir, { ...deps, documents, wiki: pages, vectors });
   const wiki = { run: (input: unknown) => pages.run(input, () => knowledge.refresh()) };
-  return { ...deps, knowledge, wiki, pages };
+  return { ...deps, documents, knowledge, wiki, pages, vectors };
 }

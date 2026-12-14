@@ -3,10 +3,8 @@ import { basename, posix } from 'node:path';
 import { directoriesCurrent, directorySignature } from '../../adapters/fs/knowledge-inventory.js';
 import {
   createKnowledgeLinkExtractor,
-  extractKnowledgeLinks,
   knowledgeDocumentStamp,
   readKnowledgeDocument,
-  resolveKnowledgeLink,
   splitKnowledgeMarkdown,
 } from '../../adapters/fs/knowledge-markdown.js';
 import {
@@ -18,11 +16,13 @@ import {
 } from '../../adapters/sqlite/document-knowledge-index.js';
 import type { MemoryObject } from '../../domain/schemas/memory-object-schema.js';
 import { learningSignalRevision } from '../../domain/learning-signals.js';
+import { memoryEdges, linkTarget } from '../../domain/knowledge-edges.js';
 import { UserFacingError } from '../../domain/errors.js';
 import type { MemoryStore } from '../../ports/memory-store.port.js';
 import type { ProjectScanner } from '../../ports/project-scanner.port.js';
 import type { RelationLog } from '../../ports/relation-log.port.js';
 import type { SearchIndex } from '../../ports/search-index.port.js';
+import { resolveObjects, revisionResolver } from './object-resolver.js';
 
 type MemoryNode = {
   id: string;
@@ -58,18 +58,6 @@ function memoryNode(object: MemoryObject): MemoryNode {
 
 function markdownPath(path: string): boolean {
   return /\.(?:md|markdown|mdx)$/i.test(path);
-}
-
-function linkTarget(path: string, link: string): string | null {
-  if (/^(?:memory:)?mem_[a-z0-9_-]+$/i.test(link)) return link.replace(/^memory:/i, '');
-  if (link.startsWith('doc:')) return link;
-  const resolved = resolveKnowledgeLink(path, link);
-  if (!resolved) return null;
-  if (resolved.path.startsWith('.wolf/memory/')) {
-    const id = posix.basename(resolved.path, '.md');
-    if (/^mem_[a-z0-9_-]+$/i.test(id)) return id;
-  }
-  return documentNodeId(resolved.path, markdownPath(resolved.path) ? resolved.anchor : null);
 }
 
 function projectDocument(path: string, content: { text: string; revision: string; stamp: string }): DocumentProjection {
@@ -110,28 +98,6 @@ function projectDocument(path: string, content: { text: string; revision: string
   return { root, stamp, sections, edges };
 }
 
-export function memoryEdges(object: MemoryObject): KnowledgeEdge[] {
-  const edges: KnowledgeEdge[] = [];
-  const add = (type: string, to: string) => edges.push({ from: object.id, to, type, source: object.id });
-  if (object.superseded_by) add('superseded_by', object.superseded_by);
-  if (typeof object.thread === 'string') add('in_thread', object.thread);
-  for (const id of object.related.decisions) add('related_to', id);
-  const sourcePath = object.source?.path?.replaceAll('\\', '/');
-  for (const path of new Set([
-    ...object.related.docs,
-    ...object.related.files,
-    ...(sourcePath && sourcePath !== '.' ? [sourcePath] : []),
-  ])) {
-    const target = linkTarget('memory.md', path.replaceAll('\\', '/'));
-    if (target) add('references', target);
-  }
-  for (const link of extractKnowledgeLinks(object.body)) {
-    const target = linkTarget(sourcePath && markdownPath(sourcePath) ? sourcePath : 'memory.md', link);
-    if (target) add('links_to', target);
-  }
-  return edges;
-}
-
 export interface KnowledgeDependencies {
   scanner: ProjectScanner;
   store: MemoryStore;
@@ -139,6 +105,8 @@ export interface KnowledgeDependencies {
   relations: RelationLog;
   documents: DocumentKnowledgeIndex;
   wiki: AgentWiki;
+  /** 3.15.0 phase B (REQ-B8): optional vector retrieval; absent = fallback always. */
+  vectors?: import('./vector-retrieval.js').VectorKnowledgeDependencies;
 }
 
 export class ProjectKnowledge {
@@ -158,21 +126,44 @@ export class ProjectKnowledge {
   }
 
   async atlas(indexed: boolean, query?: string) {
-    const { documents, store, wiki } = this.deps;
+    const { documents, store, index, wiki } = this.deps;
     if (!indexed) await this.refresh();
     else if (!documents.hasInventory()) throw new UserFacingError('Build the graph with wolf wiki map first.');
     const { buildAtlas } = await import('./knowledge-atlas.js');
-    const objects = await store.list();
+    // REQ-A2: bindings and edges come from the index; revisions resolve only for
+    // the ids the validation actually references (page sources + bindings).
+    const pages = wiki.index.atlas();
+    const bindings = await index.listBindings();
+    const targetsByOrigin = new Map<string, string[]>();
+    for (const binding of bindings) {
+      for (const edge of await index.edgesTouching(binding.id)) {
+        if (edge.from !== binding.id) continue;
+        const targets = targetsByOrigin.get(binding.id) ?? [];
+        targets.push(edge.to);
+        targetsByOrigin.set(binding.id, targets);
+      }
+    }
+    const revisionIds = new Set<string>([
+      ...bindings.map((b) => b.id),
+      ...pages.flatMap((p) => p.sources.map((s) => s.id)).filter((id) => id.startsWith('mem_')),
+    ]);
+    const memory = new Map<string, string>();
+    for (const [id, object] of await resolveObjects(revisionIds, index, store, { liveOnly: false })) {
+      memory.set(id, learningSignalRevision(object));
+    }
     return buildAtlas(
       documents.atlas(),
-      wiki.index.atlas(),
-      objects
-        .filter((m) => ['decision', 'rule'].includes(m.type) && ['active', 'accepted'].includes(m.status))
-        .map((m) => ({ id: m.id, title: m.title, type: m.type, targets: memoryEdges(m).map((e) => e.to) })),
+      pages,
+      bindings.map((b) => ({
+        id: b.id,
+        title: b.title,
+        type: b.type,
+        targets: targetsByOrigin.get(b.id) ?? [],
+      })),
       query
         ? [...documents.search(query, 30).map((hit) => hit.node.id), ...wiki.index.search(query, 20).map((p) => p.id)]
         : [],
-      new Map(objects.map((m) => [m.id, learningSignalRevision(m)])),
+      memory,
       wiki.index.confirmations()
     );
   }
@@ -210,7 +201,7 @@ export class ProjectKnowledge {
       }
       const removed = [...state.stamps.keys()].filter((path) => !seen.has(path));
       const inventory = cached ? undefined : { signature, paths: [...paths] };
-      if (this.deps.documents.update(state.generation, removed, changed, inventory, rebuild)) return paths;
+      if (await this.deps.documents.update(state.generation, removed, changed, inventory, rebuild)) return paths;
     }
     throw new UserFacingError('The project knowledge index changed during refresh. Retry the request.');
   }
@@ -294,19 +285,7 @@ export class ProjectKnowledge {
   }
 
   private async links(id: string, paths: Set<string>, type: string | undefined, limit: number, offset: number) {
-    const [objects, relations] = await Promise.all([this.deps.store.list(), this.deps.relations.list()]);
-    const memory = new Map(objects.map((object) => [object.id, memoryNode(object)]));
-    const findNode = async (target: string) => {
-      if (target.startsWith('wiki:')) {
-        const entry = this.deps.wiki.index.get(target);
-        if (!entry) return null;
-        return { ...wikiNode(entry), status: (await this.deps.wiki.inspect([entry], objects))[0].status };
-      }
-      return memory.get(target) ?? this.deps.documents.get(target) ?? this.linkedFile(target, paths);
-    };
-    const node = await findNode(id);
-    if (!node) throw new UserFacingError(`Knowledge node not found: ${id}`);
-
+    const relations = await this.deps.relations.list();
     const candidates = [
       ...this.deps.wiki.index.edges(id),
       ...this.deps.documents.edges(id, type),
@@ -316,9 +295,33 @@ export class ProjectKnowledge {
         type: relation.predicate,
         source: relation.id,
       })),
-      ...objects.flatMap(memoryEdges),
+      // REQ-A2: memory-object edges come from the materialized memory_edges table.
+      ...(await this.deps.index.edgesTouching(id)),
     ].filter((edge) => (edge.from === id || edge.to === id) && (!type || type === edge.type));
     const unique = [...new Map(candidates.map((edge) => [JSON.stringify(edge), edge])).values()];
+    const pageIds = unique.slice(offset, offset + limit).map((edge) => (edge.from === id ? edge.to : edge.from));
+    // Full projections for the page nodes only; the memory map keeps the
+    // previous semantics — every status (superseded nodes stay resolvable).
+    const projections = await resolveObjects(
+      [id, ...pageIds].filter((target) => target.startsWith('mem_')),
+      this.deps.index,
+      this.deps.store,
+      { liveOnly: false }
+    );
+    const memory = new Map([...projections].map(([target, object]) => [target, memoryNode(object)]));
+    const findNode = async (target: string) => {
+      if (target.startsWith('wiki:')) {
+        const entry = this.deps.wiki.index.get(target);
+        if (!entry) return null;
+        return {
+          ...wikiNode(entry),
+          status: (await this.deps.wiki.inspect([entry], revisionResolver(projections, this.deps.store)))[0].status,
+        };
+      }
+      return memory.get(target) ?? this.deps.documents.get(target) ?? this.linkedFile(target, paths);
+    };
+    const node = await findNode(id);
+    if (!node) throw new UserFacingError(`Knowledge node not found: ${id}`);
     const edges = await Promise.all(
       unique.slice(offset, offset + limit).map(async (edge) => {
         const target = await findNode(edge.from === id ? edge.to : edge.from);
@@ -357,7 +360,8 @@ export class ProjectKnowledge {
     const linked =
       document ||
       this.deps.documents.edges(id).length > 0 ||
-      (await this.deps.store.list()).some((record) => memoryEdges(record).some((edge) => edge.to === id));
+      // REQ-A2: incoming memory-object edges come from the memory_edges table.
+      (await this.deps.index.hasMemoryEdgeTo(id));
     const node = document ?? (linked ? await this.linkedFile(id, paths) : null);
     if (!node) throw new UserFacingError(`Knowledge node not found: ${id}`);
     const content = await readKnowledgeDocument(this.root, node.path);

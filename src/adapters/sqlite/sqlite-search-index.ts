@@ -2,6 +2,7 @@ import { mkdirSync } from 'fs';
 import { dirname } from 'path';
 import { DatabaseSync } from 'node:sqlite';
 import { SearchIndex, SearchOptions, SearchResult } from '../../ports/search-index.port.js';
+import type { KnowledgeEdge } from './document-knowledge-index.js';
 import {
   LearningSignal,
   LearningSignalDisposition,
@@ -9,9 +10,26 @@ import {
 } from '../../ports/learning-signal-index.port.js';
 import { MemoryObject } from '../../domain/schemas/memory-object-schema.js';
 import { isLearningSignal, learningSignalRevision } from '../../domain/learning-signals.js';
+import { memoryEdges, LIVE_MEMORY_STATUSES } from '../../domain/knowledge-edges.js';
 import { UserFacingError } from '../../domain/errors.js';
 import { SQLITE_SCHEMA } from './sqlite-schema.js';
-import { DEFAULT_BUSY_TIMEOUT_MS, withWriteTransaction } from './sqlite-connection.js';
+import { busyTimeoutMs, openSqlite, withWriteRetry, withWriteTransaction } from './sqlite-connection.js';
+
+/** Full object projection from memory_search JOIN memory_meta (SELECT column order). */
+const PROJECTION_COLUMNS = `s.memory_id, s.type, s.title, s.body, s.status, s.review_state,
+  m.confidence, m.importance, m.created_at, m.updated_at, m.created_by,
+  m.schema_version, m.source, m.related, m.tags, m.superseded_by, m.facet`;
+
+/** Ready-schema projection; memory_edges is added in 3.15.0 (phase A). */
+const READY_TABLES = [
+  'memory_meta',
+  'memory_search',
+  'learning_signals',
+  'learning_cursor',
+  'idx_learning_signals_seq',
+  'memory_edges',
+  'memory_edges_meta',
+];
 
 /** Колонки FTS-таблицы memory_search — единственный источник: SQLITE_SCHEMA. */
 export const FTS_COLUMNS: ReadonlySet<string> = new Set(
@@ -98,7 +116,11 @@ function rowToSignal(row: any): LearningSignal {
 export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
   private db: DatabaseSync | null = null;
 
-  constructor(private readonly dbPath: string) {}
+  constructor(
+    private readonly dbPath: string,
+    /** Overridable for concurrency tests: shorter waits keep vitest workers responsive. */
+    private readonly timeoutMs: number = busyTimeoutMs()
+  ) {}
 
   /**
    * A8 (lazy SQLite open): каталог + Database + DDL — при первом обращении;
@@ -107,7 +129,7 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
   private getDb(): DatabaseSync {
     if (!this.db) {
       mkdirSync(dirname(this.dbPath), { recursive: true });
-      const db = new DatabaseSync(this.dbPath, { timeout: DEFAULT_BUSY_TIMEOUT_MS });
+      const db = openSqlite(this.dbPath, { timeout: this.timeoutMs });
       try {
         // An existing 3.8.0 cache already has the schema. Readers can run under
         // another process's RESERVED lock without acquiring a write lock themselves.
@@ -116,16 +138,27 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
             `
           SELECT 1 WHERE
             (SELECT count(*) FROM sqlite_master WHERE name IN
-              ('memory_meta','memory_search','learning_signals','learning_cursor','idx_learning_signals_seq')) = 5
+              (${READY_TABLES.map((name) => `'${name}'`).join(',')})) = ${READY_TABLES.length}
             AND EXISTS (SELECT 1 FROM pragma_table_info('memory_search') WHERE name = 'facet')
             AND EXISTS (SELECT 1 FROM pragma_table_info('memory_meta') WHERE name = 'facet')
         `
           )
           .get();
-        if (!ready || !db.prepare('SELECT 1 FROM learning_cursor WHERE id = 0').get()) {
+        const edgesBackfilled =
+          !!ready &&
+          (
+            db.prepare(`SELECT value FROM memory_edges_meta WHERE key = 'edges_backfilled'`).get() as
+              | { value: string }
+              | undefined
+          )?.value === '1';
+        if (!ready || !db.prepare('SELECT 1 FROM learning_cursor WHERE id = 0').get() || !edgesBackfilled) {
+          // Idempotent under concurrent processes: BEGIN IMMEDIATE serializes the
+          // migration; the loser re-reads edges_backfilled = 1 and skips the copy.
+          // Synchronous on purpose: getDb must not return before the schema does.
           withWriteTransaction(db, () => {
             db.exec(SQLITE_SCHEMA);
             this.migrateFacetColumns(db);
+            this.backfillMemoryEdges(db);
           });
         }
       } catch (error) {
@@ -135,6 +168,32 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
       this.db = db;
     }
     return this.db;
+  }
+
+  /**
+   * 3.15.0 phase A (design §3.2): one-time O(N) copy of memoryEdges over the
+   * index's own projections — never the markdown store. Rows cover every
+   * status; live/type filters belong to the queries (edgesTouching and
+   * hasMemoryEdgeTo must see superseded origins exactly like the previous full
+   * markdown scan did). The flag makes this a no-op on every later open.
+   */
+  private backfillMemoryEdges(db: DatabaseSync): void {
+    const flag = db.prepare(`SELECT value FROM memory_edges_meta WHERE key = 'edges_backfilled'`).get() as
+      | { value: string }
+      | undefined;
+    if (flag?.value === '1') return;
+    const rows = db
+      .prepare(`SELECT ${PROJECTION_COLUMNS} FROM memory_search s JOIN memory_meta m ON s.memory_id = m.memory_id`)
+      .all() as any[];
+    const insert = db.prepare(
+      'INSERT INTO memory_edges (origin, target, target_root, type, source) VALUES (?, ?, ?, ?, ?)'
+    );
+    for (const row of rows) {
+      for (const edge of memoryEdges(this.rowToResult(row).object)) {
+        insert.run(edge.from, edge.to, edge.to.split('#')[0], edge.type, edge.source);
+      }
+    }
+    db.prepare(`UPDATE memory_edges_meta SET value = '1' WHERE key = 'edges_backfilled'`).run();
   }
 
   /**
@@ -161,32 +220,40 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
   }
 
   async indexObject(object: MemoryObject): Promise<void> {
-    withWriteTransaction(this.getDb(), () => {
-      this.removeFromIndex(object.id);
-      this.insertIntoIndex(object);
-      this.syncSignal(object);
-    });
+    withWriteRetry(() =>
+      withWriteTransaction(this.getDb(), () => {
+        this.removeFromIndex(object.id);
+        this.insertIntoIndex(object);
+        this.syncSignal(object);
+      })
+    );
   }
 
   async removeObject(id: string): Promise<void> {
     const db = this.getDb();
-    withWriteTransaction(db, () => {
-      db.prepare('DELETE FROM learning_signals WHERE memory_id = ?').run(id);
-      this.removeFromIndex(id);
-    });
+    withWriteRetry(() =>
+      withWriteTransaction(db, () => {
+        db.prepare('DELETE FROM learning_signals WHERE memory_id = ?').run(id);
+        this.removeFromIndex(id);
+      })
+    );
   }
 
   async rebuild(objects: MemoryObject[]): Promise<void> {
     const db = this.getDb();
-    withWriteTransaction(db, () => {
-      db.exec('DELETE FROM memory_search; DELETE FROM memory_meta; DELETE FROM learning_signals;');
-      // Restart the cursor when rebuilding the sequence so pending signals are visible again.
-      db.prepare("UPDATE learning_cursor SET cursor = 0, updated_at = '' WHERE id = 0").run();
-      for (const obj of objects) {
-        this.insertIntoIndex(obj);
-        this.syncSignal(obj);
-      }
-    });
+    withWriteRetry(() =>
+      withWriteTransaction(db, () => {
+        db.exec(
+          'DELETE FROM memory_search; DELETE FROM memory_meta; DELETE FROM learning_signals; DELETE FROM memory_edges;'
+        );
+        // Restart the cursor when rebuilding the sequence so pending signals are visible again.
+        db.prepare("UPDATE learning_cursor SET cursor = 0, updated_at = '' WHERE id = 0").run();
+        for (const obj of objects) {
+          this.insertIntoIndex(obj);
+          this.syncSignal(obj);
+        }
+      })
+    );
   }
 
   async search(query: string, options: SearchOptions = {}): Promise<SearchResult[]> {
@@ -290,15 +357,88 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
   async searchAll(): Promise<SearchResult[]> {
     const rows = this.getDb()
       .prepare(
-        `SELECT s.memory_id, s.type, s.title, s.body, s.status, s.review_state,
-                m.confidence, m.importance, m.created_at, m.updated_at, m.created_by,
-                m.schema_version, m.source, m.related, m.tags, m.superseded_by, m.facet
+        `SELECT ${PROJECTION_COLUMNS}
          FROM memory_search s
          JOIN memory_meta m ON s.memory_id = m.memory_id
          WHERE s.status NOT IN ('superseded', 'archived')`
       )
       .all() as any[];
     return rows.map((row) => this.rowToResult(row));
+  }
+
+  // --- 3.15.0 phase A (design §3.3): index lookups instead of a full traversal ---
+
+  async getByIds(ids: readonly string[]): Promise<Map<string, MemoryObject | null>> {
+    const result = new Map<string, MemoryObject | null>([...ids].map((id) => [id, null]));
+    const unique = [...new Set(ids)];
+    // memory_search drives the JOIN (one FTS scan per chunk); memory_meta probes by PK.
+    for (let start = 0; start < unique.length; start += 128) {
+      const chunk = unique.slice(start, start + 128);
+      const rows = this.getDb()
+        .prepare(
+          `SELECT ${PROJECTION_COLUMNS}
+           FROM memory_search s
+           JOIN memory_meta m ON s.memory_id = m.memory_id
+           WHERE s.memory_id IN (${chunk.map(() => '?').join(',')})`
+        )
+        .all(...chunk) as any[];
+      for (const row of rows) result.set(row.memory_id, this.rowToResult(row).object);
+    }
+    return result;
+  }
+
+  async edgeOriginsForTargets(targetRoots: ReadonlySet<string>, types?: readonly string[]): Promise<string[]> {
+    const roots = [...targetRoots];
+    if (!roots.length) return [];
+    // The warm path only saw live objects of the listed types (the memory Map
+    // from a full store listing); the filter is repeated in SQL, including the
+    // scan-object exclusion.
+    const live = [...LIVE_MEMORY_STATUSES];
+    const typeFilter = types?.length ? ` AND m.type IN (${types.map(() => '?').join(',')})` : '';
+    const origins = new Set<string>();
+    for (let start = 0; start < roots.length; start += 128) {
+      const chunk = roots.slice(start, start + 128);
+      const rows = this.getDb()
+        .prepare(
+          `SELECT DISTINCT e.origin
+           FROM memory_edges e
+           JOIN memory_meta m ON m.memory_id = e.origin
+           WHERE e.target_root IN (${chunk.map(() => '?').join(',')})
+             AND m.status IN (${live.map(() => '?').join(',')})
+             AND m.memory_id <> 'project-scan-latest'${typeFilter}
+           ORDER BY e.origin`
+        )
+        .all(...chunk, ...live, ...(types ?? [])) as Array<{ origin: string }>;
+      for (const row of rows) origins.add(row.origin);
+    }
+    return [...origins].sort();
+  }
+
+  async edgesTouching(id: string): Promise<KnowledgeEdge[]> {
+    return this.getDb()
+      .prepare(
+        `SELECT origin AS "from", target AS "to", type, source
+         FROM memory_edges
+         WHERE origin = ? OR target = ?
+         ORDER BY origin, rowid`
+      )
+      .all(id, id) as unknown as KnowledgeEdge[];
+  }
+
+  async hasMemoryEdgeTo(id: string): Promise<boolean> {
+    return !!this.getDb().prepare('SELECT 1 FROM memory_edges WHERE target = ? LIMIT 1').get(id);
+  }
+
+  async listBindings(): Promise<Array<{ id: string; type: string; title: string; status: string }>> {
+    return this.getDb()
+      .prepare(
+        `SELECT m.memory_id AS id, m.type AS type, s.title AS title, m.status AS status
+         FROM memory_meta m
+         JOIN memory_search s ON s.memory_id = m.memory_id
+         WHERE m.type IN ('decision', 'rule') AND m.status IN ('active', 'accepted')
+         ORDER BY m.memory_id`
+      )
+      .all() as Array<{ id: string; type: string; title: string; status: string }>;
   }
 
   // --- T-05: LearningSignalIndex (проекция сигналов + курсор) ---
@@ -363,15 +503,19 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
 
   advanceCursor(seq: number): void {
     // Только вперёд (S-23): MAX не даёт курсору откатиться при ack меньшим seq.
-    this.getDb()
-      .prepare('UPDATE learning_cursor SET cursor = MAX(cursor, ?), updated_at = ? WHERE id = 0')
-      .run(seq, new Date().toISOString());
+    void withWriteRetry(() =>
+      this.getDb()
+        .prepare('UPDATE learning_cursor SET cursor = MAX(cursor, ?), updated_at = ? WHERE id = 0')
+        .run(seq, new Date().toISOString())
+    );
   }
 
   setDisposition(memoryId: string, disposition: LearningSignalDisposition): void {
-    const res = this.getDb()
-      .prepare('UPDATE learning_signals SET disposition = ? WHERE memory_id = ?')
-      .run(disposition, memoryId);
+    // REQ-A3: a busy write retries in place; the unknown-id check below must
+    // keep throwing synchronously (sync API pinned by call sites and tests).
+    const res = withWriteRetry(() =>
+      this.getDb().prepare('UPDATE learning_signals SET disposition = ? WHERE memory_id = ?').run(disposition, memoryId)
+    );
     if (res.changes === 0) {
       throw new UserFacingError(
         `unknown signal "${memoryId}": not in the learning signal index (REQ-03: unknown stays unknown)`
@@ -426,6 +570,7 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
   private removeFromIndex(id: string): void {
     this.getDb().prepare('DELETE FROM memory_search WHERE memory_id = ?').run(id);
     this.getDb().prepare('DELETE FROM memory_meta WHERE memory_id = ?').run(id);
+    this.getDb().prepare('DELETE FROM memory_edges WHERE origin = ?').run(id);
   }
 
   private insertIntoIndex(object: MemoryObject): void {
@@ -466,5 +611,11 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
         object.schema_version,
         facet
       );
+    const insertEdge = this.getDb().prepare(
+      'INSERT INTO memory_edges (origin, target, target_root, type, source) VALUES (?, ?, ?, ?, ?)'
+    );
+    for (const edge of memoryEdges(object)) {
+      insertEdge.run(edge.from, edge.to, edge.to.split('#')[0], edge.type, edge.source);
+    }
   }
 }

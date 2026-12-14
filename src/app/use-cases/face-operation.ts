@@ -238,6 +238,11 @@ function safeIndex(deps: FaceOperationDeps, opId: string): SearchIndex | undefin
       }),
     removeObject: (id) => idx.removeObject(id),
     search: (q, o) => idx.search(q, o),
+    getByIds: (ids) => idx.getByIds(ids),
+    edgeOriginsForTargets: (roots, types) => idx.edgeOriginsForTargets(roots, types),
+    edgesTouching: (id) => idx.edgesTouching(id),
+    hasMemoryEdgeTo: (id) => idx.hasMemoryEdgeTo(id),
+    listBindings: () => idx.listBindings(),
   };
 }
 

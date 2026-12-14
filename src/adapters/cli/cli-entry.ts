@@ -155,6 +155,15 @@ export const COMMANDS: CommandSpec[] = [
     load: () => import('./commands/wiki.js').then((m) => m.wikiCommand()),
   },
   {
+    // 3.15.0 phase B (REQ-B7): vector search prototype — experimental, hidden
+    // like wiki/steward (agent-facing, keeps help listing lean).
+    name: 'embeddings',
+    description: 'Optional vector search index (experimental, off by default)',
+    usage: '<status|build|pause|resume|rebuild|purge> [options]',
+    hidden: true,
+    load: () => import('./commands/embeddings.js').then((m) => m.embeddingsCommand()),
+  },
+  {
     name: 'brief',
     description: 'Generate the agent brief from the latest scan',
     usage: '[--topic <query>]',

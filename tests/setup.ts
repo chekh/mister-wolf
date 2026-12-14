@@ -7,5 +7,9 @@ import { join } from 'path';
 
 process.env.XDG_CONFIG_HOME = mkdtempSync(join(tmpdir(), 'wolf-test-xdg-'));
 
+// Фаза A (REQ-A3): CLI/fork с sync BUSY-wait до ~15.7с держит spawnSync и vitest
+// RPC молчащими; в тестах короткое окно — прод-дефолт (5с) не меняется.
+process.env.WOLF_BUSY_TIMEOUT_MS ??= '1000';
+
 /** Tmp-XDG этой тестовой сессии (для инвариант-тестов глобальной изоляции). */
 export const TEST_XDG = process.env.XDG_CONFIG_HOME;

@@ -2,4 +2,4 @@ services:
   api:
     image: example/atlas:stable
     env_file: alpha.env
-    command: ["/app/start.sh", "--profile", "alpha"]
+    command: ['/app/start.sh', '--profile', 'alpha']

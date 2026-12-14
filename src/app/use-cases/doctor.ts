@@ -32,6 +32,8 @@ export interface DoctorDeps {
   readFile?: (p: string) => Promise<string | null>;
   /** 2.16.2 (REQ-02): строки несоответствия платформы (v1→v2) для пути; нет — проверка отключена. */
   detectMismatch?: (path: string) => Promise<string[]>;
+  /** 3.15.0 phase B (REQ-B6): статус embeddings как issue-строки; нет — проверка отключена. */
+  embeddingsIssues?: (path: string) => Promise<string[]>;
 }
 
 /** Маркер onboarding-блока, который wolf init/sync штампует в AGENTS.md/CLAUDE.md. */
@@ -111,6 +113,7 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
       issues.push(...((await deps.detectMismatch?.(proj.path)) ?? []));
     }
     issues.push(...(await ghostIssues(deps, proj.path)));
+    issues.push(...((await deps.embeddingsIssues?.(proj.path)) ?? []));
     entries.push({ path: proj.path, status, schemaVersion, issues });
   }
   // призрак-детект cwd (§8.2): незарегистрированный cwd проверяется тоже; запись
@@ -119,7 +122,11 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
   // проект в tmp-реестре может быть pruned как sandbox, но mismatch от платформы не зависит.
   const cwd = deps.cwd;
   if (cwd && !entries.some((e) => e.path === cwd) && (await deps.exists(cwd))) {
-    const issues = [...(await ghostIssues(deps, cwd)), ...((await deps.detectMismatch?.(cwd)) ?? [])];
+    const issues = [
+      ...(await ghostIssues(deps, cwd)),
+      ...((await deps.detectMismatch?.(cwd)) ?? []),
+      ...((await deps.embeddingsIssues?.(cwd)) ?? []),
+    ];
     if (issues.length > 0) {
       const { status, schemaVersion } = classify(await deps.readSchema(cwd));
       entries.push({ path: cwd, status, schemaVersion, issues });

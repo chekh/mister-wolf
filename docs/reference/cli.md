@@ -1973,6 +1973,98 @@ Options:
   -h, --help        display help for command
 ```
 
+### wolf embeddings (hidden)
+
+```text
+Usage: wolf embeddings [options] [command]
+
+Optional vector search over the intelligence layer (experimental, off by
+default)
+
+Options:
+  -h, --help       display help for command
+
+Commands:
+  status           Show embeddings availability, vector store and worker state
+  build [options]  Incrementally index the intelligence layer (fetches the
+                   model on first run)
+  rebuild          Purge the vector base and build from scratch
+  pause            Create the cooperative pause flag (a running build stops at
+                   the batch edge)
+  resume           Remove the pause flag (the next build continues
+                   incrementally)
+  purge            Delete the vector cache database (knowledge is not touched)
+  help [command]   display help for command
+```
+
+#### wolf embeddings status
+
+```text
+Usage: wolf embeddings status [options]
+
+Show embeddings availability, vector store and worker state
+
+Options:
+  -h, --help  display help for command
+```
+
+#### wolf embeddings build
+
+```text
+Usage: wolf embeddings build [options]
+
+Incrementally index the intelligence layer (fetches the model on first run)
+
+Options:
+  --worker    Stay resident after the build; exit on the idle timeout or when
+              another project waits (default: false)
+  -h, --help  display help for command
+```
+
+#### wolf embeddings rebuild
+
+```text
+Usage: wolf embeddings rebuild [options]
+
+Purge the vector base and build from scratch
+
+Options:
+  -h, --help  display help for command
+```
+
+#### wolf embeddings pause
+
+```text
+Usage: wolf embeddings pause [options]
+
+Create the cooperative pause flag (a running build stops at the batch edge)
+
+Options:
+  -h, --help  display help for command
+```
+
+#### wolf embeddings resume
+
+```text
+Usage: wolf embeddings resume [options]
+
+Remove the pause flag (the next build continues incrementally)
+
+Options:
+  -h, --help  display help for command
+```
+
+#### wolf embeddings purge
+
+```text
+Usage: wolf embeddings purge [options]
+
+Delete the vector cache database (knowledge is not touched)
+
+Options:
+  -h, --help  display help for command
+```
+
 ### wolf diff (hidden)
 
 ```text
