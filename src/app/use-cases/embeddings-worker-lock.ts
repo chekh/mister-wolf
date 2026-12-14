@@ -100,7 +100,17 @@ export class EmbeddingsWorkerLock {
 
   holderInfo(): WorkerLockInfo | null {
     const info = readJson<WorkerLockInfo>(join(this.dir, LOCK_FILE));
-    if (!info || typeof info.pid !== 'number') return null;
+    // A record is only a holder if it can drive the staleness rule: a parsed
+    // JSON without a finite heartbeat ({"pid":1}) would otherwise look like a
+    // live holder forever. Such a file is corrupt and is handled by mtime.
+    if (
+      !info ||
+      typeof info.pid !== 'number' ||
+      typeof info.id !== 'string' ||
+      typeof info.heartbeatAt !== 'number' ||
+      !Number.isFinite(info.heartbeatAt)
+    )
+      return null;
     return info;
   }
 
@@ -143,11 +153,20 @@ export class EmbeddingsWorkerLock {
     try {
       writeFileSync(tmp, JSON.stringify(info));
       linkSync(tmp, path);
-    } catch {
+    } catch (error) {
       rmSync(tmp, { force: true });
-      return null;
+      // A filesystem without hard links cannot publish this way: fall back to
+      // an exclusive create. The record is written right after; a reader that
+      // catches the tiny window treats the file as corrupt (mtime rule).
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') return null;
+      try {
+        writeFileSync(path, JSON.stringify(info), { flag: 'wx' });
+      } catch {
+        return null;
+      }
     }
     rmSync(tmp, { force: true });
+    this.sweepTemporaries();
     const timer = this.startHeartbeat(id, project, info.startedAt);
     return {
       heartbeat: () => this.writeHeartbeat(id, project, info.startedAt),
@@ -196,12 +215,8 @@ export class EmbeddingsWorkerLock {
     }
   }
 
-  /** Drop request files of dead pids (crashed waiters never leave the queue otherwise). */
-  private dropDeadRequests(): void {
-    for (const request of this.requests()) {
-      if (!alive(request.pid)) rmSync(requestFile(this.dir, request.pid), { force: true });
-    }
-    // Orphaned publish temporaries (a process killed between write and link).
+  /** Remove publish temporaries left by processes killed between write and link. */
+  private sweepTemporaries(): void {
     for (const name of readdirSync(this.dir)) {
       if (!/^worker\.lock\..+\.tmp$/.test(name)) continue;
       const path = join(this.dir, name);
@@ -211,6 +226,14 @@ export class EmbeddingsWorkerLock {
         // vanished meanwhile
       }
     }
+  }
+
+  /** Drop request files of dead pids (crashed waiters never leave the queue otherwise). */
+  private dropDeadRequests(): void {
+    for (const request of this.requests()) {
+      if (!alive(request.pid)) rmSync(requestFile(this.dir, request.pid), { force: true });
+    }
+    this.sweepTemporaries();
   }
 
   private stale(info: WorkerLockInfo): boolean {

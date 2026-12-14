@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -126,6 +126,42 @@ describe('EmbeddingsWorkerLock', () => {
     await sleep(200);
     const second = lock().holderInfo()!.heartbeatAt;
     expect(second).toBeGreaterThan(first);
+    handle.release();
+  });
+
+  it('a parsed lock without a usable heartbeat is treated as corrupt', async () => {
+    writeFileSync(join(dir, 'worker.lock'), JSON.stringify({ pid: process.pid }));
+    const old = new Date(Date.now() - 10_000);
+    utimesSync(join(dir, 'worker.lock'), old, old);
+    const handle = await lock().acquire('project-live');
+    expect(lock().holderInfo()?.project).toBe('project-live');
+    handle.release();
+  });
+
+  it('a stale heartbeat of a live pid is stolen after the stale window', async () => {
+    writeFileSync(
+      join(dir, 'worker.lock'),
+      JSON.stringify({
+        id: 'old-holder',
+        pid: process.pid,
+        hostname: 'here',
+        project: 'project-old',
+        startedAt: new Date(Date.now() - 10_000).toISOString(),
+        heartbeatAt: Date.now() - TIMING.staleMs - 1_000,
+      })
+    );
+    const handle = await lock().acquire('project-new');
+    expect(lock().holderInfo()?.project).toBe('project-new');
+    handle.release();
+  });
+
+  it('an orphaned publish temporary is cleaned on the next acquire', async () => {
+    const orphan = join(dir, 'worker.lock.12345.deadbeef.tmp');
+    writeFileSync(orphan, '{}');
+    const old = new Date(Date.now() - 10_000);
+    utimesSync(orphan, old, old);
+    const handle = await lock().acquire('project-main');
+    expect(existsSync(orphan)).toBe(false);
     handle.release();
   });
 

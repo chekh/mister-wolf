@@ -110,7 +110,7 @@ async function wikiItems({ wiki, store }: Dependencies, offset: number) {
           revision: signal.revision,
           kind: 'feedback',
           priority: 'P2',
-          hint: signal.problems + ' day(s) with negative feedback. Verify independently.',
+          hint: signal.problems + ' negative feedback report(s). Verify independently.',
         });
     }
   const titles = new Map<string, string>();
