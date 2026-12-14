@@ -32,6 +32,7 @@ type MemoryNode = {
   status: string;
   revision: string;
   scope?: string;
+  supersededBy?: string;
 };
 
 type FileNode = { id: string; kind: 'file'; path: string; title: string; revision: string };
@@ -51,6 +52,7 @@ function memoryNode(object: MemoryObject): MemoryNode {
     status: object.status,
     revision: learningSignalRevision(object),
     scope: typeof object.scope === 'string' ? object.scope : undefined,
+    supersededBy: typeof object.superseded_by === 'string' ? object.superseded_by : undefined,
   };
 }
 
@@ -170,7 +172,8 @@ export class ProjectKnowledge {
       query
         ? [...documents.search(query, 30).map((hit) => hit.node.id), ...wiki.index.search(query, 20).map((p) => p.id)]
         : [],
-      new Map(objects.map((m) => [m.id, learningSignalRevision(m)]))
+      new Map(objects.map((m) => [m.id, learningSignalRevision(m)])),
+      wiki.index.confirmations()
     );
   }
 

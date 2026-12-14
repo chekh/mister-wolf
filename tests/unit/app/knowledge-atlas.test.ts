@@ -29,6 +29,18 @@ it('finds overlapping regions, primary evidence, active decisions and outgoing d
   expect(rebuilt('map', { ...opts, region })).toMatchObject({ covered: 0, documents: 1 });
   expect(() => view('map', { ...opts, region: 'missing' })).toThrow(/Unknown/);
 });
+it('lifts regions holding confirmed bindings when query terms overlap', () => {
+  const view = buildAtlas({ docs, links }, [page], rules, [], new Map(), [
+    { query: 'database transactions', id: docs[1].id, revision: 'r' },
+  ]);
+  const rows = view('map', { ...opts, query: 'database' }).rows as { id: string; kind: string }[];
+  // without the binding lift this map is empty: no group scores for the query
+  expect(rows.some((r) => r.kind === 'folder')).toBe(true);
+  const noLift = buildAtlas({ docs, links }, [page], rules, [], new Map(), [
+    { query: 'полностью другие слова', id: docs[1].id, revision: 'r' },
+  ]);
+  expect(noLift('map', { ...opts, query: 'database' }).rows).toEqual([]);
+});
 it('bounds large overviews and paginates without repeating rows', () => {
   const many = Array.from({ length: 80 }, (_, i) => ({ id: 'doc:' + i, path: i + '/test.md', revision: 'r' }));
   const view = buildAtlas({ docs: many, links: [] }, [], [], []);
