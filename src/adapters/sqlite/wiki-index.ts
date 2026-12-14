@@ -395,8 +395,16 @@ export class WikiIndex {
             .prepare('SELECT page_id, revision, proposal FROM wiki_deltas WHERE key=? AND proposal IS NOT NULL')
             .get(key);
           if (!row) throw new UserFacingError('Unknown or resolved Wiki proposal.');
-          if (page && (row.page_id !== page.id || row.revision !== page.baseRevision))
-            throw new UserFacingError('Wiki proposal target or revision mismatch.');
+          if (page && !row.page_id)
+            throw new UserFacingError(
+              'This proposal has no target page: resolve it with a key-only review (pass "key" without "page").'
+            );
+          if (page && row.page_id !== page.id)
+            throw new UserFacingError('Wiki proposal target mismatch: the proposal belongs to another page.');
+          if (page && row.revision !== page.baseRevision)
+            throw new UserFacingError(
+              'The proposal base is stale: the page head moved on. Resolve it with a key-only review (pass "key" without "page"), or re-contribute from the current head.'
+            );
           proposal = row.proposal as string;
           db.prepare('UPDATE wiki_deltas SET proposal=NULL WHERE key=?').run(key);
         }
