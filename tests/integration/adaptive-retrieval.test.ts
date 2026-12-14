@@ -41,6 +41,53 @@ it('learns only from explicit confirmation and drops stale boosts across session
   expect((await modeQuery('adaptive')).results).toEqual([]);
   await expect(app.knowledge.retrieve({ action, input })).rejects.toThrow();
 });
+it('keeps steward-reviewed pages in adaptive output and drops stale ones (3.14.1 regression)', async () => {
+  const hit = (await modeQuery('fts', 'reconnect')).results[0];
+  const pageInput = {
+    author,
+    id: 'wiki:reviewed',
+    type: 'topic',
+    title: 'Reviewed page',
+    summary: 'Curated recovery overview.',
+    aliases: [],
+    questions: [],
+    keywords: [],
+    related: [],
+    sources: [{ id: hit.id, revision: hit.revision }],
+  };
+  const { page } = await app.wiki.run({ action: 'contribute', input: pageInput });
+  const q = 'Curated recovery overview';
+  expect((await modeQuery('adaptive', q)).results[0]).toMatchObject({ id: 'wiki:reviewed', status: 'unreviewed' });
+  // the Steward review marks the revision reviewed — the page must stay visible
+  await app.pages.index.review({
+    author,
+    reason: 'Lead verified the summary against the source',
+    page: { ...pageInput, baseRevision: page.revision },
+  });
+  const after = await modeQuery('adaptive', q);
+  expect(after.results[0]).toMatchObject({ id: 'wiki:reviewed', status: 'reviewed' });
+  // an equally matching unreviewed page ranks below the reviewed one
+  await app.wiki.run({
+    action: 'contribute',
+    input: {
+      ...pageInput,
+      author: 'agent:other',
+      id: 'wiki:reviewed-2',
+      title: 'Reviewed page 2',
+      sources: [{ id: hit.id, revision: hit.revision }],
+    },
+  });
+  const both = await modeQuery('adaptive', q);
+  // the reviewed page outranks everything else for the query; the unreviewed
+  // twin and the source citation follow
+  const ids = both.results.map((r) => r.id);
+  expect(ids[0]).toBe('wiki:reviewed');
+  expect(ids).toContain('wiki:reviewed-2');
+  // a changed source makes the page stale — it leaves the output again
+  writeFileSync(join(dir, 'transport.md'), '# New procedure\n\nChanged.');
+  const stale = await modeQuery('adaptive', q);
+  expect(stale.results.some((r) => r.id === 'wiki:reviewed')).toBe(false);
+});
 it('binds a Wiki page directly and surfaces it through confirmed citations', async () => {
   const hit = (await modeQuery('fts', 'reconnect')).results[0];
   const { id, revision } = hit;
