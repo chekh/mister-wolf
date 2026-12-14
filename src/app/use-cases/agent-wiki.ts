@@ -23,7 +23,6 @@ export function wikiNode(page: WikiPage) {
     title,
     type,
     revision,
-    review: 'unreviewed' as const,
     ...(page.mergedInto ? { mergedInto: page.mergedInto } : {}),
   };
 }

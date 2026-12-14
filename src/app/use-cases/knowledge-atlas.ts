@@ -134,9 +134,12 @@ export function buildAtlas(
     // add a bonus to every group containing the bound source.
     const lift = new Map<string, number>();
     if (options.query && confirmed.length) {
-      const queryTokens = options.query.toLowerCase().split(/\s+/).filter(Boolean);
+      const strip = (t: string) => t.replace(/[?!.:;,]+$/u, '');
+      const queryTokens = options.query.toLowerCase().split(/\s+/).filter(Boolean).map(strip);
       for (const binding of confirmed) {
-        const overlap = queryTokens.filter((t) => binding.query.toLowerCase().split(/\s+/).includes(t)).length;
+        const overlap = queryTokens.filter((t) =>
+          binding.query.toLowerCase().split(/\s+/).filter(Boolean).map(strip).includes(t)
+        ).length;
         if (!overlap) continue;
         const bound = root(binding.id);
         const members = pageDocs.get(bound) ?? [bound];

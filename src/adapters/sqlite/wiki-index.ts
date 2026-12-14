@@ -266,6 +266,12 @@ export class WikiIndex {
         author TEXT NOT NULL, reason TEXT NOT NULL, created_at TEXT NOT NULL,
         PRIMARY KEY(query,source)
       )`);
+      // 3.13.x stored raw query tails (?!.:;,); retrieval now matches stripped
+      // queries, so normalize legacy rows once — idempotent after the first run
+      db.exec(
+        `UPDATE wiki_confirmations SET query = rtrim(query, ' ?!.:;,')
+         WHERE query != rtrim(query, ' ?!.:;,')`
+      );
       const result = db
         .prepare(
           `INSERT INTO wiki_confirmations VALUES (?,?,?,?,?,?)
