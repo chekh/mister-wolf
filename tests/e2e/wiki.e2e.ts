@@ -134,3 +134,22 @@ it('accepts one parallel delivery and exposes a verified answer to a new CLI pro
   const cite = json('wiki', 'sources', match.id).sources[0];
   expect(json('graph', 'open', cite.id, '--revision', cite.revision).text).toContain('transport failure');
 });
+
+it('names the live successor when confirming an archived memory source', () => {
+  const created = (title: string, body: string) =>
+    runCli(
+      ['add', '--type', 'lesson', '--title', title, '--body', body, '--created-by', 'agent:writer'],
+      dir
+    ).stdout.match(/mem_[a-z0-9_]+/)?.[0];
+  const old = created('Old rule', 'Retry twice.');
+  const successor = created('New rule', 'Retry with backoff.');
+  expect(runCli(['supersede', old!, successor!], dir).status).toBe(0);
+  const { revision } = json('graph', 'open', old!).node;
+  writeFileSync(
+    join(dir, 'confirm.json'),
+    JSON.stringify({ query: 'old rule', id: old, revision, author: 'agent:writer', reason: 'Try an archived source' })
+  );
+  const res = runCli(['wiki', 'confirm', '--input', 'confirm.json'], dir);
+  expect(res.status).not.toBe(0);
+  expect(res.stderr).toContain(`use its successor ${successor}`);
+});

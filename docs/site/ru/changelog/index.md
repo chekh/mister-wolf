@@ -10,6 +10,16 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [3.14.0] - Unreleased
+
+### Added
+
+- `wiki confirm` accepts Wiki page ids directly: curated pages can carry confirmed bindings, stale page revisions are rejected with a directed error, and bound pages surface through adaptive citations.
+- Confirming an archived or superseded memory source names its live successor in the error, and `graph open` exposes `supersededBy` on memory nodes.
+- Steward page reviews mark the produced revision `reviewed`; newer revisions return to `unreviewed`, and staleness keeps precedence.
+- `wolf learn dismiss` accepts several signal ids in one command.
+- `wiki map --query` and `wiki regions --query` lift regions containing confirmed sources whose query terms overlap, so bound knowledge surfaces in map exploration too.
+
 ## [3.13.1] - 2026-12-14
 
 ### Fixed

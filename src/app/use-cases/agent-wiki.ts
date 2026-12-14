@@ -23,7 +23,6 @@ export function wikiNode(page: WikiPage) {
     title,
     type,
     revision,
-    review: 'unreviewed' as const,
     ...(page.mergedInto ? { mergedInto: page.mergedInto } : {}),
   };
 }
@@ -84,7 +83,9 @@ export class AgentWiki {
           ? 'conflicted'
           : page.partial
             ? 'partial'
-            : 'unreviewed';
+            : this.index.isReviewed(page.id, page.revision)
+              ? 'reviewed'
+              : 'unreviewed';
     return { page, status, sources };
   }
 

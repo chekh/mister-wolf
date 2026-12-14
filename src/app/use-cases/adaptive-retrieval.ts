@@ -11,14 +11,26 @@ const text = (max: number) =>
     .max(max)
     .regex(/^[^\0]+$/);
 const query = text(512)
-  .transform((q) => q.normalize('NFKC').toLowerCase().replace(/\s+/gu, ' '))
+  .transform((q) =>
+    q
+      .normalize('NFKC')
+      .toLowerCase()
+      .replace(/\s+/gu, ' ')
+      .replace(/[?!.:;,]+$/u, '')
+  )
   .pipe(text(512));
+const loose = (t: string) =>
+  t
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/\s+/gu, ' ')
+    .replace(/[?!.:;,]+$/u, '');
 const schema = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('confirm'),
     input: z.strictObject({
       query,
-      id: text(2048).regex(/^(doc:.+|mem_[a-zA-Z0-9_-]+)$/),
+      id: text(2048).regex(/^(doc:.+|mem_[a-zA-Z0-9_-]+|wiki:[^\s#]+)$/),
       revision: z.string().regex(/^[a-f0-9]{64}$/),
       author: text(128),
       reason: text(600),
@@ -65,11 +77,26 @@ export async function retrieve(
     const { id, revision } = request.input;
     if (id.startsWith('doc:') && !documents.get(id))
       throw new UserFacingError('Choose an indexed document or section.');
+    if (id.startsWith('wiki:')) {
+      const entry = wiki.index.get(id);
+      if (!entry) throw new UserFacingError('Choose an existing Wiki page.');
+      if (entry.revision !== revision) throw new UserFacingError('Choose the current revision of the Wiki page.');
+    }
     const evidence = await open(id, revision, paths);
     if (id.startsWith('mem_')) {
       const object = await store.get(id);
-      if (!object || !live(object.status) || learningSignalRevision(object) !== revision)
-        throw new UserFacingError('Choose a current memory source.');
+      const successor =
+        object && !live(object.status) && typeof object.superseded_by === 'string' ? object.superseded_by : undefined;
+      if (!object || !live(object.status) || learningSignalRevision(object) !== revision) {
+        if (!object) throw new UserFacingError('Choose a current memory source.');
+        if (!live(object.status))
+          throw new UserFacingError(
+            successor
+              ? `Choose a current memory source: ${id} is ${object.status}; use its successor ${successor}.`
+              : `Choose a current memory source: ${id} is ${object.status}.`
+          );
+        throw new UserFacingError('Choose the current revision of the memory source.');
+      }
     }
     if (!evidence.text.trim()) throw new UserFacingError('Empty evidence.');
     return wiki.index.confirm(request.input);
@@ -106,6 +133,12 @@ export async function retrieve(
   );
   (await index.search(q, { limit: 12 })).forEach(({ object }, i) => recall(object.id, 84 - i * 3, 'fts'));
   async function cite(id: string, revision: string, score: number, via: string) {
+    if (id.startsWith('wiki:')) {
+      const entry = wiki.index.get(id);
+      if (!entry || entry.revision !== revision || (ranked.get(id)?.score ?? 0) >= score) return;
+      offer(score, { id, revision, kind: 'wiki', title: entry.title, excerpt: entry.summary, via });
+      return;
+    }
     if (id.startsWith('mem_')) return recall(id, score, via, revision);
     const node = documents.get(id);
     if (!node || node.revision !== revision || (ranked.get(id)?.score ?? 0) >= score) return;
@@ -129,7 +162,7 @@ export async function retrieve(
   for (const [i, { page, status }] of (await wiki.inspect(pages, objects)).entries()) {
     if (status !== 'unreviewed' || page.sources.some((s) => s.id.startsWith('mem_') && !memory.has(s.id))) continue;
     const exact = [...page.aliases, ...page.keywords, ...(mode === 'wiki' ? [] : page.questions)].some(
-      (t) => t.normalize('NFKC').toLowerCase().replace(/\s+/gu, ' ') === q
+      (t) => loose(t) === q
     );
     const score = (exact ? 99 : 86) - i * 3;
     offer(score, {

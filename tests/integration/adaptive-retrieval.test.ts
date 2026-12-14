@@ -41,6 +41,40 @@ it('learns only from explicit confirmation and drops stale boosts across session
   expect((await modeQuery('adaptive')).results).toEqual([]);
   await expect(app.knowledge.retrieve({ action, input })).rejects.toThrow();
 });
+it('binds a Wiki page directly and surfaces it through confirmed citations', async () => {
+  const hit = (await modeQuery('fts', 'reconnect')).results[0];
+  const { id, revision } = hit;
+  const contributed = await app.wiki.run({
+    action: 'contribute',
+    input: {
+      author,
+      id: 'wiki:recovery',
+      type: 'topic',
+      title: 'Recovery',
+      summary: 'Curated recovery overview.',
+      aliases: [],
+      questions: [],
+      sources: [{ id: hit.id, revision: hit.revision }],
+    },
+  });
+  const pageRevision = contributed.page.revision;
+  const bind = {
+    query: 'как восстановить связь',
+    id: 'wiki:recovery',
+    revision: pageRevision,
+    author,
+    reason: 'Curated overview verified by the lead',
+  };
+  await expect(
+    app.knowledge.retrieve({ action: 'confirm', input: { ...bind, revision: '0'.repeat(64) } })
+  ).rejects.toThrow(/current revision of the Wiki page/);
+  await expect(app.knowledge.retrieve({ action: 'confirm', input: bind })).resolves.toMatchObject({
+    status: 'confirmed',
+  });
+  app = createCliContainer(dir);
+  const answer = await modeQuery('adaptive', 'Как восстановить связь?');
+  expect(answer.results[0]).toMatchObject({ id: 'wiki:recovery', via: 'confirmed', revision: pageRevision });
+});
 it('separates Wiki questions from aliases, includes original revisions, and bounds output', async () => {
   const { id, revision } = await fixture();
   await app.wiki.run({

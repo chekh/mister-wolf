@@ -45,6 +45,9 @@ const REVIEW_SCHEMA = `CREATE TABLE IF NOT EXISTS wiki_reviews (
   seq INTEGER PRIMARY KEY, author TEXT NOT NULL, reason TEXT NOT NULL,
   created_at TEXT NOT NULL, key TEXT, proposal TEXT, changes TEXT NOT NULL,
   undo INTEGER UNIQUE REFERENCES wiki_reviews(seq)
+);
+CREATE TABLE IF NOT EXISTS wiki_reviewed (
+  page_id TEXT PRIMARY KEY, revision TEXT NOT NULL
 )`;
 
 export interface StewardEvent {
@@ -263,6 +266,12 @@ export class WikiIndex {
         author TEXT NOT NULL, reason TEXT NOT NULL, created_at TEXT NOT NULL,
         PRIMARY KEY(query,source)
       )`);
+      // 3.13.x stored raw query tails (?!.:;,); retrieval now matches stripped
+      // queries, so normalize legacy rows once — idempotent after the first run
+      db.exec(
+        `UPDATE wiki_confirmations SET query = rtrim(query, ' ?!.:;,')
+         WHERE query != rtrim(query, ' ?!.:;,')`
+      );
       const result = db
         .prepare(
           `INSERT INTO wiki_confirmations VALUES (?,?,?,?,?,?)
@@ -282,6 +291,26 @@ export class WikiIndex {
           'SELECT source AS id,revision,author,reason FROM wiki_confirmations WHERE query=? ORDER BY created_at DESC,source LIMIT 12'
         )
         .all(query) as unknown as { id: string; revision: string; author: string; reason: string }[];
+    });
+  }
+
+  confirmations(limit = 200) {
+    return this.read([], (db) => {
+      if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE name='wiki_confirmations'").get()) return [];
+      return db
+        .prepare(
+          'SELECT query, source AS id, revision FROM wiki_confirmations ORDER BY created_at DESC, source LIMIT ?'
+        )
+        .all(limit) as unknown as Array<{ query: string; id: string; revision: string }>;
+    });
+  }
+
+  /** The page head was produced by a Steward review (status 'reviewed'). */
+  isReviewed(id: string, revision: string): boolean {
+    return this.read(false, (db) => {
+      if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE name='wiki_reviewed'").get()) return false;
+      const row = db.prepare('SELECT revision FROM wiki_reviewed WHERE page_id = ?').get(id);
+      return Boolean(row && row.revision === revision);
     });
   }
 
@@ -364,6 +393,11 @@ export class WikiIndex {
       const save = (edit: WikiContribution, options?: { mergedInto?: string; restoring?: boolean }) => {
         if (!edit.baseRevision) throw new UserFacingError('A Steward edit requires an existing revision.');
         const saved = this.savePage(db, { ...edit, author }, options);
+        if (!options?.restoring)
+          db.prepare(
+            `INSERT INTO wiki_reviewed(page_id, revision) VALUES (?, ?)
+             ON CONFLICT(page_id) DO UPDATE SET revision = excluded.revision`
+          ).run(saved.id, saved.revision);
         changes.push({ id: saved.id, before: edit.baseRevision, after: saved.revision });
       };
       if (undo !== undefined) {

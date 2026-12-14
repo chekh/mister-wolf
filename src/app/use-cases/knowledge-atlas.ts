@@ -25,7 +25,8 @@ export function buildAtlas(
   pages: ReturnType<WikiIndex['atlas']>,
   rules: Binding[],
   hits: string[],
-  memory = new Map<string, string>()
+  memory = new Map<string, string>(),
+  confirmed: Array<{ query: string; id: string; revision: string }> = []
 ) {
   const nodes = new Map(docs.map((d) => [d.id, d]));
   const paths = new Map(docs.map((d) => [d.path, d.id]));
@@ -129,13 +130,31 @@ export function buildAtlas(
     const focus = options.region ? groups.get(options.region) : undefined;
     if (options.region !== undefined && !focus)
       throw new UserFacingError('Unknown Atlas region. Run wolf wiki regions.');
+    // Confirmed bindings lift their regions: query terms overlapping a binding
+    // add a bonus to every group containing the bound source.
+    const lift = new Map<string, number>();
+    if (options.query && confirmed.length) {
+      const strip = (t: string) => t.replace(/[?!.:;,]+$/u, '');
+      const queryTokens = options.query.toLowerCase().split(/\s+/).filter(Boolean).map(strip);
+      for (const binding of confirmed) {
+        const overlap = queryTokens.filter((t) =>
+          binding.query.toLowerCase().split(/\s+/).filter(Boolean).map(strip).includes(t)
+        ).length;
+        if (!overlap) continue;
+        const bound = root(binding.id);
+        const members = pageDocs.get(bound) ?? [bound];
+        for (const member of members)
+          for (const group of membership.get(member) ?? [])
+            lift.set(group, Math.max(lift.get(group) ?? 0, overlap * 8));
+      }
+    }
     const selected = focus
       ? [focus]
       : [...groups.values()]
-          .filter((g) => !options.query || g.score)
+          .filter((g) => !options.query || g.score || lift.has(g.id))
           .sort(
             (a, b) =>
-              b.score - a.score ||
+              b.score + (lift.get(b.id) ?? 0) - (a.score + (lift.get(a.id) ?? 0)) ||
               Number(b.kind === 'wiki') - Number(a.kind === 'wiki') ||
               b.members.size - a.members.size ||
               a.id.localeCompare(b.id)

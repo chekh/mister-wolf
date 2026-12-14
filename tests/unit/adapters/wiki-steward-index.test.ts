@@ -118,6 +118,15 @@ it('guards both revisions and rolls back a partially applied merge and resolutio
   expect(() => index.review({ ...review, page })).toThrow(/existing revision/);
 });
 
+it('marks reviewed revisions and keeps the marker off stale heads', () => {
+  const { id, revision } = index.save(page);
+  expect(index.isReviewed(id, revision)).toBe(false);
+  index.review({ ...review, page: { ...page, baseRevision: revision, summary: 'Reviewed update.' } });
+  const updated = index.get(id)!;
+  expect(index.isReviewed(id, updated.revision)).toBe(true);
+  expect(index.isReviewed(id, revision)).toBe(false);
+});
+
 it('refuses to undo across a subsequent edit, leaving the proposal resolved', () => {
   const event = index.review(setup());
   const changed = index.save({ ...page, baseRevision: event.changes[0].after, summary: 'Later.' });
