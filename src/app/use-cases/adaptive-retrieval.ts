@@ -4,7 +4,6 @@ import { learningSignalRevision } from '../../domain/learning-signals.js';
 import { isLiveMemoryObject } from '../../domain/knowledge-edges.js';
 import type { KnowledgeDependencies } from './project-knowledge.js';
 import { resolveObjects, revisionResolver } from './object-resolver.js';
-
 const text = (max: number) =>
   z
     .string()
@@ -42,7 +41,7 @@ const schema = z.discriminatedUnion('action', [
     action: z.literal('context'),
     query,
     budget: z.number().int().min(256).max(16000).default(2500),
-    mode: z.enum(['fts', 'graph', 'wiki', 'questions', 'adaptive']).default('adaptive'),
+    mode: z.enum(['fts', 'graph', 'wiki', 'questions', 'adaptive', 'vector', 'hybrid']).default('adaptive'),
   }),
 ]);
 type Result = {
@@ -66,11 +65,12 @@ const live = (status: string) => isLiveMemoryObject({ status });
 const root = (id: string) => id.split('#')[0];
 
 export async function retrieve(
-  { documents, store, wiki, index }: KnowledgeDependencies,
+  deps: KnowledgeDependencies,
   raw: unknown,
   refresh: () => Promise<Set<string>>,
   open: Open
-) {
+): Promise<import('./vector-retrieval.js').RetrievalResult | { id: string; revision: string; status: string }> {
+  const { documents, store, wiki, index, vectors } = deps;
   const parsed = schema.safeParse(raw);
   if (!parsed.success) throw new UserFacingError('Invalid retrieval request: ' + parsed.error.issues[0].message);
   const request = parsed.data;
@@ -104,6 +104,21 @@ export async function retrieve(
     return wiki.index.confirm(request.input);
   }
   const { mode, query: q, budget } = request;
+  // 3.15.0 phase B (REQ-B8): vector/hybrid dispatch after the shared schema and
+  // refresh — one freshness pass per request, like the existing modes.
+  if (mode === 'vector' || mode === 'hybrid') {
+    const { vectorModeRetrieve } = await import('./vector-retrieval.js');
+    // Context mode always returns the RetrievalResult shape; the union member
+    // (confirm receipt) is unreachable for action='context'.
+    const runAdaptive = async () =>
+      (await retrieve(
+        deps,
+        { action: 'context', query: q, budget, mode: 'adaptive' },
+        refresh,
+        open
+      )) as import('./vector-retrieval.js').RetrievalResult;
+    return vectorModeRetrieve(mode, { documents, store, wiki, index, vectors }, { query: q, budget }, runAdaptive);
+  }
   const graph = mode === 'graph' || mode === 'adaptive';
   const useWiki = mode !== 'fts' && mode !== 'graph';
   const ranked = new Map<string, { score: number; row: Result }>();

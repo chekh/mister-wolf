@@ -27,6 +27,11 @@ export function indexPath(baseDir: string): string {
   return join(cacheDir(baseDir), 'index.sqlite');
 }
 
+/** 3.15.0 phase B (REQ-B3, design §4.2): per-worktree vector cache next to the knowledge index. */
+export function vectorsPath(baseDir: string, worktree?: string | null): string {
+  return join(cacheDir(baseDir), `vectors-v1-${worktree ?? 'main'}.sqlite`);
+}
+
 export function thinkingDir(baseDir: string): string {
   return join(baseDir, '.wolf', 'thinking');
 }

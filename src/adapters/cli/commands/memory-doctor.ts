@@ -4,6 +4,7 @@ import { existsSync, readdirSync, realpathSync, readFileSync } from 'fs';
 import { readFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { runDoctor } from '../../../app/use-cases/doctor.js';
+import { embeddingsIssues } from '../../../app/use-cases/embeddings-status.js';
 import { incompleteFaceOperations } from '../../../app/use-cases/face-operation.js';
 import { runArtifactLint } from '../../../app/use-cases/lint-artifacts.js';
 import { detectPlatformMismatch } from '../../../app/use-cases/platform-mismatch.js';
@@ -265,6 +266,7 @@ export function memoryDoctorCommand(): Command {
         isSandbox: isSandboxPath,
         readFile: readFileOrNull,
         detectMismatch: makeDetectMismatch(PLATFORM_ADAPTERS),
+        embeddingsIssues: embeddingsIssues,
       });
 
       console.log(`# wolf doctor — binary schema v${report.binarySchemaVersion}`);

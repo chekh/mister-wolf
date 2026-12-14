@@ -105,6 +105,8 @@ export interface KnowledgeDependencies {
   relations: RelationLog;
   documents: DocumentKnowledgeIndex;
   wiki: AgentWiki;
+  /** 3.15.0 phase B (REQ-B8): optional vector retrieval; absent = fallback always. */
+  vectors?: import('./vector-retrieval.js').VectorKnowledgeDependencies;
 }
 
 export class ProjectKnowledge {

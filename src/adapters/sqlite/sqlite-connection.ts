@@ -31,12 +31,25 @@ export function isSqliteBusy(error: unknown): boolean {
  * file, so a one-time failure (another process holds the lock) is repaired by
  * the next writer. Read-only connections inherit the file's journal mode.
  */
-export function openSqlite(path: string, options: { readOnly?: boolean; timeout?: number } = {}): DatabaseSync {
+export function openSqlite(
+  path: string,
+  options: { readOnly?: boolean; timeout?: number; pageSize?: number } = {}
+): DatabaseSync {
   const db = new DatabaseSync(path, {
     readOnly: options.readOnly ?? false,
     timeout: options.timeout ?? busyTimeoutMs(),
   });
   if (!options.readOnly) {
+    // Vector store (design §4.4): a larger page size means fewer overflow pages
+    // for BLOB rows. Only meaningful on an empty database (before the first
+    // table); silently ignored on an existing one — never change it there.
+    if (options.pageSize !== undefined) {
+      try {
+        db.exec(`PRAGMA page_size=${options.pageSize}`);
+      } catch {
+        // Busy: never fail the open because of a pragma.
+      }
+    }
     try {
       db.exec('PRAGMA journal_mode=WAL');
     } catch {

@@ -135,6 +135,48 @@ export class DocumentKnowledgeIndex {
     }));
   }
 
+  /**
+   * 3.15.0 phase B (design §4.6): every indexed section with its text, for the
+   * vector indexer in `all` mode — a full-pass consumer, not the warm path.
+   */
+  sections(): Array<{
+    id: string;
+    path: string;
+    revision: string;
+    title: string;
+    kind: string;
+    startLine: number;
+    endLine: number;
+    text: string;
+  }> {
+    return this.use(
+      (db) =>
+        db
+          .prepare(
+            `
+        SELECT d.id, d.path, d.revision,
+               json_extract(d.node,'$.title') AS title,
+               json_extract(d.node,'$.kind') AS kind,
+               json_extract(d.node,'$.startLine') AS startLine,
+               json_extract(d.node,'$.endLine') AS endLine,
+               s.body AS text
+        FROM knowledge_documents d JOIN document_search s ON s.rowid = d.rowid
+        ORDER BY d.path, d.id
+      `
+          )
+          .all() as Array<{
+          id: string;
+          path: string;
+          revision: string;
+          title: string;
+          kind: string;
+          startLine: number;
+          endLine: number;
+          text: string;
+        }>
+    );
+  }
+
   status() {
     return this.use(indexStatus);
   }

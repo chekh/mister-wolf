@@ -4,6 +4,8 @@ import yaml from 'js-yaml';
 import { z } from 'zod';
 import type { FieldSpec, MemoryType, MemoryTypeDeclaration } from '../../domain/memory-types.js';
 import type { WolfConfig } from '../../domain/taxonomy.js';
+import { DEFAULT_EMBEDDINGS_CONFIG, resolveEmbeddingsConfig } from '../../domain/embeddings.js';
+import type { EmbeddingsConfig } from '../../domain/embeddings.js';
 import { getWolfVersion } from '../version.js';
 import { configPath } from './project-paths.js';
 
@@ -26,6 +28,50 @@ const ProjectTypeDeclSchema = z.object({
   subdir_shared: z.string().nullable().catch(null),
   fields: z.record(z.string(), FieldSpecSchema).catch({}),
 });
+
+// 3.15.0 phase B (REQ-B6, design §4.10): experimental embeddings block. Any
+// junk inside silently yields defaults — the option must not break commands.
+const EmbeddingsSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    provider: z.string().optional(),
+    model: z.string().optional(),
+    quantization: z.string().optional(),
+    resources: z
+      .object({
+        threads: z.number().int().positive().optional(),
+        batch_size: z.number().int().positive().optional(),
+        batch_pause_ms: z.number().int().positive().optional(),
+        worker_idle_timeout_sec: z.number().int().positive().optional(),
+        max_storage_mb: z.number().int().positive().optional(),
+      })
+      .optional()
+      .catch(undefined),
+    indexing: z
+      .object({
+        mode: z.enum(['smart', 'all']).optional(),
+        incremental: z.boolean().optional(),
+        include: z.array(z.string()).optional(),
+      })
+      .optional()
+      .catch(undefined),
+    storage: z
+      .object({
+        engine: z.enum(['blob', 'vec0']).optional(),
+        precision: z.string().optional(),
+      })
+      .optional()
+      .catch(undefined),
+    retrieval: z
+      .object({
+        mode: z.enum(['disabled', 'vector', 'hybrid']).optional(),
+        fallback: z.string().optional(),
+      })
+      .optional()
+      .catch(undefined),
+  })
+  .optional()
+  .catch(undefined);
 
 const ConfigFileSchema = z.object({
   // P214 (C7): штамп версии писавшего бинарья; drift-чек легаси-дампов — в validate
@@ -92,6 +138,8 @@ const ConfigFileSchema = z.object({
       character: z.array(z.string().min(1)).min(7).max(10),
     })
     .optional(),
+  // 3.15.0 phase B (REQ-B6): embeddings — экспериментальная секция, битый блок молча даёт дефолты.
+  embeddings: EmbeddingsSchema,
 });
 
 export class ConfigLoadError extends Error {}
@@ -150,6 +198,7 @@ function mapConfigFile(cfg: z.infer<typeof ConfigFileSchema>): WolfConfig {
       effectivenessThresholds: mapEffectivenessThresholds(cfg.learning?.effectiveness_thresholds),
     },
     facets: cfg.facets,
+    embeddings: cfg.embeddings === undefined ? undefined : resolveEmbeddingsConfig(cfg.embeddings),
     delivery:
       cfg.delivery === undefined
         ? undefined
@@ -280,6 +329,36 @@ function renderDelivery(d?: WolfConfig['delivery']): Record<string, number> | un
 }
 
 /**
+ * 3.15.0 phase B: the embeddings block round-trips only when the user
+ * configured something non-default — an untouched experiment stays invisible
+ * in regenerated config files.
+ */
+function renderEmbeddings(e?: EmbeddingsConfig): Record<string, unknown> | undefined {
+  if (e === undefined) return undefined;
+  if (JSON.stringify(e) === JSON.stringify(DEFAULT_EMBEDDINGS_CONFIG)) return undefined;
+  return {
+    enabled: e.enabled,
+    provider: e.provider,
+    model: e.model,
+    quantization: e.quantization,
+    resources: {
+      threads: e.resources.threads,
+      batch_size: e.resources.batchSize,
+      batch_pause_ms: e.resources.batchPauseMs,
+      worker_idle_timeout_sec: e.resources.workerIdleTimeoutSec,
+      max_storage_mb: e.resources.maxStorageMb,
+    },
+    indexing: {
+      mode: e.indexing.mode,
+      incremental: e.indexing.incremental,
+      include: [...e.indexing.include],
+    },
+    storage: { engine: e.storage.engine, precision: e.storage.precision },
+    retrieval: { mode: e.retrieval.mode, fallback: e.retrieval.fallback },
+  };
+}
+
+/**
  * P214 (C7/C8): конфиг без дампа memory_types.core (~570 строк канона) — вместо
  * него top-level `wolf_version`-штамп; drift легаси-дампов ловит validate.
  * Полный round-trip всех секций (фикс M8): pricing/analytics/learning/facets/
@@ -298,6 +377,7 @@ export function renderConfigYaml(existing: WolfConfig | null): string {
     pricing: existing?.pricing,
     analytics: renderAnalytics(existing?.analytics),
     facets: existing?.facets,
+    embeddings: renderEmbeddings(existing?.embeddings),
     delivery: renderDelivery(existing?.delivery),
   };
   const projectTypes = existing?.projectTypes ?? [];

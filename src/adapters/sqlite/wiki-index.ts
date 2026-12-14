@@ -317,6 +317,20 @@ export class WikiIndex {
     });
   }
 
+  /**
+   * 3.15.0 phase B (design §4.6): full current pages for the vector indexer —
+   * a full-pass consumer (build), not the warm retrieval path.
+   */
+  all(): WikiPage[] {
+    return this.read([], (db) =>
+      pages(
+        db
+          .prepare('SELECT r.page FROM wiki_heads h JOIN wiki_revisions r ON r.seq = h.seq ORDER BY h.id')
+          .all() as Array<{ page: string }>
+      )
+    );
+  }
+
   atlas() {
     return this.read([], (db) =>
       db

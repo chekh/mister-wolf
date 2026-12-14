@@ -21,12 +21,35 @@ function ensureDist() {
   if (r.status !== 0) throw new Error('generate-cli-reference: npm run build failed');
 }
 
-/** Фактический help собранного CLI по полному пути команды (`session wrap-up`). */
-function helpText(path) {
-  return execFileSync('node', [cliJs, ...path, '--help'], {
-    encoding: 'utf8',
-    maxBuffer: 8 * 1024 * 1024,
-  }).replace(/\n+$/, '');
+/** Фактический help команды — в процессе (commander helpInformation()),
+ * без спавна процесса на каждую команду: ~90 spawnSync держали vitest-форк
+ * молчащим 3+ минуты (RPC onTaskUpdate timeouts в полном прогоне). Чтобы
+ * usage показывал «wolf <name>» как при `wolf <path> --help`, команда
+ * подключается к свежему корню с именем wolf (commander строит usage из
+ * цепочки родителей). Вывод байт-в-байт равен спавненному. */
+const { Command: Commander } = await import('commander');
+
+function helpText(node) {
+  if (node.path.length === 1) {
+    // изолированная корневая команда не знает имени программы — подключаем
+    // к свежему корню wolf; addCommand переподчиняет, поэтому строго один раз
+    const root = new Commander('wolf');
+    root.addCommand(node.cmd);
+  }
+  // outputHelp() (не helpInformation()) — только он включает addHelpText
+  // before/after; перехват stdout вместо спавна процесса на команду
+  const parts = [];
+  const originalWrite = process.stdout.write;
+  process.stdout.write = (chunk) => {
+    parts.push(chunk);
+    return true;
+  };
+  try {
+    node.cmd.outputHelp();
+  } finally {
+    process.stdout.write = originalWrite;
+  }
+  return parts.join('').replace(/\n+$/, '');
 }
 
 /** Дерево подкоманд реальной команды. Скрытость — приватное `_hidden`
@@ -37,13 +60,13 @@ function subcommands(cmd, path) {
     .filter((sub) => sub.name() !== 'help')
     .map((sub) => {
       const p = [...path, sub.name()];
-      return { name: sub.name(), hidden: sub._hidden === true, path: p, subs: subcommands(sub, p) };
+      return { name: sub.name(), hidden: sub._hidden === true, path: p, cmd: sub, subs: subcommands(sub, p) };
     });
 }
 
 function renderCommand(node, depth) {
   const heading = `${'#'.repeat(Math.min(3 + depth, 6))} wolf ${node.path.join(' ')}${node.hidden ? ' (hidden)' : ''}`;
-  const out = [heading, '', '```text', helpText(node.path), '```', ''];
+  const out = [heading, '', '```text', helpText(node), '```', ''];
   for (const sub of node.subs) out.push(...renderCommand(sub, depth + 1));
   return out;
 }
@@ -60,11 +83,13 @@ export async function generateReference() {
       synonyms.push(`- \`wolf ${spec.name}\` — скрытый синоним: \`analytics --view ${spec.aliasView}\``);
       continue;
     }
+    const loaded = await spec.load();
     const node = {
       name: spec.name,
       hidden: spec.hidden === true,
       path: [spec.name],
-      subs: subcommands(await spec.load(), [spec.name]),
+      cmd: loaded,
+      subs: subcommands(loaded, [spec.name]),
     };
     (node.hidden ? hidden : visible).push(node);
   }
