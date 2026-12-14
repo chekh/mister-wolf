@@ -3,6 +3,26 @@ import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { DEFAULT_BUSY_TIMEOUT_MS, withWriteTransaction } from './sqlite-connection.js';
 
+/**
+ * Candidate spellings of a node id. Search returns percent-encoded section
+ * anchors; accept decoded input (and re-encoded anchors) so both forms resolve.
+ */
+function nodeIdVariants(id: string): string[] {
+  if (!id.includes('#')) return [id];
+  const variants = new Set<string>([id]);
+  const hash = id.indexOf('#');
+  const head = id.slice(0, hash + 1);
+  const anchor = id.slice(hash + 1);
+  try {
+    const decodedAnchor = decodeURIComponent(anchor);
+    variants.add(head + encodeURIComponent(decodedAnchor));
+    variants.add(head + decodedAnchor);
+  } catch {
+    // malformed escape sequence — the exact id is the only candidate
+  }
+  return [...variants];
+}
+
 export interface DocumentNode {
   id: string;
   kind: 'document' | 'section';
@@ -254,7 +274,9 @@ export class DocumentKnowledgeIndex {
 
   get(id: string): DocumentNode | null {
     return this.use((db) => {
-      const row = db.prepare('SELECT node FROM knowledge_documents WHERE id = ?').get(id);
+      const row = nodeIdVariants(id)
+        .map((variant) => db.prepare('SELECT node FROM knowledge_documents WHERE id = ?').get(variant))
+        .find((row) => row !== undefined && row !== null);
       return row ? (JSON.parse(row.node as string) as DocumentNode) : null;
     });
   }
@@ -295,18 +317,26 @@ export class DocumentKnowledgeIndex {
   }
 
   edges(id: string, type?: string): KnowledgeEdge[] {
-    return this.use(
-      (db) =>
-        db
-          .prepare(
-            `
+    return this.use((db) => {
+      const statement = db.prepare(
+        `
       SELECT origin AS "from", target AS "to", type, path AS source
       FROM knowledge_document_edges
       WHERE (origin = ? OR target = ?) AND (? IS NULL OR type = ?)
       ORDER BY path, origin, target, type
     `
-          )
-          .all(id, id, type ?? null, type ?? null) as unknown as KnowledgeEdge[]
-    );
+      );
+      const seen = new Set<string>();
+      const rows: KnowledgeEdge[] = [];
+      for (const variant of nodeIdVariants(id)) {
+        for (const row of statement.all(variant, variant, type ?? null, type ?? null) as unknown as KnowledgeEdge[]) {
+          const dedupe = JSON.stringify(row);
+          if (seen.has(dedupe)) continue;
+          seen.add(dedupe);
+          rows.push(row);
+        }
+      }
+      return rows;
+    });
   }
 }

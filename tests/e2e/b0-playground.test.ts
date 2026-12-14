@@ -11,6 +11,7 @@
 // (README + package.json, не-волчий контент).
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, readdirSync, existsSync, realpathSync } from 'fs';
+import { tmpdir } from 'os';
 import { join, dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { spawnSync } from 'child_process';
@@ -92,8 +93,27 @@ describe('wolf B0 на внешнем проекте: init → doctor/call (S-33
     const res = runCli(['doctor'], dir);
     expect(res.status).toBe(0);
     // registry хранит realpath (macOS tmp — симлинк /var → /private/var)
-    const real = realpathSync(dir).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    expect(res.stdout).toMatch(new RegExp(`- ${real}: ok \\(schema`));
+    const realPath = realpathSync(dir);
+    const real = realPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // Спека 2.14 §8.2: проекты под os.tmpdir() doctor считает песочницами и
+    // пунит реестр. Когда сам чекаут живёт в tmpdir (локальный запуск из
+    // worktree во временном каталоге), pruned-вывод — ожидаемый результат,
+    // а не дефект; CI чекаутится вне tmpdir и проверяет ветку «ok».
+    const tmpRoots = [tmpdir(), '/tmp']
+      .map((candidate) => {
+        try {
+          return realpathSync(candidate);
+        } catch {
+          return candidate;
+        }
+      })
+      .filter((candidate, index, all) => all.indexOf(candidate) === index);
+    const underTmp = tmpRoots.some((root) => realPath === root || realPath.startsWith(`${root}/`));
+    if (underTmp) {
+      expect(res.stdout).toMatch(new RegExp(`- ${real}: sandbox — pruned \\(os tmpdir\\)`));
+    } else {
+      expect(res.stdout).toMatch(new RegExp(`- ${real}: ok \\(schema`));
+    }
     expect(res.stdout).not.toMatch(/^  ! /m);
   });
 

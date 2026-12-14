@@ -57,6 +57,46 @@ it('routes a proposal through review, undo and fresh evidence checks', () => {
   expect(json('steward', 'history').events).toHaveLength(2);
 }, 60000);
 
+it('resolves a stale proposal by key-only review when the page head moved on', () => {
+  const { id, revision } = json('graph', 'search', 'transport').results[0].node;
+  const page = {
+    id: 'wiki:stale',
+    type: 'topic',
+    author,
+    title: 'Stale proposal',
+    summary: 'Original summary.',
+    sources: [{ id, revision }],
+  };
+  const baseRevision = json(...input('wiki contribute', page)).page.revision;
+  const contribution = { action: 'correct', id: page.id, baseRevision, reason, sources: page.sources };
+  const { key } = json(...input('wiki apply', { author, knowledge_delta: { contributions: [contribution] } }))
+    .results[0];
+  // an independent edit moves the head while the proposal stays queued
+  json(
+    ...input('steward review', {
+      author,
+      reason: 'Independent edit moves the head',
+      page: { ...page, baseRevision, summary: 'Head moved on.' },
+    })
+  );
+  // a page review bound to the moved head is rejected with a directed error
+  const stale = runCli(
+    input('steward review', {
+      author,
+      reason,
+      key,
+      page: { ...page, baseRevision: json('wiki', 'open', page.id).page.revision },
+    }),
+    dir
+  );
+  expect(stale.status).not.toBe(0);
+  expect(stale.stderr).toContain('proposal base is stale');
+  // key-only review closes the stale proposal without touching page content
+  json(...input('steward review', { author, reason: 'Duplicate of an accepted edit', key }));
+  expect(json('wiki', 'pending').proposals).toEqual([]);
+  expect(json('wiki', 'open', page.id).page.summary).toBe('Head moved on.');
+}, 60000);
+
 it('blocks recursion, keeps memory usable while disabled and leaves learning cursor untouched', () => {
   const env = { WOLF_STEWARD: 'off' };
   expect(runCli(['steward', 'run'], dir, env).status).not.toBe(0);
