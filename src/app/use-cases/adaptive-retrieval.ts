@@ -178,8 +178,7 @@ export async function retrieve(
     if (id.startsWith('wiki:')) {
       const entry = wiki.index.get(id);
       if (!entry || entry.revision !== revision || (ranked.get(id)?.score ?? 0) >= score) return;
-      const [view] = await wiki.eligible([entry], resolveRevision);
-      if (view)
+      if ((await wiki.eligible([entry], resolveRevision)).length)
         offer(score, {
           id,
           revision,
@@ -187,7 +186,6 @@ export async function retrieve(
           title: entry.title,
           excerpt: entry.summary,
           via,
-          status: view.status,
         });
       return;
     }
