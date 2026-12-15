@@ -12,7 +12,7 @@ wolf tool find "links" --tag docs --limit 5
 wolf tool list
 ```
 
-`wolf tool find` searches names, contracts, paths, tags, notes and linked reviews, and returns up to five tools with status, purpose, contract summary, run command or script path, tags, reviews and warnings (`source_changed`, open complaint, negative review, deprecation reason). Deprecated and archived cards are hidden by default; request them with `--include-deprecated` or `--status`. Legacy `candidate` cards remain findable with a status mark. Inspect the chosen card's contract and source before using it. An obsolete or incompatible tool should not win merely because it already exists. Report missing capability or repeated friction to the responsible executor; methodology complaints go through the [learning loop](/guide/feedback).
+`wolf tool find` searches names, contracts, paths, tags, notes, related files and linked reviews, and returns up to five tools with status, purpose, contract summary, run command or script path, tags, reviews and warnings (`source_changed`, open complaint, negative review, deprecation reason). Natural-language questions work through progressive relaxation: exact name/path/tag, strict full-text match, significant words from the query ranked by relevance, then related files and linked reviews/complaints. Deprecated and archived cards are hidden by default; request them with `--include-deprecated` or `--status`. Legacy `candidate` cards remain findable with a status mark. Inspect the chosen card's contract and source before using it. An obsolete or incompatible tool should not win merely because it already exists. Report missing capability or repeated friction to the responsible executor; methodology complaints go through the [learning loop](/guide/feedback).
 
 ## Register a checked project resource
 
@@ -28,9 +28,9 @@ wolf tool register scripts/check-links.sh --name check-links --language bash \
   --contract-env "Bash and the script's declared dependencies"
 ```
 
-The script path must exist in the project. This example defines the intended contract; validate that your actual script meets it before registration. Add significant supporting files with repeated `--resource <path>` flags. New cards are immediately `active` and searchable; no activation step is required.
+The script path must exist in the project. This example defines the intended contract; validate that your actual script meets it before registration. Add significant supporting files with repeated `--resource <path>` flags. New cards are immediately `active` and searchable; no activation step is required. Creating a tool card through `wolf add --type tool` applies the same path, source digest, name-collision and secret checks as `register`.
 
-Registration stores a reference; it does not copy source into `.wolf/tools/`. When source changes, the card shows a `source_changed` warning and stays active; update the same card explicitly with `--update <name-or-id>` and the current path/options (the ID and `usage_count` are preserved). The `cwd` is a directory inside the project, `.` means the project root. Older cards pointing into `.wolf/tools/` remain supported. Source digests check the listed files, not the entire environment or side effects.
+Registration stores a reference; it does not copy source into `.wolf/tools/`. When source changes, the card shows a `source_changed` warning and stays active; update the same card explicitly with `--update <name-or-id>` and the current path/options (the ID and `usage_count` are preserved). If the entrypoint path changes and `--run-command` is omitted, the old command is cleared with a warning — pass the new command explicitly when one is needed. The `cwd` is a directory inside the project, `.` means the project root. Older cards pointing into `.wolf/tools/` remain supported. Source digests check the listed files, not the entire environment or side effects.
 
 ## Use, review and retire
 
@@ -48,13 +48,13 @@ wolf tool revive check-links
 wolf tool expose check-links
 ```
 
-`wolf tool deprecate` requires a reason; the card and reason stay in memory (nothing is deleted) and default `wolf tool find` hides them until an explicit filter. `tool revive` returns it to `active`. `wolf tool expose` generates an OpenCode skill from the card after checking `source_digest` (it never executes the script); when the source drifted, it refuses with a hint to `wolf tool register --update <name>`. Exposure makes the tool discoverable through another channel; it does not grant execution authority. A read-only steward only recommends these actions; the lead applies them. Exact flags: [CLI reference](/guide/cli/command-reference).
+`wolf tool deprecate` requires a reason; the card and reason stay in memory (nothing is deleted) and default `wolf tool find` hides them until an explicit filter. `tool revive` returns it to `active`. `wolf tool expose` generates an OpenCode skill from the card after checking `source_digest` (it never executes the script); when the source drifted, it refuses with a hint to `wolf tool register --update <name>`. Exposure never overwrites a user-owned skill or a skill generated from another card. A deprecated tool's generated skill carries a visible deprecation warning (deprecate and revive refresh it), and re-exposing a deprecated tool requires an explicit `--allow-deprecated`. The generated skill includes the status, tags, run command, working directory and a reminder to check accumulated reviews. Exposure makes the tool discoverable through another channel; it does not grant execution authority. A read-only steward only recommends these actions; the lead applies them. Exact flags: [CLI reference](/guide/cli/command-reference).
 
 Update the delivered project templates with `wolf upgrade --here` or `wolf sync`. `wolf update` is a hidden command for triage fields of a memory object, not a project update.
 
 ## Inspect reuse when useful
 
-`wolf tool stats` shows usage counters and, when run records contain the necessary data, a reuse comparison. `usage_count` establishes that use was recorded, not how much time or money it saved.
+`wolf tool stats` shows usage counters, aggregated library counters and, when run records contain the necessary data, a reuse comparison. When `analytics.collect: true` is enabled, Wolf records `tool_searches`, `tool_search_hits`, `tool_search_misses`, `tool_reused`, `tool_updated` and `tool_created` in the existing metrics SQLite database and derives search hit rate and reuse rate from them (see [Telemetry](/guide/telemetry)). `usage_count` establishes that use was recorded, not how much time or money it saved.
 
 The token-weight comparison uses `weighted = input + 0.1 × cache_read + 5 × output`. It compares median weighted usage of tool-marked runs with all recorded runs. At least three usable records are required in each group; a nonpositive overall median does not produce a savings percentage. The groups can overlap and contain different tasks, so the percentage is descriptive rather than a causal estimate.
 

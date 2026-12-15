@@ -33,8 +33,9 @@ unexamined IDs and return immediately if the evidence is missing.
   <id> --reason "..."`), revive (`wolf tool revive <id>`) or expose an existing
   tool (`wolf tool expose <name>`, which verifies `source_digest`, generates
   `SKILL.md` and never executes the script; on source drift it refuses with a
-  hint to `wolf tool register --update <name>`). Do not delete memory. The
-  lead or another authorized executor applies the commands; the steward
+  hint to `wolf tool register --update <name>`, and re-exposing a deprecated
+  tool needs an explicit `--allow-deprecated` decision by the lead). Do not delete memory.
+  The lead or another authorized executor applies the commands; the steward
   changes no files, memory or commands.
 
 Return recommendations only. Never write files or memory, run shell commands,

@@ -28,5 +28,36 @@ export function isLearningSignal(obj: MemoryObject): boolean {
  * изменение содержимого (новая ревизия) снова делает сигнал due (S-23).
  */
 export function learningSignalRevision(obj: MemoryObject): string {
-  return createHash('sha256').update([obj.type, obj.status, obj.title, obj.body].join('\u0000'), 'utf8').digest('hex');
+  const parts: string[] = [obj.type, obj.status, obj.title, obj.body];
+  // 4.1.1: для tool ревизия отражает содержательные поля карточки (источник,
+  // путь, команда запуска, контракты, теги/ресурсы), но не счётчики использования.
+  if (obj.type === 'tool') {
+    const tool = obj as MemoryObject & Record<string, unknown>;
+    for (const field of [
+      'name',
+      'script_path',
+      'language',
+      'source_digest',
+      'contract_input',
+      'contract_output',
+      'contract_environment',
+      'run_command',
+      'cwd',
+      'deprecation_reason',
+    ]) {
+      const value = tool[field];
+      parts.push(typeof value === 'string' ? value : '');
+    }
+    parts.push(
+      JSON.stringify({
+        tags: obj.tags ?? [],
+        related: {
+          files: obj.related?.files ?? [],
+          docs: obj.related?.docs ?? [],
+          decisions: obj.related?.decisions ?? [],
+        },
+      })
+    );
+  }
+  return createHash('sha256').update(parts.join('\u0000'), 'utf8').digest('hex');
 }

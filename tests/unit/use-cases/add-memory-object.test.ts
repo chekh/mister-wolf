@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, rmSync } from 'fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { addMemoryObject } from '../../../src/app/use-cases/add-memory-object.js';
@@ -8,6 +8,8 @@ import { JsonlEventLog } from '../../../src/adapters/fs/jsonl-event-log.js';
 import { SystemClock } from '../../../src/adapters/fs/system-clock.js';
 import { HashIdGenerator } from '../../../src/adapters/fs/hash-id-generator.js';
 import { eventsPath } from '../../../src/adapters/fs/project-paths.js';
+import { FsFileSystem } from '../../../src/adapters/fs/fs-file-system.js';
+import { toolSourceChanged } from '../../../src/app/use-cases/tool-librarian.js';
 import { UserFacingError } from '../../../src/domain/errors.js';
 
 describe('addMemoryObject', () => {
@@ -163,8 +165,9 @@ describe('addMemoryObject', () => {
     );
     expect(complaint.object.status).toBe('open');
 
+    writeFileSync(join(dir, 'p.sh'), 'echo ok\n');
     const tool = await addMemoryObject(
-      { store, log, clock, idGen },
+      { store, log, clock, idGen, fs: new FsFileSystem(), baseDir: dir },
       {
         type: 'tool',
         title: 't',
@@ -558,5 +561,68 @@ describe('addMemoryObject — ID из english slug (2.32.0)', () => {
     await expect(addMemoryObject({ store, log, clock: fixedClock, idGen }, input)).rejects.toThrow(/already exists/);
     await expect(addMemoryObject({ store, log, clock: fixedClock, idGen }, input)).rejects.toThrow(/--slug/);
     expect((await store.list()).length).toBe(1);
+  });
+  it('type tool through add gets the same invariants: digest, secrets, path and name collision (4.1.1)', async () => {
+    writeFileSync(join(dir, 'tool-script.py'), 'print(1)\n');
+    const deps = { store, log, clock: fixedClock, idGen, fs: new FsFileSystem(), baseDir: dir };
+    const res = await addMemoryObject(deps, {
+      type: 'tool',
+      title: 'Tool: shared-add',
+      createdBy: 'user:test',
+      extra: {
+        name: 'shared-add',
+        script_path: 'tool-script.py',
+        language: 'python',
+        run_command: 'python tool-script.py',
+      },
+    });
+    const obj = res.object as unknown as { source_digest?: string; status: string; related: { files: string[] } };
+    expect(obj.source_digest).toMatch(/^sha256:/);
+    expect(obj.status).toBe('active');
+    expect(obj.related.files).toContain('tool-script.py');
+    expect(await toolSourceChanged(deps, obj as never)).toBe(false);
+    writeFileSync(join(dir, 'tool-script.py'), 'print(2)\n');
+    expect(await toolSourceChanged(deps, obj as never)).toBe(true);
+
+    await expect(
+      addMemoryObject(deps, {
+        type: 'tool',
+        title: 'Secret tool',
+        createdBy: 'user:test',
+        extra: {
+          name: 'secret-add',
+          script_path: 'tool-script.py',
+          language: 'python',
+          run_command: 'node app --token abcdef123456',
+        },
+      })
+    ).rejects.toThrow(/secret-like/);
+    await expect(
+      addMemoryObject(deps, {
+        type: 'tool',
+        title: 'Duplicate',
+        createdBy: 'user:test',
+        extra: { name: 'shared-add', script_path: 'tool-script.py', language: 'python' },
+      })
+    ).rejects.toThrow(/already taken/);
+    await expect(
+      addMemoryObject(deps, {
+        type: 'tool',
+        title: 'Bad path',
+        createdBy: 'user:test',
+        extra: { name: 'bad-add', script_path: '../outside.py', language: 'python' },
+      })
+    ).rejects.toThrow(/inside the project/);
+    await expect(
+      addMemoryObject(
+        { store, log, clock: fixedClock, idGen },
+        {
+          type: 'tool',
+          title: 'No context',
+          createdBy: 'user:test',
+          extra: { name: 'no-ctx', script_path: 'tool-script.py', language: 'python' },
+        }
+      )
+    ).rejects.toThrow(/filesystem context/);
   });
 });

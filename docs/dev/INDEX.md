@@ -37,6 +37,7 @@
 | collective-knowledge | 2026-12-13 | Коллективное наполнение Wiki в 3.10.0 | draft | full |
 | knowledge-performance | 2026-12-13 | Быстрый повторный поиск в 3.8.1 | draft | full |
 | tool-reuse | 2026-12-15 | 4.1.0 · Tool Reuse — поиск, переиспользование и отзывы об инструментах | approved | full |
+| tool-reuse-411 | 2026-12-15 | 4.1.1 · Tool Reuse — исправления по ревью | approved | fix |
 
 ## Волны
 

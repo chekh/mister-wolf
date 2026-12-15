@@ -796,6 +796,11 @@ export function analyticsCommand(baseDir: string = safeCwd()): Command {
             );
           }
         }
+        const c = report.tool_counters;
+        const pct = (value: number | null): string => (value === null ? 'n/a' : `${value.toFixed(1)}%`);
+        console.log(
+          `Tool library | searches=${c.tool_searches} hits=${c.tool_search_hits} misses=${c.tool_search_misses} reused=${c.tool_reused} updated=${c.tool_updated} created=${c.tool_created} hit_rate=${pct(report.tool_rates.search_hit_rate_pct)} reuse_rate=${pct(report.tool_rates.reuse_rate_pct)}`
+        );
       }
       return;
     }

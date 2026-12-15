@@ -65,7 +65,7 @@ wolf scaffold agent apprentice --persona "Ты ученик" --model "your-model
 
 ### `wolf tool find`
 
-Поиск переиспользуемых инструментов по запросу (имена, контракты, пути, теги, заметки и связанные отзывы). Печатает только метаданные. Возвращает не более пяти результатов.
+Поиск переиспользуемых инструментов по запросу (имена, контракты, пути, теги, заметки, связанные файлы и отзывы). Запросы на естественном языке ослабляются постепенно: точное имя/путь/тег, строгое полнотекстовое совпадение, значимые слова с ранжированием, затем связанные отзывы/жалобы. Печатает только метаданные. Возвращает не более пяти результатов.
 
 ```bash
 wolf tool find "documentation links" --tag docs --limit 5
@@ -82,7 +82,7 @@ wolf tool find "links" --include-deprecated
 wolf tool register <script-path> --name check --language bash --tags checks --run-command "bash scripts/check.sh" --cwd . --contract-in "нет" --contract-out "exit 0/1"
 ```
 
-Опции: `--name <name>` (обязательное, уникальное), `--language <language>` (typescript, python, bash, ...), `--contract-in <text>`, `--contract-out <text>`, `--contract-env <text>`, `--notes <text>` (тело объекта), `--tags <a,b,...>`, `--run-command <text>` (печатается как текст, Wolf его не исполняет), `--cwd <path>` (каталог внутри проекта; по умолчанию корень), `--resource <path>` (повторяемый), `--clear-resources`, `--update <name-or-id>` (обновить карточку без смены ID, статуса и `usage_count`), `--force`, `--created-by <actor>`.
+Опции: `--name <name>` (обязательное, уникальное), `--language <language>` (typescript, python, bash, ...), `--contract-in <text>`, `--contract-out <text>`, `--contract-env <text>`, `--notes <text>` (тело объекта), `--tags <a,b,...>`, `--run-command <text>` (печатается как текст, Wolf его не исполняет), `--cwd <path>` (каталог внутри проекта; по умолчанию корень), `--resource <path>` (повторяемый), `--clear-resources`, `--update <name-or-id>` (обновить карточку без смены ID, статуса и `usage_count`), `--force`, `--created-by <actor>`. При `--update` со сменой пути точки входа без `--run-command` устаревшая команда сбрасывается с предупреждением; новую команду передайте явно.
 
 ### `wolf tool add`
 
@@ -106,11 +106,11 @@ wolf tool use <name-or-id>
 
 ### `wolf tool expose`
 
-(Пере)сгенерировать `.opencode/skills/<name>/SKILL.md` (идемпотентно). Файл начинается с YAML-frontmatter, а маркер `<!-- generated from tool:… -->` идёт сразу после него. Сверяет `source_digest` и при дрейфе отказывает с подсказкой `wolf tool register --update <name>`; скрипт не исполняет.
+(Пере)сгенерировать `.opencode/skills/<name>/SKILL.md` (идемпотентно). Файл начинается с YAML-frontmatter, а маркер `<!-- generated from tool:… -->` идёт сразу после него. Сверяет `source_digest` и при дрейфе отказывает с подсказкой `wolf tool register --update <name>`; скрипт не исполняет. Не перезаписывает пользовательский скилл или скилл другой карточки. Для deprecated-инструмента требуется `--allow-deprecated`, а сгенерированный скилл содержит явное предупреждение об устаревании (deprecate и revive обновляют файл).
 
 ### `wolf tool deprecate`
 
-Вывести тул в deprecated (требуется причина): `--reason <text>`. Карточка и причина остаются в памяти; обычный `wolf tool find` скрывает деприкейтнутые по умолчанию.
+Вывести тул в deprecated (требуется причина): `--reason <text>`; секретоподобная причина отклоняется. Карточка и причина остаются в памяти; обычный `wolf tool find` скрывает деприкейтнутые по умолчанию, а уже сгенерированный `SKILL.md` обновляется предупреждением об устаревании.
 
 ```bash
 wolf tool deprecate <name-or-id> --reason "заменён линтером"
@@ -122,7 +122,7 @@ wolf tool deprecate <name-or-id> --reason "заменён линтером"
 
 ### `wolf tool stats`
 
-Счётчики использования + экономика переиспользования (сигнальный лог + legacy run-log). Канонический источник — сигнальный лог; исторический `.wolf/run-log.jsonl` ещё подмешивается в переходном окне — запусти `wolf migrate run-log`, чтобы архивировать его и убрать двойной счёт.
+Счётчики использования, агрегированные счётчики библиотеки (`tool_searches`, `tool_search_hits`, `tool_search_misses`, `tool_reused`, `tool_updated`, `tool_created` и доли) + экономика переиспользования (сигнальный лог + legacy run-log). Агрегированные счётчики пишутся при `analytics.collect: true` в общую SQLite-статистику. Канонический источник экономики — сигнальный лог; исторический `.wolf/run-log.jsonl` ещё подмешивается в переходном окне — запусти `wolf migrate run-log`, чтобы архивировать его и убрать двойной счёт.
 
 ## `wolf taxonomy`
 

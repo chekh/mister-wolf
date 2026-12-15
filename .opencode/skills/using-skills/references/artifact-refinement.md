@@ -1,4 +1,4 @@
-<!-- wolf:rendered base=artifact-refinement.md set=4.1.0 -->
+<!-- wolf:rendered base=artifact-refinement.md set=4.1.1 -->
 # From an example to a verified change
 
 Use the smallest observable example that could disprove the proposed solution.

@@ -4,6 +4,22 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [4.1.1] - 2026-12-15
+
+### Added
+
+- `wolf tool find` now handles natural-language questions with progressive relaxation: exact name/path/tag, strict full-text match, significant query words ranked by relevance, then related files and linked reviews/complaints. `related.files` are included in the tool search text.
+- With `analytics.collect: true`, Wolf records aggregate tool-library counters (`tool_searches`, `tool_search_hits`, `tool_search_misses`, `tool_reused`, `tool_updated`, `tool_created`) and derives search hit rate and reuse rate in the existing metrics SQLite database. `wolf tool stats` and `wolf analytics --view telemetry` show them; collection stays off by default.
+
+### Fixed
+
+- `wolf tool expose` refuses to overwrite a user-owned `SKILL.md` or a skill generated from another card; only the same card's generated skill is refreshed. Deprecated tools require explicit `--allow-deprecated`, and their generated skill carries a visible deprecation warning updated by `deprecate`/`revive`.
+- `wolf add --type tool` (and card edits) now apply the same invariants as the registrar: name format/uniqueness, project path validation, source digest and drift detection, and secret-like metadata checks across all card fields, including register/deprecate/edit/update paths.
+- `register --update` clears a stale `run_command` with a warning when the entrypoint path changes and no new command is given; pass `--run-command` to set it explicitly.
+- Wiki tool-source revisions now cover content fields (`source_digest`, path, contracts, run command, cwd, status/reason, tags/related) while ignoring `usage_count` and `last_used_at`.
+- Tool names such as `mem_check` resolve by name; memory IDs are recognized by their full `mem_<YYYYMMDD>_[slug_]<hash6>` format.
+- Generated `SKILL.md` files include status, run command, working directory, tags/reviews guidance and deprecation warnings.
+
 ## [4.1.0] - 2026-12-15
 
 ### Added
