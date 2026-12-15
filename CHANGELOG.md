@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [4.0.2] - 2026-12-15
+
+### Fixed
+
+- Worker-lock release removes only a verified owned lock (`id`/`pid` check plus quarantine re-validation), so a racing release cannot delete a foreign, corrupt or newly published lock.
+- The heartbeat timer survives transient sidecar write errors and a temporary lock absence during another waiter's quarantine, stopping only on a confirmed takeover; orphan heartbeat sidecars and old quarantine files are swept.
+
 ## [4.0.1] - 2026-12-15
 
 ### Fixed

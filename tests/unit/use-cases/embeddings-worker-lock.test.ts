@@ -1,4 +1,13 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -62,16 +71,16 @@ describe('EmbeddingsWorkerLock', () => {
     expect(lock().requests()).toHaveLength(0);
   });
 
-  it('a stale heartbeat lock is stolen by a waiter', async () => {
-    // Fake a dead holder: a lock file whose heartbeat is older than staleMs.
+  it('a dead holder lock is stolen by a waiter even when its heartbeat is fresh', async () => {
     writeFileSync(
       join(dir, 'worker.lock'),
       JSON.stringify({
+        id: 'dead-holder',
         pid: 999999,
         hostname: 'ghost',
         project: 'project-dead',
         startedAt: new Date(Date.now() - 10_000).toISOString(),
-        heartbeatAt: Date.now() - TIMING.staleMs - 1_000,
+        heartbeatAt: Date.now(),
       })
     );
     const handle = await lock().acquire('project-live');
@@ -250,5 +259,155 @@ describe('EmbeddingsWorkerLock', () => {
     handle?.release();
     expect(lock().holderInfo()?.id).toBe('foreign');
     expect(JSON.parse(readFileSync(join(dir, 'worker.lock'), 'utf8')).id).toBe('foreign');
+  });
+
+  it('accepts a holder heartbeat within the clock tolerance but not one beyond it', () => {
+    writeFileSync(
+      join(dir, 'worker.lock'),
+      JSON.stringify({
+        id: 'near-future',
+        pid: process.pid,
+        hostname: 'here',
+        project: 'project-near',
+        startedAt: new Date().toISOString(),
+        heartbeatAt: Date.now() + Math.floor(TIMING.staleMs / 2),
+      })
+    );
+    expect(lock().holderInfo()?.id).toBe('near-future');
+    expect(lock().tryAcquire('project-other')).toBeNull();
+    expect(lock().holderInfo()?.id).toBe('near-future');
+  });
+
+  it('restores a fresh lock picked up during stale recovery instead of deleting it', () => {
+    const l = lock();
+    writeFileSync(
+      join(dir, 'worker.lock'),
+      JSON.stringify({
+        id: 'stale-holder',
+        pid: process.pid,
+        hostname: 'here',
+        project: 'project-stale',
+        startedAt: new Date(Date.now() - 10_000).toISOString(),
+        heartbeatAt: Date.now() - TIMING.staleMs - 1_000,
+      })
+    );
+    const internal = l as unknown as { reclaimable(path: string): boolean; stealIfStale(): boolean };
+    const original = internal.reclaimable.bind(l);
+    let swapped = false;
+    internal.reclaimable = (path: string) => {
+      const result = original(path);
+      if (!swapped) {
+        swapped = true;
+        writeFileSync(
+          join(dir, 'worker.lock'),
+          JSON.stringify({
+            id: 'fresh-holder',
+            pid: process.pid,
+            hostname: 'here',
+            project: 'project-fresh',
+            startedAt: new Date().toISOString(),
+            heartbeatAt: Date.now(),
+          })
+        );
+      }
+      return result;
+    };
+    expect(internal.stealIfStale()).toBe(false);
+    expect(swapped).toBe(true);
+    expect(l.holderInfo()?.id).toBe('fresh-holder');
+  });
+
+  it('keeps retrying the heartbeat after a transient sidecar write error', async () => {
+    const l = lock({ heartbeatMs: 30 });
+    const handle = l.tryAcquire('project-main');
+    expect(handle).not.toBeNull();
+    const initial = l.holderInfo()!.heartbeatAt;
+    const id = l.holderInfo()!.id;
+    const beat = join(dir, `heartbeat-${encodeURIComponent(id)}.json`);
+    mkdirSync(beat); // rename onto a directory fails: transient write error
+    await sleep(100);
+    expect(l.holderInfo()!.heartbeatAt).toBe(initial);
+    rmSync(beat, { recursive: true, force: true });
+    await sleep(100);
+    expect(l.holderInfo()!.heartbeatAt).toBeGreaterThan(initial);
+    handle?.release();
+  });
+
+  it('keeps the heartbeat timer alive across a temporary lock absence', async () => {
+    const l = lock({ heartbeatMs: 30 });
+    const handle = l.tryAcquire('project-main');
+    expect(handle).not.toBeNull();
+    const initial = l.holderInfo()!.heartbeatAt;
+    renameSync(join(dir, 'worker.lock'), join(dir, 'worker.lock.away'));
+    await sleep(70);
+    renameSync(join(dir, 'worker.lock.away'), join(dir, 'worker.lock'));
+    await sleep(100);
+    expect(l.holderInfo()!.heartbeatAt).toBeGreaterThan(initial);
+    handle?.release();
+  });
+
+  it('release preserves a fresh lock picked up between check and quarantine', () => {
+    const l = lock();
+    const handle = l.tryAcquire('project-old');
+    expect(handle).not.toBeNull();
+    const internal = l as unknown as { quarantineLock(path: string): string | null };
+    const original = internal.quarantineLock.bind(l);
+    internal.quarantineLock = (path: string) => {
+      writeFileSync(
+        path,
+        JSON.stringify({
+          id: 'foreign',
+          pid: process.pid,
+          hostname: 'other',
+          project: 'project-other',
+          startedAt: new Date().toISOString(),
+          heartbeatAt: Date.now(),
+        })
+      );
+      return original(path);
+    };
+    handle?.release();
+    expect(l.holderInfo()?.id).toBe('foreign');
+  });
+
+  it('release does not remove a corrupt lock', () => {
+    writeFileSync(join(dir, 'worker.lock'), 'not-json');
+    lock().release();
+    expect(readFileSync(join(dir, 'worker.lock'), 'utf8')).toBe('not-json');
+  });
+
+  it('release never removes a foreign or missing lock', () => {
+    lock().release();
+    expect(existsSync(join(dir, 'worker.lock'))).toBe(false);
+    writeFileSync(
+      join(dir, 'worker.lock'),
+      JSON.stringify({
+        id: 'foreign',
+        pid: 999999,
+        hostname: 'other',
+        project: 'project-foreign',
+        startedAt: new Date().toISOString(),
+        heartbeatAt: Date.now(),
+      })
+    );
+    lock().release();
+    expect(lock().holderInfo()?.id).toBe('foreign');
+  });
+
+  it('sweeps orphan heartbeat sidecars but keeps the current holder sidecar', async () => {
+    const l = lock();
+    const handle = l.tryAcquire('project-live');
+    expect(handle).not.toBeNull();
+    handle?.heartbeat();
+    const own = join(dir, `heartbeat-${encodeURIComponent(l.holderInfo()!.id)}.json`);
+    expect(existsSync(own)).toBe(true);
+    const orphan = join(dir, 'heartbeat-old-holder.json');
+    writeFileSync(orphan, JSON.stringify({ id: 'old-holder', heartbeatAt: Date.now() }));
+    const old = new Date(Date.now() - 10_000);
+    utimesSync(orphan, old, old);
+    (l as unknown as { sweepTemporaries(): void }).sweepTemporaries();
+    expect(existsSync(orphan)).toBe(false);
+    expect(existsSync(own)).toBe(true);
+    handle?.release();
   });
 });
