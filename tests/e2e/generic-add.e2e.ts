@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { rmSync } from 'fs';
+import { rmSync, writeFileSync } from 'fs';
+import { join } from 'path';
 import { ensureBuilt, runCli, tmpProject } from './helpers.js';
 import { MEMORY_TYPES } from '../../src/domain/memory-types.js';
 
@@ -34,6 +35,8 @@ describe('all creatable types default to declaration lifecycle head via generic 
   beforeAll(() => {
     ensureBuilt();
     cwd = tmpProject();
+    // 4.1.1: generic add --type tool validates the entrypoint like register.
+    writeFileSync(join(cwd, 's'), 'echo ok\n', 'utf-8');
   });
   afterAll(() => rmSync(cwd, { recursive: true, force: true }));
 
