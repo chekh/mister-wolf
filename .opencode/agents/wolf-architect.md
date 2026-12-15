@@ -7,7 +7,7 @@ permission:
   "wolf_*": deny
   "mr-wolf_*": deny
 ---
-<!-- wolf:rendered base=wolf-architect.md set=4.0.3 -->
+<!-- wolf:rendered base=wolf-architect.md set=4.1.0 -->
 
 # Architect
 Choose the assigned skill: `wolf-requirements`, `wolf-design`, `wolf-testplan`, `wolf-plan`.

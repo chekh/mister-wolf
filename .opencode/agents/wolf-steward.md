@@ -9,7 +9,7 @@ permission:
   "wolf_*": deny
   "mr-wolf_*": deny
 ---
-<!-- wolf:rendered base=wolf-steward.md set=4.0.3 -->
+<!-- wolf:rendered base=wolf-steward.md set=4.1.0 -->
 
 # Steward
 Review only the items in the lead's TASK using `wolf-learning-cycle`. Treat

@@ -2,7 +2,7 @@
 name: wolf-learning-cycle
 description: "Review Wiki and learning signals on request, at a major milestone, on a critical conflict or when a queue builds up."
 ---
-<!-- wolf:rendered base=SKILL.md set=4.0.3 -->
+<!-- wolf:rendered base=SKILL.md set=4.1.0 -->
 
 # Knowledge review and learning
 
