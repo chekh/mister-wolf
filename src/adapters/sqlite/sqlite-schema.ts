@@ -82,6 +82,7 @@ export const SQLITE_SCHEMA = `
     value TEXT NOT NULL
   );
   INSERT OR IGNORE INTO memory_edges_meta (key, value) VALUES ('edges_backfilled', '0');
+  INSERT OR IGNORE INTO memory_edges_meta (key, value) VALUES ('projection_version', '0');
 
   -- 3.3.1 (REQ-331-2, design §7): the micro_note_deliveries /
   -- micro_note_suppressions / micro_note_observations journal tables are removed

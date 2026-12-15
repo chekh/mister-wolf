@@ -474,6 +474,36 @@ describe('tool reuse 4.1.0 (tool_fields / tool_meta / edges)', () => {
     );
   });
 
+  it('4.1.2: refreshes the derived tool projection of a stale index on open without rebuild', async () => {
+    const file = join(dir, 'stale-projection.sqlite');
+    const oldIndex = new SQLiteSearchIndex(file);
+    await oldIndex.rebuild([
+      toolObject({
+        id: 'mem_tool_projection',
+        related: { files: ['tools/unique_related_artifact.py'], docs: [], decisions: [] },
+      }),
+    ]);
+    const db = new DatabaseSync(file);
+    db.prepare(`UPDATE memory_search SET tool_fields = '' WHERE memory_id = ?`).run('mem_tool_projection');
+    db.prepare(`UPDATE memory_edges_meta SET value = '1' WHERE key = 'projection_version'`).run();
+    db.close();
+
+    const upgraded = new SQLiteSearchIndex(file);
+    expect((await upgraded.search('unique_related_artifact')).map((r) => r.object.id)).toEqual(['mem_tool_projection']);
+    const check = new DatabaseSync(file);
+    try {
+      expect(
+        (
+          check.prepare(`SELECT value FROM memory_edges_meta WHERE key = 'projection_version'`).get() as {
+            value: string;
+          }
+        ).value
+      ).toBe('2');
+    } finally {
+      check.close();
+    }
+  });
+
   it('finds linked reviews/complaints via memory_edges and summarizes them', async () => {
     const tool = toolObject({ id: 'mem_tool_1' });
     const pitfall = makeObject({

@@ -797,6 +797,15 @@ describe('tool librarian 4.1.1 safety fixes', () => {
     expect(first.content).toContain('Reviews: check accumulated experience with `wolf tool find check`');
   });
 
+  it('4.1.2: expose не перезаписывает существующий SKILL.md больше 1 МиБ, который нельзя проверить на маркер', async () => {
+    await register('bigskill');
+    mkdirSync(join(root, '.opencode', 'skills', 'bigskill'), { recursive: true });
+    const big = `---\nname: bigskill\n---\n${'x'.repeat(1024 * 1024 + 16)}`;
+    writeFileSync(skillPath('bigskill'), big);
+    await expect(exposeTool(deps(), { nameOrId: 'bigskill' })).rejects.toThrow(/user-owned skill/);
+    expect(readFileSync(skillPath('bigskill'), 'utf-8')).toBe(big);
+  });
+
   it('deprecate обновляет сгенерированный SKILL.md предупреждением; re-expose требует --allow-deprecated; revive снимает', async () => {
     const a = await register('check');
     await exposeTool(deps(), { nameOrId: a.toolId });

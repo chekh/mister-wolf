@@ -10,6 +10,13 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [4.1.2] - 2026-12-16
+
+### Fixed
+
+- `wolf tool expose` now refuses to overwrite an existing `SKILL.md` when the file exists but cannot be read for verification (for example, larger than 1 MiB), instead of treating it as missing; only a readable file with the same card's generation marker is replaced.
+- Upgrading an existing 4.1.0/4.1.1 project refreshes the versioned tool search projection automatically from the stored index rows, so `related.files` and other tool fields become searchable without running `wolf rebuild-index` manually.
+
 ## [4.1.1] - 2026-12-15
 
 ### Added
