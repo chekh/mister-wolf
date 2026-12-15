@@ -72,8 +72,8 @@ function alive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
   }
 }
 
@@ -134,6 +134,12 @@ export class EmbeddingsWorkerLock {
   }
 
   tryAcquire(project: string): WorkerHandle | null {
+    const first = this.publish(project);
+    if (first || !this.stealIfStale()) return first;
+    return this.publish(project);
+  }
+
+  private publish(project: string): WorkerHandle | null {
     this.ensureDir();
     const path = join(this.dir, LOCK_FILE);
     const id = randomBytes(8).toString('hex');
@@ -250,14 +256,16 @@ export class EmbeddingsWorkerLock {
       // link) or the file is corrupt. Only age proves that nobody is about to
       // finish writing it, so wait out the stale window instead of spinning.
       const path = join(this.dir, LOCK_FILE);
-      let ageMs: number;
+      let observed: ReturnType<typeof statSync>;
       try {
-        ageMs = Date.now() - statSync(path).mtimeMs;
+        observed = statSync(path);
       } catch {
         return false; // already gone: the next iteration will acquire it
       }
-      if (ageMs < this.timing.staleMs) return false;
+      if (Date.now() - Number(observed.mtimeMs) < this.timing.staleMs) return false;
       try {
+        const current = statSync(path);
+        if (current.ino !== observed.ino || current.mtimeMs !== observed.mtimeMs || this.holderInfo()) return false;
         unlinkSync(path);
       } catch {
         return false;
@@ -265,13 +273,10 @@ export class EmbeddingsWorkerLock {
       this.dropDeadRequests();
       return true;
     }
-    if (!this.stale(info)) return false;
-    // Liveness via process.kill(pid, 0) treats EPERM (a live process of
-    // ANOTHER user, not signalable by us) as dead — a known limitation of the
-    // machine-per-user approximation ("one worker per OS account", design
-    // §4.5); multi-user hosts may transiently double-worker. Accepted for the
-    // 3.15.0 prototype. A healthy holder now refreshes on a timer, so a stale
-    // record here means a hung or killed process.
+    if (!this.stale(info) && alive(info.pid)) return false;
+    // A concurrent recovery or heartbeat may have replaced our snapshot.
+    const current = this.holderInfo();
+    if (!current || current.id !== info.id || current.heartbeatAt !== info.heartbeatAt) return false;
     try {
       unlinkSync(join(this.dir, LOCK_FILE));
     } catch {
@@ -299,19 +304,9 @@ export class EmbeddingsWorkerLock {
         rmSync(mine, { force: true });
         return handle;
       }
-      const holder = this.holderInfo();
-      const deadHolder = holder !== null && alive(holder.pid) === false;
-      if (deadHolder) {
-        // Holder pid is dead without a stale heartbeat (SIGKILL leaves the
-        // file untouched only if the machine crashed; a dead pid is enough).
-        rmSync(join(this.dir, LOCK_FILE), { force: true });
-      }
-      // Every iteration that made no progress must yield: an unreachable lock
-      // costs one poll interval, never a busy loop.
-      if (!deadHolder && !this.stealIfStale()) {
-        writeFileSync(mine, JSON.stringify({ pid: process.pid, project, requestedAt: new Date().toISOString() }));
-        await this.sleep(this.timing.pollMs);
-      }
+      // tryAcquire already made one bounded recovery attempt.
+      writeFileSync(mine, JSON.stringify({ pid: process.pid, project, requestedAt: new Date().toISOString() }));
+      await this.sleep(this.timing.pollMs);
     }
   }
 

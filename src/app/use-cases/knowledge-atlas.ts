@@ -93,6 +93,7 @@ export function buildAtlas(
       connected.add(source);
     }
   }
+  const freshPages = new Map<string, string>();
   const pageDocs = new Map<string, Set<string>>();
   for (const p of pages) {
     const ids = new Set(p.sources.map((s) => root(s.id)).filter((id) => nodes.has(id)));
@@ -102,6 +103,7 @@ export function buildAtlas(
       p.sources.every(
         (s) => (s.id.startsWith('doc:') ? nodes.get(root(s.id))?.revision : memory.get(s.id)) === s.revision
       );
+    if (valid) freshPages.set(p.id, p.revision);
     for (const id of ids) {
       if (valid) add(covered, id, p.id);
       if (ids.size > 1) connected.add(id);
@@ -130,8 +132,7 @@ export function buildAtlas(
     const focus = options.region ? groups.get(options.region) : undefined;
     if (options.region !== undefined && !focus)
       throw new UserFacingError('Unknown Atlas region. Run wolf wiki regions.');
-    // Confirmed bindings lift their regions: query terms overlapping a binding
-    // add a bonus to every group containing the bound source.
+    // A confirmed topic owns its boost. Shared citations do not confirm sibling topics.
     const lift = new Map<string, number>();
     if (options.query && confirmed.length) {
       const strip = (t: string) => t.replace(/[?!.:;,]+$/u, '');
@@ -142,10 +143,17 @@ export function buildAtlas(
         ).length;
         if (!overlap) continue;
         const bound = root(binding.id);
-        const members = pageDocs.get(bound) ?? [bound];
-        for (const member of members)
-          for (const group of membership.get(member) ?? [])
-            lift.set(group, Math.max(lift.get(group) ?? 0, overlap * 8));
+        const page = pageDocs.has(bound);
+        const revision = page ? freshPages.get(bound) : (nodes.get(bound)?.revision ?? memory.get(bound));
+        if (!revision || revision !== binding.revision) continue;
+        const boost = (id: string) => lift.set(id, Math.max(lift.get(id) ?? 0, overlap * 8));
+        if (groups.has(bound)) {
+          boost(bound);
+          continue;
+        }
+        for (const member of pageDocs.get(bound) ?? [bound])
+          for (const id of membership.get(member) ?? [])
+            if (!pageDocs.has(id) || (!page && freshPages.has(id))) boost(id);
       }
     }
     const selected = focus

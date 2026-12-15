@@ -148,7 +148,7 @@ export class ProjectKnowledge {
       ...pages.flatMap((p) => p.sources.map((s) => s.id)).filter((id) => id.startsWith('mem_')),
     ]);
     const memory = new Map<string, string>();
-    for (const [id, object] of await resolveObjects(revisionIds, index, store, { liveOnly: false })) {
+    for (const [id, object] of await resolveObjects(revisionIds, index, store, { liveOnly: true })) {
       memory.set(id, learningSignalRevision(object));
     }
     return buildAtlas(
