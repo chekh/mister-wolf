@@ -631,7 +631,6 @@ export async function findTools(deps: ToolLibrarianDeps, input: FindToolsInput):
     const bRank = b.rawRank;
     if (aRank !== undefined && bRank !== undefined && aRank !== bRank) return aRank - bRank;
     if ((aRank !== undefined) !== (bRank !== undefined)) return aRank !== undefined ? -1 : 1;
-    if (b.score !== a.score) return b.score - a.score;
     const usage = (b.card.usage_count ?? 0) - (a.card.usage_count ?? 0);
     if (usage !== 0) return usage;
     return (a.card.name ?? '').localeCompare(b.card.name ?? '');
