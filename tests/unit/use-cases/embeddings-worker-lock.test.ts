@@ -181,7 +181,74 @@ describe('EmbeddingsWorkerLock', () => {
     );
     await sleep(200);
     expect(lock().holderInfo()?.id).toBe('foreign');
+    handle.heartbeat();
     handle.release();
     expect(lock().holderInfo()?.id).toBe('foreign');
+  });
+
+  it('tryAcquire recovers an abandoned stale lock and leaves live holders alone', () => {
+    writeFileSync(
+      join(dir, 'worker.lock'),
+      JSON.stringify({
+        id: 'dead-holder',
+        pid: 999999,
+        hostname: 'ghost',
+        project: 'project-dead',
+        startedAt: new Date(Date.now() - 10_000).toISOString(),
+        heartbeatAt: Date.now() - TIMING.staleMs - 1_000,
+      })
+    );
+    const recovered = lock().tryAcquire('project-recovered');
+    expect(recovered).not.toBeNull();
+    try {
+      expect(lock().holderInfo()?.project).toBe('project-recovered');
+      expect(lock().tryAcquire('project-other')).toBeNull();
+      expect(lock().holderInfo()?.project).toBe('project-recovered');
+    } finally {
+      recovered?.release();
+    }
+    expect(lock().holderInfo()).toBeNull();
+  });
+
+  it('a lock with an implausible future heartbeat is treated as corrupt and recovered', () => {
+    writeFileSync(
+      join(dir, 'worker.lock'),
+      JSON.stringify({
+        id: 'future-holder',
+        pid: process.pid,
+        hostname: 'here',
+        project: 'project-future',
+        startedAt: new Date().toISOString(),
+        heartbeatAt: Date.now() + 30 * 24 * 60 * 60 * 1000,
+      })
+    );
+    const old = new Date(Date.now() - 10_000);
+    utimesSync(join(dir, 'worker.lock'), old, old);
+    const handle = lock().tryAcquire('project-recovered');
+    expect(handle).not.toBeNull();
+    expect(lock().holderInfo()?.project).toBe('project-recovered');
+    handle?.release();
+  });
+
+  it('replacing the lock file stops the old heartbeat sidecar from affecting the new holder', async () => {
+    const handle = await lock({ heartbeatMs: 50 }).tryAcquire('project-old');
+    expect(handle).not.toBeNull();
+    handle?.heartbeat();
+    writeFileSync(
+      join(dir, 'worker.lock'),
+      JSON.stringify({
+        id: 'foreign',
+        pid: process.pid,
+        hostname: 'other',
+        project: 'project-other',
+        startedAt: new Date().toISOString(),
+        heartbeatAt: Date.now(),
+      })
+    );
+    await sleep(120);
+    expect(lock().holderInfo()?.id).toBe('foreign');
+    handle?.release();
+    expect(lock().holderInfo()?.id).toBe('foreign');
+    expect(JSON.parse(readFileSync(join(dir, 'worker.lock'), 'utf8')).id).toBe('foreign');
   });
 });
