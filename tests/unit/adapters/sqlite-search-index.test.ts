@@ -353,3 +353,200 @@ describe('SQLiteSearchIndex', () => {
     expect(results[0].object).toEqual(obj);
   });
 });
+
+describe('tool reuse 4.1.0 (tool_fields / tool_meta / edges)', () => {
+  let dir: string;
+  let index: SQLiteSearchIndex;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'wolf-idx-tool-'));
+    index = new SQLiteSearchIndex(join(dir, 'index.sqlite'));
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  const toolObject = (partial: Record<string, unknown> = {}) =>
+    makeObject({
+      id: 'mem_tool_1',
+      type: 'tool',
+      title: 'Tool: parser',
+      body: 'notesbodyword parse backtest report',
+      status: 'active',
+      tags: ['mt5', 'report'],
+      ...partial,
+    } as never);
+
+  it('indexes tool_fields and returns tool_meta extra fields from search/getByIds', async () => {
+    const tool = toolObject({
+      name: 'parser',
+      script_path: 'scripts/betaentrypoint.ts',
+      language: 'python',
+      contract_input: 'alphacontract file',
+      contract_output: 'trades list',
+      contract_environment: 'python 3.12',
+      run_command: 'python parse.py runcommandmarker',
+      cwd: 'scriptscwdmarker',
+      usage_count: 3,
+      deprecation_reason: 'brokenparserword reason',
+      source_digest: 'sha256:abc',
+    });
+    const note = makeObject({ id: 'mem_note_1', title: 'Note', body: 'plain notes' });
+    await index.rebuild([tool, note]);
+    for (const word of [
+      'alphacontract',
+      'betaentrypoint',
+      'runcommandmarker',
+      'scriptscwdmarker',
+      'brokenparserword',
+      'parse',
+    ]) {
+      expect((await index.search(word)).map((r) => r.object.id)).toContain('mem_tool_1');
+    }
+    const found = await index.getByIds(['mem_tool_1']);
+    expect(found.get('mem_tool_1')).toMatchObject({
+      id: 'mem_tool_1',
+      type: 'tool',
+      name: 'parser',
+      script_path: 'scripts/betaentrypoint.ts',
+      language: 'python',
+      contract_input: 'alphacontract file',
+      run_command: 'python parse.py runcommandmarker',
+      cwd: 'scriptscwdmarker',
+      usage_count: 3,
+      deprecation_reason: 'brokenparserword reason',
+    });
+    const searched = await index.search('alphacontract');
+    expect(searched[0]?.object).toMatchObject({ name: 'parser', script_path: 'scripts/betaentrypoint.ts' });
+    const noteResult = await index.search('plain');
+    expect(noteResult[0]?.object).not.toHaveProperty('name');
+  });
+
+  it('migrates an old index without tool_fields/tool_meta and keeps rows on reopen', async () => {
+    const file = join(dir, 'old.sqlite');
+    const db = new DatabaseSync(file);
+    db.exec(`
+      CREATE VIRTUAL TABLE memory_search USING fts5(memory_id, type, title, body, tags, status, review_state, facet);
+      CREATE TABLE memory_meta (
+        memory_id TEXT PRIMARY KEY, type TEXT NOT NULL, status TEXT NOT NULL, review_state TEXT NOT NULL,
+        importance REAL NOT NULL, created_at TEXT NOT NULL, confidence TEXT NOT NULL, created_by TEXT NOT NULL,
+        updated_at TEXT NOT NULL, superseded_by TEXT, source TEXT NOT NULL, related TEXT NOT NULL,
+        tags TEXT NOT NULL, schema_version INTEGER NOT NULL, facet TEXT
+      );
+      INSERT INTO memory_search(memory_id, type, title, body, tags, status, review_state, facet)
+        VALUES ('mem_legacy', 'tool', 'Tool: old-tool', 'oldbodyword', 'legacytag', 'candidate', 'accepted', NULL);
+      INSERT INTO memory_meta(memory_id, type, status, review_state, importance, created_at, confidence, created_by,
+        updated_at, superseded_by, source, related, tags, schema_version, facet)
+        VALUES ('mem_legacy', 'tool', 'candidate', 'accepted', 0.5, '2026-01-01T00:00:00Z', 'medium', 'user:test',
+        '2026-01-01T00:00:00Z', NULL, '{"kind":"manual"}', '{"files":[],"docs":[],"decisions":[]}', '["legacytag"]', 1, NULL);
+    `);
+    db.close();
+    const migrated = new SQLiteSearchIndex(file);
+    expect((await migrated.search('oldbodyword')).map((r) => r.object.id)).toEqual(['mem_legacy']);
+    expect((await migrated.search('legacytag')).map((r) => r.object.id)).toEqual(['mem_legacy']);
+    const legacy = (await migrated.getByIds(['mem_legacy'])).get('mem_legacy') as Record<string, unknown>;
+    expect(legacy.status).toBe('candidate');
+    expect(legacy.name).toBeUndefined();
+    const check = new DatabaseSync(file);
+    try {
+      expect(
+        (check.prepare('PRAGMA table_info(memory_meta)').all() as Array<{ name: string }>).map((c) => c.name)
+      ).toContain('tool_meta');
+      expect(
+        (check.prepare('PRAGMA table_info(memory_search)').all() as Array<{ name: string }>).map((c) => c.name)
+      ).toContain('tool_fields');
+    } finally {
+      check.close();
+    }
+    const reopened = new SQLiteSearchIndex(file);
+    expect((await reopened.search('oldbodyword')).map((r) => r.object.id)).toEqual(['mem_legacy']);
+    await reopened.rebuild([
+      toolObject({
+        id: 'mem_legacy',
+        status: 'candidate',
+        name: 'old-tool',
+        script_path: 'old.py',
+        language: 'python',
+        contract_input: 'legacycontractword',
+      }),
+    ]);
+    expect((await reopened.search('legacycontractword')).map((r) => r.object.id)).toEqual(['mem_legacy']);
+    expect(((await reopened.getByIds(['mem_legacy'])).get('mem_legacy') as Record<string, unknown>).name).toBe(
+      'old-tool'
+    );
+  });
+
+  it('finds linked reviews/complaints via memory_edges and summarizes them', async () => {
+    const tool = toolObject({ id: 'mem_tool_1' });
+    const pitfall = makeObject({
+      id: 'mem_pitfall',
+      type: 'note',
+      facet: 'pitfall',
+      title: 'Pitfall note',
+      body: 'threadsafetymarker found',
+      related: { files: [], docs: [], decisions: ['mem_tool_1'] },
+    } as never);
+    const howto = makeObject({
+      id: 'mem_howto',
+      type: 'note',
+      facet: 'howto',
+      title: 'Howto note',
+      body: 'use [parser](mem_tool_1) carefully howtomarker',
+    } as never);
+    const complaint = makeObject({
+      id: 'mem_complaint',
+      type: 'complaint',
+      status: 'open',
+      title: 'Complaint',
+      body: 'complaintmarker broken',
+      about: 'mem_tool_1',
+      rule: 'tool-rule',
+      evidence: 'evidence',
+      proposal: 'proposal',
+    } as never);
+    const bare = makeObject({
+      id: 'mem_bare',
+      type: 'note',
+      facet: 'howto',
+      title: 'Bare note',
+      body: 'baremarker mentions mem_tool_1 without link',
+    } as never);
+    await index.rebuild([tool, pitfall, howto, complaint, bare]);
+    const edges = await index.edgesTouching('mem_tool_1');
+    expect(edges).toContainEqual({
+      from: 'mem_complaint',
+      to: 'mem_tool_1',
+      type: 'complain',
+      source: 'mem_complaint',
+    });
+    const options = {
+      originTypes: ['note', 'complaint'],
+      edgeTypes: ['related_to', 'links_to', 'complain'],
+      facets: ['howto', 'pitfall'],
+      targetType: 'tool',
+    };
+    expect(await index.linkedSignalTargets('threadsafetymarker', options)).toEqual(['mem_tool_1']);
+    expect(await index.linkedSignalTargets('howtomarker', options)).toEqual(['mem_tool_1']);
+    expect(await index.linkedSignalTargets('complaintmarker', options)).toEqual(['mem_tool_1']);
+    expect(await index.linkedSignalTargets('baremarker', options)).toEqual([]);
+    const summary = await index.reviewSummariesForTargets(['mem_tool_1']);
+    expect(
+      summary
+        .get('mem_tool_1')
+        ?.notes.map((n) => n.id)
+        .sort()
+    ).toEqual(['mem_howto', 'mem_pitfall']);
+    expect(summary.get('mem_tool_1')?.notes.find((n) => n.id === 'mem_pitfall')?.facet).toBe('pitfall');
+    expect(summary.get('mem_tool_1')?.complaints).toEqual([
+      { id: 'mem_complaint', status: 'open', title: 'Complaint' },
+    ]);
+    // старая жалоба без материализованного ребра не находится до rebuild; rebuild его восстанавливает
+    const raw = new DatabaseSync(join(dir, 'index.sqlite'));
+    try {
+      raw.exec("DELETE FROM memory_edges WHERE type = 'complain'");
+    } finally {
+      raw.close();
+    }
+    expect(await index.linkedSignalTargets('complaintmarker', options)).toEqual([]);
+    await index.rebuild([tool, pitfall, howto, complaint, bare]);
+    expect(await index.linkedSignalTargets('complaintmarker', options)).toEqual(['mem_tool_1']);
+  });
+});

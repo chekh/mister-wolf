@@ -4,16 +4,60 @@ import { join } from 'path';
 import {
   registerTool,
   listTools,
+  findTools,
   useTool,
   exposeTool,
   deprecateTool,
   reviveTool,
+  type ToolFindResult,
   type ToolObject,
 } from '../../../app/use-cases/tool-librarian.js';
 import { toolStats } from '../../../app/use-cases/tool-stats.js';
 import { createCliContainer } from '../../../bootstrap/container.js';
 import { resolveCreatedBy } from '../../../domain/actor.js';
+import { UserFacingError } from '../../../domain/errors.js';
 import { readSignals } from '../../../adapters/fs/session-metrics-log.js';
+
+function briefLine(text: string | undefined, max = 80): string {
+  const collapsed = (text ?? '').replace(/\s+/g, ' ').trim();
+  if (collapsed === '') return '—';
+  return collapsed.length > max ? `${collapsed.slice(0, max - 1)}…` : collapsed;
+}
+
+/** Краткое назначение: contract_output, иначе первая строка body, иначе «—». */
+function toolPurpose(tool: ToolObject): string {
+  const contract = (tool.contract_output ?? '').trim();
+  if (contract !== '') return contract.split(/\r?\n/)[0]!.trim();
+  const body = (tool.body ?? '').trim();
+  if (body !== '') return body.split(/\r?\n/)[0]!.trim();
+  return '—';
+}
+
+function formatFindResult(result: ToolFindResult): string[] {
+  const tool = result.tool;
+  const tags = (tool.tags ?? []).join(', ') || '—';
+  const cwdLabel = tool.cwd ?? 'project root';
+  const runLine = tool.run_command
+    ? `Run: ${tool.run_command}  (cwd: ${cwdLabel})`
+    : `Run: (not set) — script: ${tool.script_path}  (cwd: ${cwdLabel})`;
+  const reviews = result.reviews;
+  const latest = reviews.latest ? ` [latest:${briefLine(reviews.latest.title)}]` : '';
+  const warnings = result.warnings.length > 0 ? result.warnings.join('; ') : '—';
+  const lines = [
+    `Tool: ${tool.name} (${tool.id}) [${tool.status}] usage=${tool.usage_count ?? 0} last_used=${tool.last_used_at ?? '—'}`,
+    `Purpose: ${toolPurpose(tool)}`,
+    `Contract: in=${tool.contract_input ?? '—'} | out=${tool.contract_output ?? '—'} | env=${tool.contract_environment ?? '—'}`,
+    runLine,
+    `Script: ${tool.script_path}`,
+    `Tags: ${tags}`,
+    `Reviews: notes=${reviews.notes} (pitfall=${reviews.pitfalls}) complaints=${reviews.complaints.open}/${reviews.complaints.total}${latest}`,
+    `Warnings: ${warnings}`,
+  ];
+  if (result.wiki.length > 0) {
+    lines.push(`Wiki: ${result.wiki.map((page) => `${page.id} "${page.title}"`).join(', ')}`);
+  }
+  return lines;
+}
 
 function printContractReminder(tool: ToolObject): void {
   console.log(`Input: ${tool.contract_input ?? '—'}`);
@@ -40,6 +84,9 @@ function buildRegisterSubcommand(parent: Command, name: 'register' | 'add'): voi
     .option('--contract-out <text>', 'Output contract')
     .option('--contract-env <text>', 'Environment contract')
     .option('--notes <text>', 'Notes (stored as object body)')
+    .option('--tags <a,b,...>', 'Comma-separated tags')
+    .option('--run-command <text>', 'Run command text (printed only; Wolf does not execute it)')
+    .option('--cwd <path>', 'Working directory inside the project (default: project root)')
     .option('--clear-resources', 'Drop old additional files when explicitly updating a card', false)
     .option('--update <name-or-id>', 'Update an existing card without changing its identity')
     .option(
@@ -60,6 +107,9 @@ function buildRegisterSubcommand(parent: Command, name: 'register' | 'add'): voi
           contractOut: string;
           contractEnv?: string;
           notes?: string;
+          tags?: string;
+          runCommand?: string;
+          cwd?: string;
           force?: boolean;
           createdBy?: string;
           update?: string;
@@ -84,6 +134,15 @@ function buildRegisterSubcommand(parent: Command, name: 'register' | 'add'): voi
             contractOut: options.contractOut,
             contractEnvironment: options.contractEnv,
             notes: options.notes,
+            tags:
+              options.tags !== undefined
+                ? options.tags
+                    .split(',')
+                    .map((tag) => tag.trim())
+                    .filter(Boolean)
+                : undefined,
+            runCommand: options.runCommand,
+            cwd: options.cwd,
             force: options.force,
             createdBy: resolveCreatedBy(options.createdBy),
           }
@@ -104,22 +163,87 @@ export function memoryToolCommand(): Command {
   buildRegisterSubcommand(cmd, 'add');
 
   cmd
+    .command('find <query>')
+    .description('Find reusable tools by query (prints metadata only; never executes scripts)')
+    .option('--tag <tag>', 'Filter by tag')
+    .addOption(
+      new Option('--status <status>', 'Filter by status').choices([
+        'active',
+        'candidate',
+        'deprecated',
+        'archived',
+        'all',
+      ])
+    )
+    .option('--include-deprecated', 'Include deprecated and archived tools', false)
+    .option('--limit <n>', 'Maximum results (1..5)', (value: string) => parseInt(value, 10), 5)
+    .action(
+      async (query: string, options: { tag?: string; status?: string; includeDeprecated?: boolean; limit: number }) => {
+        if (query.trim() === '') throw new UserFacingError('Tool find query must not be empty');
+        if (!Number.isInteger(options.limit) || options.limit < 1 || options.limit > 5) {
+          throw new UserFacingError('Option --limit must be an integer between 1 and 5');
+        }
+        const { store, log, clock, idGen, index, lock, declarations, fs, wikiIndex } = createCliContainer(
+          process.cwd()
+        );
+        const results = await findTools(
+          {
+            store,
+            log,
+            clock,
+            idGen,
+            index,
+            lock,
+            declarations,
+            fs,
+            baseDir: process.cwd(),
+            wiki: wikiIndex,
+          },
+          {
+            query,
+            tag: options.tag,
+            status: options.status,
+            includeDeprecated: options.includeDeprecated,
+            limit: options.limit,
+          }
+        );
+        if (results.length === 0) {
+          console.log('No tools found');
+          return;
+        }
+        for (const result of results) {
+          for (const line of formatFindResult(result)) console.log(line);
+        }
+      }
+    );
+
+  cmd
     .command('list')
     .description('List registered tools')
     .addOption(
       new Option('--status <status>', 'Filter by status').choices(['active', 'candidate', 'deprecated', 'archived'])
     )
-    .action(async (options: { status?: string }) => {
-      const { store } = createCliContainer(process.cwd());
-      const tools = await listTools({ store }, { status: options.status });
+    .option('--tag <tag>', 'Filter by tag')
+    .action(async (options: { status?: string; tag?: string }) => {
+      const { store, fs } = createCliContainer(process.cwd());
+      const tools = await listTools(
+        { store, fs, baseDir: process.cwd() },
+        { status: options.status, tag: options.tag }
+      );
       const nameW = 24;
       const statusW = 12;
-      console.log(`${'name'.padEnd(nameW)}${'status'.padEnd(statusW)}${'usage_count'.padEnd(14)}last_used_at`);
+      const usageW = 14;
+      const lastUsedW = 28;
+      const changedW = 16;
+      console.log(
+        `${'name'.padEnd(nameW)}${'status'.padEnd(statusW)}${'usage_count'.padEnd(usageW)}${'last_used_at'.padEnd(lastUsedW)}${'source_changed'.padEnd(changedW)}purpose`
+      );
       for (const t of tools) {
+        const changed = t.source_changed ? 'source_changed' : '-';
         console.log(
-          `${t.name.padEnd(nameW)}${t.status.padEnd(statusW)}${String(t.usage_count ?? 0).padEnd(14)}${
+          `${t.name.padEnd(nameW)}${t.status.padEnd(statusW)}${String(t.usage_count ?? 0).padEnd(usageW)}${(
             t.last_used_at ?? '—'
-          }`
+          ).padEnd(lastUsedW)}${changed.padEnd(changedW)}${toolPurpose(t)}`
         );
       }
     });

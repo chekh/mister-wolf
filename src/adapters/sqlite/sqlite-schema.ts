@@ -7,7 +7,8 @@ export const SQLITE_SCHEMA = `
     tags,
     status,
     review_state,
-    facet
+    facet,
+    tool_fields
   );
 
   CREATE TABLE IF NOT EXISTS memory_meta (
@@ -25,7 +26,8 @@ export const SQLITE_SCHEMA = `
     related TEXT NOT NULL,
     tags TEXT NOT NULL,
     schema_version INTEGER NOT NULL,
-    facet TEXT
+    facet TEXT,
+    tool_meta TEXT
   );
 
   -- 3.2.0 T-05 (REQ-03, design §7): derived projection of the addressed

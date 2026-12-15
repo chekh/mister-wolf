@@ -1,4 +1,4 @@
-<!-- wolf:rendered base=contracts.md set=4.0.2 -->
+<!-- wolf:rendered base=contracts.md set=4.1.0 -->
 # Mandate and evidence
 
 The lead loads this before composing a TASK; the executor gets the applicable norms in the mandate.

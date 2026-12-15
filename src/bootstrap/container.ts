@@ -138,5 +138,5 @@ export function createCliContainer(baseDir: string) {
       input
     )
   );
-  return { ...deps, documents, knowledge, wiki, pages, vectors };
+  return { ...deps, documents, knowledge, wiki, pages, vectors, wikiIndex: pages.index };
 }

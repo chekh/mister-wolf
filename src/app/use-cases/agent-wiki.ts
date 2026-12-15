@@ -14,6 +14,10 @@ type SourceCheck = Citation & {
   state: 'matching' | 'changed' | 'missing';
   currentRevision: string | null;
   path?: string;
+  // 4.1.0 (REQ-08): имя/статус инструмента среди источников страницы.
+  title?: string;
+  name?: string;
+  status?: string;
 };
 /** id → current memory object (or null): index lookup with point store.get fallback. */
 export type RevisionResolver = (id: string) => Promise<MemoryObject | null>;
@@ -47,6 +51,9 @@ export class AgentWiki {
       const { id, revision } = citation;
       let currentRevision: string | null;
       let path: string | undefined;
+      let title: string | undefined;
+      let name: string | undefined;
+      let status: string | undefined;
       if (id.startsWith('doc:')) {
         path = decodeURIComponent(id.slice(4).split('#')[0]);
         if (!files.has(path)) files.set(path, (await readKnowledgeDocument(this.root, path))?.revision ?? null);
@@ -56,12 +63,21 @@ export class AgentWiki {
         // single point read replaces the previous full memory traversal here.
         const object = resolveRevision ? await resolveRevision(id) : await this.store.get(id);
         currentRevision = object ? learningSignalRevision(object) : null;
+        if (object && object.type === 'tool') {
+          title = object.title;
+          status = object.status;
+          const toolName = (object as { name?: unknown }).name;
+          name = typeof toolName === 'string' && toolName.length > 0 ? toolName : object.title.replace(/^Tool:\s*/, '');
+        }
       }
       checks.set(citation, {
         ...citation,
         path,
         currentRevision,
         state: !currentRevision ? 'missing' : currentRevision === revision ? 'matching' : 'changed',
+        ...(title !== undefined ? { title } : {}),
+        ...(name !== undefined ? { name } : {}),
+        ...(status !== undefined ? { status } : {}),
       });
     }
     return checks;

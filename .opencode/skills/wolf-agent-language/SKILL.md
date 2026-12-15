@@ -2,7 +2,7 @@
 name: wolf-agent-language
 description: "Internal TASK/RESULT/QUESTION/BLOCKED/UPDATE/FINDING and handoff between agents."
 ---
-<!-- wolf:rendered base=SKILL.md set=4.0.2 -->
+<!-- wolf:rendered base=SKILL.md set=4.1.0 -->
 
 # Internal agent language
 

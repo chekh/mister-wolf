@@ -571,6 +571,23 @@ export class WikiIndex {
     });
   }
 
+  /** 4.1.0 (REQ-08, ADR-5): обратный поиск страниц только по sources. */
+  pagesBySource(sourceId: string): WikiPage[] {
+    return this.read([], (db) =>
+      pages(
+        db
+          .prepare(
+            `SELECT r.page FROM wiki_edges e
+               JOIN wiki_heads h ON h.id = e.origin
+               JOIN wiki_revisions r ON r.seq = h.seq
+             WHERE e.target = ? AND e.type = 'summarizes'
+             ORDER BY h.id`
+          )
+          .all(sourceId) as Array<{ page: string }>
+      )
+    );
+  }
+
   edges(id: string): KnowledgeEdge[] {
     return this.read(
       [],

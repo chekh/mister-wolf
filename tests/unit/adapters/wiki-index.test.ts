@@ -146,3 +146,77 @@ it('can read the last committed version while a writer holds a reserved lock', (
     db.close();
   }
 });
+
+it('finds pages by source id only through sources (4.1.0 REQ-08)', () => {
+  const pageA = index.save({
+    ...input,
+    id: 'wiki:tool-a',
+    sources: [{ id: 'mem_tool_a', revision: 'a'.repeat(64) }],
+    related: ['wiki:tool-b'],
+  });
+  const pageB = index.save({
+    ...input,
+    id: 'wiki:tool-b',
+    title: 'Other',
+    sources: [{ id: 'mem_tool_b', revision: 'b'.repeat(64) }],
+    related: [],
+  });
+  expect(index.pagesBySource('mem_tool_a')).toEqual([pageA]);
+  expect(index.pagesBySource('mem_tool_b')).toEqual([pageB]);
+  expect(index.pagesBySource('mem_tool_missing')).toEqual([]);
+  // related не делает страницу источником
+  expect(index.pagesBySource('wiki:tool-b')).toEqual([]);
+  // live-индекс не содержит old revision: возвращается текущая голова
+  const edited = index.save({
+    ...input,
+    id: 'wiki:tool-a',
+    baseRevision: pageA.revision,
+    title: 'Edited',
+    sources: [{ id: 'mem_tool_a', revision: 'c'.repeat(64) }],
+  });
+  expect(index.pagesBySource('mem_tool_a')).toEqual([edited]);
+});
+
+it('enriches mem_ tool sources with name/status and keeps matching/stale states (REQ-08)', async () => {
+  const { AgentWiki } = await import('../../../src/app/use-cases/agent-wiki.js');
+  const { learningSignalRevision } = await import('../../../src/domain/learning-signals.js');
+  const tool = {
+    id: 'mem_tool_x',
+    type: 'tool',
+    title: 'Tool: runner',
+    name: 'runner',
+    status: 'active',
+    body: '',
+    review_state: 'accepted',
+    confidence: 'medium',
+    importance: 0.5,
+    created_at: '2026-12-15T00:00:00.000Z',
+    updated_at: '2026-12-15T10:00:00.000Z',
+    created_by: 'user:test',
+    schema_version: 1,
+    source: { kind: 'manual' },
+    related: { files: [], docs: [], decisions: [] },
+    tags: [],
+    superseded_by: null,
+  };
+  const store = { get: async (id: string) => (id === tool.id ? tool : null) } as never;
+  const agentWiki = new AgentWiki(root, index, {} as never, store);
+  const revision = learningSignalRevision(tool as never);
+  const page = index.save({
+    ...input,
+    id: 'wiki:runner',
+    sources: [{ id: 'mem_tool_x', revision }],
+  });
+  const [view] = await agentWiki.inspect([page]);
+  expect(view.status).toBe('unreviewed');
+  expect(view.sources[0]).toMatchObject({
+    id: 'mem_tool_x',
+    state: 'matching',
+    name: 'runner',
+    status: 'active',
+    title: 'Tool: runner',
+  });
+  const [stale] = await agentWiki.inspect([{ ...page, sources: [{ id: 'mem_tool_x', revision: 'f'.repeat(64) }] }]);
+  expect(stale.status).toBe('stale');
+  expect(stale.sources[0]?.state).toBe('changed');
+});

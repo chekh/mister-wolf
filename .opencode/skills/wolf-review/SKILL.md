@@ -2,7 +2,7 @@
 name: wolf-review
 description: "Applied by the lead to organize independent review of artifacts, re-check changed grounds and resolve contradictory verdicts."
 ---
-<!-- wolf:rendered base=SKILL.md set=3.6.0 -->
+<!-- wolf:rendered base=SKILL.md set=4.1.0 -->
 
 # Organizing review
 

@@ -1,4 +1,4 @@
-<!-- wolf:rendered base=session-diagnosis.md set=3.6.0 -->
+<!-- wolf:rendered base=session-diagnosis.md set=4.1.0 -->
 # Assigned diagnosis of an episode or session
 
 The lead sets the question, boundaries, sources, answer criterion, the

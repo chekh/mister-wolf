@@ -6,10 +6,10 @@ import { buildTypeSchema } from '../../../src/domain/type-schema-builder.js';
 import { MemoryObjectSchema } from '../../../src/domain/schemas/memory-object-schema.js';
 
 describe('tool type (Фаза C): декларация', () => {
-  it('lifecycle candidate→active→deprecated→archived, старт — candidate', () => {
+  it('lifecycle candidate→active→deprecated→archived, старт — active (legacy candidate читается)', () => {
     const decl = getDeclaration('tool');
     expect(decl.lifecycle).toEqual(['candidate', 'active', 'deprecated', 'archived']);
-    expect(decl.defaultStatus).toBe('candidate');
+    expect(decl.defaultStatus).toBe('active');
   });
 
   it('живёт в shared/tools, не в тредах', () => {

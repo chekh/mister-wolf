@@ -10,6 +10,26 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [4.1.0] - 2026-12-15
+
+### Added
+
+- `wolf tool find <query>` searches registered tools by name, purpose, notes, contracts, script path, tags, related memory and linked reviews/complaints. It returns up to five cards with contract summary, run command or script path, usage stats and warnings; deprecated cards stay hidden unless requested, and legacy candidates are shown with a warning.
+- Tool cards accept tags, an optional `run_command` and `cwd`; `wolf tool list` shows purpose, `source_changed` and supports `--tag`.
+- Agent reviews (`howto`/`pitfall` notes canonically linked to a card) and complaints (`wolf complain --about mem_<id>`) are surfaced in tool search and warnings; Wiki pages can cite tool cards as `mem_<id>` sources, and tool search shows the linked pages.
+
+### Changed
+
+- New tool registrations are `active` immediately; the mandatory `candidate` activation step is gone (legacy candidate cards remain readable). Existing scripts may be modified in place and refreshed with `register --update` without changing the card ID or status.
+- The steward (read-only) recommends tool deprecation, revival and exposure from reviews/complaints; the lead applies `wolf tool deprecate`, `revive` or `expose`. Deprecated cards keep their memory and reason.
+- Agent instructions (`mr-wolf`, `wolf-developer`, `wolf-execute`, `project-tools`, `wolf-steward`) now require checking the tool library before writing a repeatable script, returning tool outcomes and recording meaningful reviews. User guides and CLI reference are updated.
+
+### Fixed
+
+- The SQLite search index now stores tool-specific fields (`tool_fields`/`tool_meta`) with an idempotent migration, so contracts, paths, tags and review text are searchable; legacy rows keep working and are fully indexed after `wolf rebuild-index`.
+- Complaints about memory objects now materialize a `complain` edge in `memory_edges`; tool deprecation writes the reason and reindexes the final card; source drift is reported without hiding the card.
+- `use`/`expose` keep rejecting a changed source and now point to `wolf tool register --update <name>`; tool paths and `cwd` are validated inside the project (project root allowed for `cwd`) and secret-looking metadata is rejected.
+
 ## [4.0.3] - 2026-12-15
 
 ### Changed

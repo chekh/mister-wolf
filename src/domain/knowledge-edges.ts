@@ -40,6 +40,14 @@ export function memoryEdges(object: MemoryObject): KnowledgeEdge[] {
   // repair flows) may omit it — the function stays defensive field by field.
   for (const id of object.related?.decisions ?? []) add('related_to', id);
   const sourcePath = object.source?.path?.replaceAll('\\', '/');
+  // 4.1.0 (REQ-05, ADR-3): жалоба с about: mem_<tool-id> даёт ребро complain
+  // к карточке; цель-агент или skill: рёбер не создаёт.
+  if (object.type === 'complaint') {
+    const about = (object as { about?: unknown }).about;
+    if (typeof about === 'string' && /^(?:memory:)?mem_[a-z0-9_-]+$/i.test(about)) {
+      add('complain', about.replace(/^memory:/i, ''));
+    }
+  }
   for (const path of new Set([
     ...(object.related?.docs ?? []),
     ...(object.related?.files ?? []),

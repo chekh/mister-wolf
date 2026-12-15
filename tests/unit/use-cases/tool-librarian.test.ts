@@ -1,5 +1,15 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync, mkdirSync, renameSync, symlinkSync } from 'fs';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import {
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+  readFileSync,
+  existsSync,
+  mkdirSync,
+  renameSync,
+  symlinkSync,
+  unlinkSync,
+} from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import yaml from 'js-yaml';
@@ -11,8 +21,10 @@ import {
   deprecateTool,
   reviveTool,
   toolSkillContent,
+  toolSourceChanged,
   type ToolObject,
 } from '../../../src/app/use-cases/tool-librarian.js';
+import type { SearchIndex } from '../../../src/ports/search-index.port.js';
 import { MarkdownMemoryStore } from '../../../src/adapters/fs/markdown-memory-store.js';
 import { JsonlEventLog } from '../../../src/adapters/fs/jsonl-event-log.js';
 import { SystemClock } from '../../../src/adapters/fs/system-clock.js';
@@ -62,7 +74,7 @@ describe('tool librarian (C2)', () => {
 
     const obj = await store.get(result.toolId);
     expect(obj?.type).toBe('tool');
-    expect(obj?.status).toBe('candidate');
+    expect(obj?.status).toBe('active');
     expect(obj?.title).toBe('Tool: extract-todos');
     const tool = obj as { usage_count?: number; script_path?: string; language?: string };
     expect(tool.usage_count).toBe(0);
@@ -231,7 +243,7 @@ describe('tool librarian (C2)', () => {
     expect(readFileSync(join(dir, second.path), 'utf-8')).toBe(content);
   });
 
-  it('deprecate из candidate → deprecated с reason; revive → active', async () => {
+  it('deprecate из active → deprecated с reason; revive → active', async () => {
     const deps = makeDeps();
     const { toolId } = await registerTool(deps, {
       scriptPath: 'extract-todos.ts',
@@ -258,6 +270,203 @@ describe('tool librarian (C2)', () => {
   it('deprecate несуществующего → UserFacingError', async () => {
     await expect(deprecateTool(makeDeps(), { nameOrId: 'ghost', reason: 'x', actor: 'user:test' })).rejects.toThrow(
       /Tool not found/
+    );
+  });
+
+  it('REQ-01/REQ-02: active по умолчанию, tags/run_command/cwd, update сохраняет ID/usage/status', async () => {
+    mkdirSync(join(dir, 'tools'), { recursive: true });
+    writeFileSync(join(dir, 'tools/run.py'), 'print(1)');
+    const deps = makeDeps();
+    const a = await registerTool(deps, {
+      scriptPath: 'tools/run.py',
+      name: 'runner',
+      language: 'python',
+      tags: [' MT5 ', 'report', 'mt5', ''],
+      contractIn: 'input A',
+      contractOut: 'output B',
+      contractEnvironment: 'python 3.12',
+      runCommand: 'python tools/run.py {input}',
+      cwd: 'tools',
+      notes: 'запуск отчёта',
+      createdBy: 'user:test',
+    });
+    await useTool(deps, { nameOrId: a.toolId, actor: 'user:test' });
+    const first = (await store.get(a.toolId)) as ToolObject;
+    expect(first.status).toBe('active');
+    expect(first.tags).toEqual(['mt5', 'report']);
+    expect(first.run_command).toBe('python tools/run.py {input}');
+    expect(first.cwd).toBe('tools');
+    expect(first.usage_count).toBe(1);
+
+    const b = await registerTool(deps, {
+      scriptPath: 'tools/run.py',
+      name: 'runner',
+      language: 'python',
+      update: a.toolId,
+      tags: ['Updated'],
+      runCommand: 'python tools/run.py --fast',
+      cwd: '.',
+      createdBy: 'user:test',
+    });
+    expect(b.toolId).toBe(a.toolId);
+    const second = (await store.get(a.toolId)) as ToolObject;
+    expect(second.id).toBe(first.id);
+    expect(second.status).toBe('active');
+    expect(second.usage_count).toBe(1);
+    expect(second.tags).toEqual(['updated']);
+    expect(second.run_command).toBe('python tools/run.py --fast');
+    expect(second.cwd).toBe('.');
+    expect(second.contract_input).toBe('input A');
+    expect(second.contract_output).toBe('output B');
+    expect(second.body).toBe('запуск отчёта');
+  });
+
+  it('REQ-01 (legacy): update по legacy candidate сохраняет candidate', async () => {
+    const deps = makeDeps();
+    const a = await registerTool(deps, {
+      scriptPath: 'extract-todos.ts',
+      name: 'extract-todos',
+      language: 'typescript',
+      createdBy: 'user:test',
+    });
+    await store.update(a.toolId, { status: 'candidate' });
+    await registerTool(deps, {
+      scriptPath: 'extract-todos.ts',
+      name: 'extract-todos',
+      language: 'typescript',
+      update: a.toolId,
+      runCommand: 'node extract-todos.ts',
+      createdBy: 'user:test',
+    });
+    const card = (await store.get(a.toolId)) as ToolObject;
+    expect(card.status).toBe('candidate');
+    expect(card.run_command).toBe('node extract-todos.ts');
+  });
+
+  it('REQ-02/NFR-03: cwd валидируется projectDir; script_path . отвергается projectFile', async () => {
+    mkdirSync(join(dir, 'scripts'), { recursive: true });
+    symlinkSync(tmpdir(), join(dir, 'scripts/outside'));
+    const deps = makeDeps();
+    for (const bad of [
+      'missing-dir',
+      'extract-todos.ts',
+      '../outside',
+      join(tmpdir(), 'elsewhere'),
+      'scripts/outside',
+    ]) {
+      await expect(
+        registerTool(deps, {
+          scriptPath: 'extract-todos.ts',
+          name: 'badcwd',
+          language: 'ts',
+          cwd: bad,
+          createdBy: 'user:test',
+        })
+      ).rejects.toThrow(UserFacingError);
+    }
+    await expect(
+      registerTool(deps, { scriptPath: '.', name: 'rootpath', language: 'ts', createdBy: 'user:test' })
+    ).rejects.toThrow(/inside the project/);
+    expect(await store.list({ type: 'tool' })).toHaveLength(0);
+    const ok = await registerTool(deps, {
+      scriptPath: 'extract-todos.ts',
+      name: 'withcwd',
+      language: 'ts',
+      cwd: './scripts',
+      createdBy: 'user:test',
+    });
+    expect(((await store.get(ok.toolId)) as ToolObject).cwd).toBe('scripts');
+  });
+
+  it('REQ-02/NFR-03: секретоподобные значения отклоняются без эха', async () => {
+    const deps = makeDeps();
+    const secret = 'ghp_abcdefghijklmnopqrstuvwxyz';
+    for (const input of [
+      { runCommand: `curl -H "Authorization: Bearer ${secret}"` },
+      { contractIn: 'password=hunter2' },
+      { notes: `token=${secret}` },
+    ]) {
+      await expect(
+        registerTool(deps, {
+          scriptPath: 'extract-todos.ts',
+          name: 'secret-tool',
+          language: 'ts',
+          ...input,
+          createdBy: 'user:test',
+        })
+      ).rejects.toThrow(/secret-like/);
+    }
+    let message = '';
+    try {
+      await registerTool(deps, {
+        scriptPath: 'extract-todos.ts',
+        name: 'secret-tool',
+        language: 'ts',
+        runCommand: `run ${secret}`,
+        createdBy: 'user:test',
+      });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toMatch(/secret-like/);
+    expect(message).not.toContain(secret);
+    expect(await store.list({ type: 'tool' })).toHaveLength(0);
+  });
+
+  it('REQ-04/ADR-6: checkSource подсказывает --update; toolSourceChanged не бросает', async () => {
+    const deps = makeDeps();
+    const a = await registerTool(deps, {
+      scriptPath: 'extract-todos.ts',
+      name: 'extract-todos',
+      language: 'typescript',
+      createdBy: 'user:test',
+    });
+    const card = (await store.get(a.toolId)) as ToolObject;
+    expect(await toolSourceChanged(deps, card)).toBe(false);
+    writeFileSync(join(dir, 'extract-todos.ts'), 'export function run(){ return 1; }\n');
+    await expect(useTool(deps, { nameOrId: 'extract-todos', actor: 'user:test' })).rejects.toThrow(
+      /wolf tool register --update extract-todos/
+    );
+    await expect(exposeTool(deps, { nameOrId: 'extract-todos' })).rejects.toThrow(
+      /wolf tool register --update extract-todos/
+    );
+    expect(await toolSourceChanged(deps, card)).toBe(true);
+    unlinkSync(join(dir, 'extract-todos.ts'));
+    expect(await toolSourceChanged(deps, card)).toBe(true);
+    const listed = await listTools({ store, fs: deps.fs, baseDir: deps.baseDir });
+    expect(listed[0]?.source_changed).toBe(true);
+  });
+
+  it('REQ-06: deprecate пишет причину до перехода и переиндексирует итоговую карточку; revive тоже', async () => {
+    const indexed: ToolObject[] = [];
+    const index = {
+      indexObject: vi.fn(async (object: unknown) => {
+        indexed.push(object as ToolObject);
+      }),
+    } as unknown as SearchIndex;
+    const deps = { ...makeDeps(), index };
+    const a = await registerTool(deps, {
+      scriptPath: 'extract-todos.ts',
+      name: 'extract-todos',
+      language: 'typescript',
+      createdBy: 'user:test',
+    });
+    const deprecated = await deprecateTool(deps, {
+      nameOrId: a.toolId,
+      reason: 'сломан парсер',
+      actor: 'user:test',
+    });
+    expect(deprecated.status).toBe('deprecated');
+    expect(deprecated.deprecation_reason).toBe('сломан парсер');
+    expect(indexed.at(-1)?.status).toBe('deprecated');
+    expect(indexed.at(-1)?.deprecation_reason).toBe('сломан парсер');
+    const beforeRevive = indexed.length;
+    const revived = await reviveTool(deps, { nameOrId: a.toolId, actor: 'user:test' });
+    expect(revived.status).toBe('active');
+    expect(indexed.length).toBe(beforeRevive + 1);
+    expect(indexed.at(-1)?.status).toBe('active');
+    await expect(deprecateTool(deps, { nameOrId: a.toolId, reason: '  ', actor: 'user:test' })).rejects.toThrow(
+      /reason is required/
     );
   });
 });
