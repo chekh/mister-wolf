@@ -77,7 +77,8 @@ interface Item {
 async function wikiItems({ wiki, store }: Dependencies, offset: number) {
   const proposals = wiki.index.pending(windowSize + 1, offset);
   const pages = wiki.index.heads(windowSize + 1, offset);
-  const more = proposals.length > windowSize || pages.length > windowSize;
+  const feedback = (wiki.index.signals?.(windowSize + 1, offset) ?? []).filter((s) => s.problems > 0);
+  const more = feedback.length > windowSize || proposals.length > windowSize || pages.length > windowSize;
   pages.length = Math.min(windowSize, pages.length);
   const queue = proposals.slice(0, windowSize).map(({ key, input }) => ({
     key,
@@ -102,17 +103,15 @@ async function wikiItems({ wiki, store }: Dependencies, offset: number) {
     priority:
       p.action === 'gap' ? 'P3' : p.action === 'dispute' && p.sources.some((s) => binding.has(s.id)) ? 'P0' : 'P2',
   }));
-  if (offset === 0)
-    for (const signal of wiki.index.signals?.(windowSize) ?? []) {
-      if (signal.problems > 0)
-        items.push({
-          id: signal.id,
-          revision: signal.revision,
-          kind: 'feedback',
-          priority: 'P2',
-          hint: signal.problems + ' negative feedback report(s). Verify independently.',
-        });
-    }
+  for (const signal of feedback.slice(0, windowSize)) {
+    items.push({
+      id: signal.id,
+      revision: signal.revision,
+      kind: 'feedback',
+      priority: 'P2',
+      hint: signal.problems + ' negative feedback report(s). Verify independently.',
+    });
+  }
   const titles = new Map<string, string>();
   for (const { page, status } of await wiki.inspect(pages, (id) => Promise.resolve(knownMemory.get(id) ?? null))) {
     const { id, revision, title } = page;

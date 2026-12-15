@@ -280,7 +280,7 @@ export class WikiIndex {
     });
   }
 
-  signals(limit: number) {
+  signals(limit: number, offset = 0) {
     return this.read([], (db) => {
       if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='wiki_feedback'").get()) return [];
       return db
@@ -293,9 +293,9 @@ export class WikiIndex {
         sum(CASE WHEN signal='insufficient' THEN n ELSE 0 END) insufficient,
         sum(CASE WHEN signal='outdated' THEN n ELSE 0 END) outdated
         FROM wiki_feedback f JOIN wiki_heads h ON h.id=f.id JOIN wiki_revisions r ON r.seq=h.seq AND r.revision=f.revision
-        WHERE day>=date('now','-29 days') GROUP BY f.id,f.revision ORDER BY problems DESC,total DESC,f.id LIMIT ?`
+        WHERE day>=date('now','-29 days') GROUP BY f.id,f.revision ORDER BY problems DESC,total DESC,f.id LIMIT ? OFFSET ?`
         )
-        .all(limit) as unknown as {
+        .all(limit, offset) as unknown as {
         id: string;
         revision: string;
         total: number;
@@ -383,7 +383,7 @@ export class WikiIndex {
       db
         .prepare(
           `
-      SELECT h.id,json_extract(r.page,'$.title') title,json_extract(r.page,'$.type') type,
+      SELECT h.id,r.revision,json_extract(r.page,'$.title') title,json_extract(r.page,'$.type') type,
       json_extract(r.page,'$.sources') sources,json_extract(r.page,'$.related') related,
       json_extract(r.page,'$.conflicted') OR json_extract(r.page,'$.partial') weak
       FROM wiki_heads h JOIN wiki_revisions r ON r.seq=h.seq
@@ -393,6 +393,7 @@ export class WikiIndex {
         .all()
         .map((row) => ({
           id: String(row.id),
+          revision: String(row.revision),
           title: String(row.title),
           type: String(row.type),
           weak: !!row.weak,

@@ -7,7 +7,6 @@ import {
   renameSync,
   rmSync,
   statSync,
-  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { randomBytes } from 'node:crypto';
@@ -72,8 +71,8 @@ function alive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
   }
 }
 
@@ -98,19 +97,43 @@ export class EmbeddingsWorkerLock {
     mkdirSync(this.dir, { recursive: true });
   }
 
+  private heartbeatPath(id: string): string {
+    return join(this.dir, `heartbeat-${encodeURIComponent(id)}.json`);
+  }
+
   holderInfo(): WorkerLockInfo | null {
-    const info = readJson<WorkerLockInfo>(join(this.dir, LOCK_FILE));
+    return this.holderInfoFromPath(join(this.dir, LOCK_FILE));
+  }
+
+  private holderInfoFromPath(path: string): WorkerLockInfo | null {
+    const info = readJson<WorkerLockInfo>(path);
     // A record is only a holder if it can drive the staleness rule: a parsed
-    // JSON without a finite heartbeat ({"pid":1}) would otherwise look like a
-    // live holder forever. Such a file is corrupt and is handled by mtime.
+    // JSON without a finite, sane heartbeat ({"pid":1} or a far-future value)
+    // would otherwise look like a live holder forever. Such a file is corrupt
+    // and is handled by mtime.
     if (
       !info ||
-      typeof info.pid !== 'number' ||
+      !Number.isInteger(info.pid) ||
+      info.pid <= 0 ||
       typeof info.id !== 'string' ||
       typeof info.heartbeatAt !== 'number' ||
-      !Number.isFinite(info.heartbeatAt)
+      !Number.isFinite(info.heartbeatAt) ||
+      info.heartbeatAt > Date.now() + this.timing.staleMs
     )
       return null;
+    // The lock record is published once and never rewritten by the holder: a
+    // fresh heartbeat is kept in a holder-specific sidecar, so a holder whose
+    // lock was stolen cannot overwrite the new holder's record.
+    const beat = readJson<{ id: string; heartbeatAt: number }>(this.heartbeatPath(info.id));
+    if (
+      beat &&
+      beat.id === info.id &&
+      typeof beat.heartbeatAt === 'number' &&
+      Number.isFinite(beat.heartbeatAt) &&
+      beat.heartbeatAt > info.heartbeatAt &&
+      beat.heartbeatAt <= Date.now() + this.timing.staleMs
+    )
+      return { ...info, heartbeatAt: beat.heartbeatAt };
     return info;
   }
 
@@ -134,6 +157,12 @@ export class EmbeddingsWorkerLock {
   }
 
   tryAcquire(project: string): WorkerHandle | null {
+    const first = this.publish(project);
+    if (first || !this.stealIfStale()) return first;
+    return this.publish(project);
+  }
+
+  private publish(project: string): WorkerHandle | null {
     this.ensureDir();
     const path = join(this.dir, LOCK_FILE);
     const id = randomBytes(8).toString('hex');
@@ -167,9 +196,11 @@ export class EmbeddingsWorkerLock {
     }
     rmSync(tmp, { force: true });
     this.sweepTemporaries();
-    const timer = this.startHeartbeat(id, project, info.startedAt);
+    const timer = this.startHeartbeat(id);
     return {
-      heartbeat: () => this.writeHeartbeat(id, project, info.startedAt),
+      heartbeat: () => {
+        this.writeHeartbeat(id);
+      },
       release: () => {
         clearInterval(timer);
         this.releaseOwned(id);
@@ -182,31 +213,22 @@ export class EmbeddingsWorkerLock {
    * looks like a crashed holder. The timer stops as soon as the lock is no
    * longer ours: a stolen lock must not be rewritten under the new holder.
    */
-  private startHeartbeat(id: string, project: string, startedAt: string): NodeJS.Timeout {
+  private startHeartbeat(id: string): NodeJS.Timeout {
     const timer = setInterval(() => {
-      if (!this.writeHeartbeat(id, project, startedAt)) clearInterval(timer);
+      if (!this.writeHeartbeat(id)) clearInterval(timer);
     }, this.timing.heartbeatMs);
     timer.unref?.();
     return timer;
   }
 
-  private writeHeartbeat(id: string, project: string, startedAt: string): boolean {
+  private writeHeartbeat(id: string): boolean {
     if (this.holderInfo()?.id !== id) return false; // lost or stolen: stop refreshing
-    // tmp+rename keeps readers from seeing a half-written record.
-    const path = join(this.dir, LOCK_FILE);
+    // The sidecar is keyed by the holder id and written via tmp+rename, so a
+    // stale holder can never replace another holder's lock record.
+    const path = this.heartbeatPath(id);
     const tmp = `${path}.${process.pid}.tmp`;
     try {
-      writeFileSync(
-        tmp,
-        JSON.stringify({
-          id,
-          pid: process.pid,
-          hostname: hostname(),
-          project,
-          startedAt,
-          heartbeatAt: Date.now(),
-        } satisfies WorkerLockInfo)
-      );
+      writeFileSync(tmp, JSON.stringify({ id, heartbeatAt: Date.now() }));
       renameSync(tmp, path);
       return true;
     } catch {
@@ -218,7 +240,12 @@ export class EmbeddingsWorkerLock {
   /** Remove publish temporaries left by processes killed between write and link. */
   private sweepTemporaries(): void {
     for (const name of readdirSync(this.dir)) {
-      if (!/^worker\.lock\..+\.tmp$/.test(name)) continue;
+      if (
+        !/^worker\.lock\..+\.tmp$/.test(name) &&
+        !/^heartbeat-.+\.json\.\d+\.tmp$/.test(name) &&
+        !/^reclaim-\d+-[a-f0-9]+\.json$/.test(name)
+      )
+        continue;
       const path = join(this.dir, name);
       try {
         if (Date.now() - statSync(path).mtimeMs > this.timing.staleMs) rmSync(path, { force: true });
@@ -242,41 +269,43 @@ export class EmbeddingsWorkerLock {
     );
   }
 
-  private stealIfStale(): boolean {
-    const info = this.holderInfo();
+  private reclaimable(path: string): boolean {
+    const info = this.holderInfoFromPath(path);
     if (info === null) {
-      // Unreadable or empty lock: either a holder died between creation and the
-      // record write (no longer possible: the record is published by an atomic
-      // link) or the file is corrupt. Only age proves that nobody is about to
+      // Unreadable or empty lock: only age proves that nobody is about to
       // finish writing it, so wait out the stale window instead of spinning.
-      const path = join(this.dir, LOCK_FILE);
-      let ageMs: number;
       try {
-        ageMs = Date.now() - statSync(path).mtimeMs;
-      } catch {
-        return false; // already gone: the next iteration will acquire it
-      }
-      if (ageMs < this.timing.staleMs) return false;
-      try {
-        unlinkSync(path);
+        return Date.now() - Number(statSync(path).mtimeMs) >= this.timing.staleMs;
       } catch {
         return false;
       }
-      this.dropDeadRequests();
-      return true;
     }
-    if (!this.stale(info)) return false;
-    // Liveness via process.kill(pid, 0) treats EPERM (a live process of
-    // ANOTHER user, not signalable by us) as dead — a known limitation of the
-    // machine-per-user approximation ("one worker per OS account", design
-    // §4.5); multi-user hosts may transiently double-worker. Accepted for the
-    // 3.15.0 prototype. A healthy holder now refreshes on a timer, so a stale
-    // record here means a hung or killed process.
+    return this.stale(info) || !alive(info.pid);
+  }
+
+  private stealIfStale(): boolean {
+    const path = join(this.dir, LOCK_FILE);
+    if (!this.reclaimable(path)) return false;
+    // Move the lock to a unique quarantine path first, then validate what was
+    // actually captured: a slow waiter may have moved a fresh lock published
+    // by another process between the check and the rename. Restore such a lock
+    // with a non-overwriting link instead of deleting it.
+    const held = join(this.dir, `reclaim-${process.pid}-${randomBytes(4).toString('hex')}.json`);
     try {
-      unlinkSync(join(this.dir, LOCK_FILE));
+      renameSync(path, held);
     } catch {
-      return false; // another waiter stole it first
+      return false; // already gone: another waiter reclaimed it first
     }
+    if (!this.reclaimable(held)) {
+      try {
+        linkSync(held, path);
+      } catch {
+        // A newer holder already owns the path; keep its lock.
+      }
+      rmSync(held, { force: true });
+      return false;
+    }
+    rmSync(held, { force: true });
     this.dropDeadRequests();
     return true;
   }
@@ -299,25 +328,16 @@ export class EmbeddingsWorkerLock {
         rmSync(mine, { force: true });
         return handle;
       }
-      const holder = this.holderInfo();
-      const deadHolder = holder !== null && alive(holder.pid) === false;
-      if (deadHolder) {
-        // Holder pid is dead without a stale heartbeat (SIGKILL leaves the
-        // file untouched only if the machine crashed; a dead pid is enough).
-        rmSync(join(this.dir, LOCK_FILE), { force: true });
-      }
-      // Every iteration that made no progress must yield: an unreachable lock
-      // costs one poll interval, never a busy loop.
-      if (!deadHolder && !this.stealIfStale()) {
-        writeFileSync(mine, JSON.stringify({ pid: process.pid, project, requestedAt: new Date().toISOString() }));
-        await this.sleep(this.timing.pollMs);
-      }
+      // tryAcquire already made one bounded recovery attempt.
+      writeFileSync(mine, JSON.stringify({ pid: process.pid, project, requestedAt: new Date().toISOString() }));
+      await this.sleep(this.timing.pollMs);
     }
   }
 
   /** Only the handle whose id is still in the lock file may unlink it. */
   private releaseOwned(id: string): void {
     const info = this.holderInfo();
+    rmSync(this.heartbeatPath(id), { force: true });
     if (info !== null && info.id !== id) return; // stolen or replaced meanwhile
     rmSync(join(this.dir, LOCK_FILE), { force: true });
     rmSync(requestFile(this.dir, process.pid), { force: true });
@@ -326,6 +346,7 @@ export class EmbeddingsWorkerLock {
   release(): void {
     const info = this.holderInfo();
     if (info !== null && info.pid !== process.pid) return; // not ours (stolen meanwhile)
+    if (info !== null) rmSync(this.heartbeatPath(info.id), { force: true });
     rmSync(join(this.dir, LOCK_FILE), { force: true });
     rmSync(requestFile(this.dir, process.pid), { force: true });
   }
