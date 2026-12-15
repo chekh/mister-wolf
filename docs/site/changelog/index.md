@@ -8,7 +8,7 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
-## [4.0.0] - Unreleased
+## [4.0.0] - 2026-12-15
 
 ### Added
 
@@ -18,6 +18,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 ### Fixed
 
 - Retrieval checks primary evidence for confirmed and vector Wiki hits. All seven context modes account for output metadata and UTF-8 bytes within the estimated budget.
+- An empty, unparsable or stale indexing lock is recovered instead of hanging, the lock is published atomically, and the holder refreshes its heartbeat on a timer that stops if the lock was taken. Feedback is recorded once per page, revision and signal per UTC day.
+- Validation errors from the unified Wiki dispatcher keep their request family and field path.
+
+### Changed
+
 - Opt-in vector requests share the indexing lock and fall back to adaptive when busy. Embeddings remain disabled by default.
 
 ## [3.15.0] - 2026-12-14
