@@ -10,6 +10,14 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [4.0.1] - 2026-12-15
+
+### Fixed
+
+- Wiki Atlas checks that a confirmed binding still points to the current source revision and limits a confirmed topic's boost to its own region, so stale confirmations and sibling topics sharing a citation no longer lift regions.
+- The Steward worklist pages negative Wiki feedback across offsets, so signals beyond the first 20 remain reachable.
+- Non-blocking indexing lock acquisition recovers abandoned or corrupt worker locks with race-safe quarantine and validation, a holder-specific heartbeat sidecar that cannot overwrite a new holder, and rejection of implausible holder records.
+
 ## [4.0.0] - 2026-12-15
 
 ### Added
