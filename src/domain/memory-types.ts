@@ -190,7 +190,9 @@ const CORE_TAXONOMY_DECLS = [
     // тело скрипта живёт в .wolf/tools/<name>.<ext>, объект — только метаданные.
     name: 'tool',
     lifecycle: ['candidate', 'active', 'deprecated', 'archived'],
-    defaultStatus: 'candidate',
+    // 4.1.0 (ADR-1): новые карточки сразу active; candidate остаётся в lifecycle
+    // для чтения legacy-карточек из 4.0.x.
+    defaultStatus: 'active',
     subdirThread: null,
     subdirShared: 'tools',
     fields: {
@@ -200,6 +202,8 @@ const CORE_TAXONOMY_DECLS = [
       contract_input: { kind: 'string', optional: true },
       contract_output: { kind: 'string', optional: true },
       contract_environment: { kind: 'string', optional: true },
+      run_command: { kind: 'string', optional: true },
+      cwd: { kind: 'string', optional: true },
       usage_count: { kind: 'int', default: 0 },
       last_used_at: { kind: 'string', optional: true },
       deprecation_reason: { kind: 'string', optional: true },

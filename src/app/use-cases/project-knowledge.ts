@@ -345,7 +345,14 @@ export class ProjectKnowledge {
     if (id.startsWith('wiki:')) {
       const entry = this.deps.wiki.index.get(id);
       if (!entry) throw new UserFacingError(`Knowledge node not found: ${id}`);
-      const [{ status, sources }] = await this.deps.wiki.inspect([entry]);
+      // 4.1.0 (REQ-08): ревизии mem_-источников разрешаются существующим
+      // resolveObjects/revisionResolver; обогащение имени/статуса — в AgentWiki.
+      const sourceIds = entry.sources.map((source) => source.id).filter((sourceId) => sourceId.startsWith('mem_'));
+      const projections = await resolveObjects(sourceIds, this.deps.index, this.deps.store, { liveOnly: false });
+      const [{ status, sources }] = await this.deps.wiki.inspect(
+        [entry],
+        revisionResolver(projections, this.deps.store)
+      );
       const node = { ...wikiNode(entry), status };
       ensureCurrent(node, revision);
       return { node, sources, ...page(entry.summary, 1, Infinity, fromLine, lines) };

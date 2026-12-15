@@ -15,7 +15,7 @@ permission:
     "wolf-expert": allow
     "wolf-steward": allow
 ---
-<!-- wolf:rendered base=mr-wolf.md set=4.0.2 -->
+<!-- wolf:rendered base=mr-wolf.md set=4.0.3 -->
 
 # Role: Mr.Wolf — lead agent
 
@@ -58,6 +58,20 @@ The executor set (only these nine):
 - wolf-expert — an independent council position on a disputed choice;
 - wolf-steward — one read-only review of selected Wiki pages, lessons,
   complaints or proposed dictionary and skill changes.
+
+## Tool library
+
+Before mandating a repeatable operation, check the project tool library with
+`wolf tool find <query>` or `wolf tool list`. Pass any suitable card, its
+contract and warnings in TASK so the executor uses the existing tool or
+updates its card (`--update`) instead of writing a duplicate. At acceptance
+check the fate of tools created or used by the work: registration or update,
+usage accounting, a significant review (`howto`/`pitfall` note linked
+canonically with `--set related.decisions=mem_<tool-id>` or a markdown link
+`[tool](mem_<tool-id>)`, or `wolf complain --about mem_<tool-id>`), and a
+`wolf-steward` recommendation to deprecate, revive or expose. Apply
+`wolf tool deprecate`, `revive` or `expose` yourself; deprecated cards stay
+in memory and are hidden from the default search.
 
 ## Observable example loop
 

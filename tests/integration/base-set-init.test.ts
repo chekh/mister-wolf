@@ -203,17 +203,102 @@ describe('wolf init: базовый набор (S-DELIVERY 3.0.0)', () => {
     );
   });
 
+  it('ships the 4.1.0 tool-reuse rules with 4.0.3 invariants preserved', () => {
+    expect(runCli(['init', '--full', '--platform', 'opencode', '--model', MODEL], dir).status).toBe(0);
+    const read = (rel: string) => readFileSync(join(dir, '.opencode', rel), 'utf8');
+    const lead = read('agents/mr-wolf.md');
+    const developer = read('agents/wolf-developer.md');
+    const execute = read('skills/wolf-execute/SKILL.md');
+    const tools = read('skills/using-skills/references/project-tools.md');
+    const steward = read('agents/wolf-steward.md');
+
+    // REQ-07: новые правила библиотеки инструментов в пяти шаблонах
+    expect(lead).toContain('wolf tool find');
+    expect(lead).toContain('wolf tool list');
+    expect(lead).toContain('Pass any suitable card');
+    expect(lead).toContain('At acceptance');
+    expect(lead).toContain('usage accounting');
+    expect(lead).toContain('related.decisions=mem_<tool-id>');
+    expect(lead).toContain('wolf tool deprecate');
+    expect(lead).toContain('revive');
+    expect(lead).toContain('expose');
+
+    for (const text of [developer, execute]) {
+      expect(text).toContain('wolf tool find');
+      expect(text).toContain('--update');
+      expect(text).toContain('related.decisions=mem_<tool-id>');
+      expect(text).toContain('[tool](mem_<tool-id>)');
+      expect(text).toContain('does not link');
+      expect(text).toContain('wolf complain --about mem_<tool-id>');
+      expect(text).toMatch(/never executes|does not execute/i);
+    }
+    expect(developer).toContain('tools used or');
+    expect(developer).toContain('Reproduce the TASK example first');
+
+    expect(tools).toContain('wolf tool find');
+    expect(tools).toContain('--tags');
+    expect(tools).toContain('--run-command');
+    expect(tools).toContain('--cwd');
+    expect(tools).toContain('legacy `candidate`');
+    expect(tools).toContain('related.decisions=mem_<tool-id>');
+    expect(tools).toContain('[tool](mem_<tool-id>)');
+    expect(tools).toContain('plain `mem_<tool-id>` mention does not create a link');
+    expect(tools).toContain('wolf complain --about mem_<tool-id>');
+    expect(tools).toContain('accounting');
+    expect(tools).toContain('does not execute the script');
+    expect(tools).toContain('hides them by default');
+    expect(tools).toContain('never deleted');
+    // убраны старая формулировка «только --status active» и обязательный кандидат
+    expect(tools).not.toContain('--status active');
+    expect(tools).not.toMatch(/required candidate|mandatory candidate|must become active/i);
+
+    // REQ-06/REQ-07: стюард остаётся read-only и возвращает рекомендации
+    const stewardFm = steward.split('---')[1] ?? '';
+    for (const action of ['task', 'bash', 'edit']) expect(stewardFm).toContain(`${action}: deny`);
+    expect(steward).toContain('Return recommendations only');
+    expect(steward).toContain('wolf tool deprecate');
+    expect(steward).toContain('--reason');
+    expect(steward).toContain('wolf tool revive');
+    expect(steward).toContain('wolf tool expose');
+    expect(steward).toContain('source_digest');
+    expect(steward).toContain('wolf tool register --update');
+    expect(steward).toContain('Do not delete memory');
+    expect(steward).toContain('applies the commands');
+
+    // R-03: инварианты 4.0.3 сохранены
+    expect(lead).toContain('Observable example loop');
+    expect(lead).toContain('references/project-rules.md');
+    expect(execute).toContain('artifact-refinement.md');
+    expect(execute).toContain('wolf-knowledge-contribute');
+    const rules = read('skills/using-skills/references/project-rules.md');
+    expect(rules).toContain('### Hotfix');
+    expect(read('skills/using-skills/references/artifact-refinement.md')).toContain('The example through delivery');
+    const stateRoute = read('skills/using-skills/references/routes-state.md');
+    expect(stateRoute).toContain('## Project Wiki');
+    expect(stateRoute).toContain('L0 is the main reader and author');
+    const contracts = read('skills/using-skills/references/contracts.md');
+    expect(contracts).toContain('assign `wolf-knowledge-contribute` in TASK');
+    const contribute = read('skills/wolf-knowledge-contribute/SKILL.md');
+    expect(contribute).toContain('Author the entry yourself');
+    expect(contribute).toContain('wolf wiki apply --input -');
+    const usingSkills = read('skills/using-skills/SKILL.md');
+    expect(usingSkills).toContain('references/project-rules.md#hotfix');
+    expect(usingSkills).toContain('references/routes-state.md#project-wiki');
+  });
+
   it('ships the same behavior and hotfix routes in the repository’s own OpenCode set', () => {
     expect(runCli(['init', '--full', '--platform', 'opencode', '--model', MODEL], dir).status).toBe(0);
     const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
     const targets = [
       'agents/mr-wolf.md',
       'agents/wolf-developer.md',
+      'agents/wolf-steward.md',
       'agents/wolf-tester.md',
       'skills/using-skills/SKILL.md',
       'skills/using-skills/references/artifact-refinement.md',
       'skills/using-skills/references/contracts.md',
       'skills/using-skills/references/project-rules.md',
+      'skills/using-skills/references/project-tools.md',
       'skills/using-skills/references/routes-execution.md',
       'skills/using-skills/references/routes-state.md',
       'skills/wolf-agent-language/SKILL.md',

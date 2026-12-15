@@ -67,23 +67,45 @@ wolf scaffold agent reviewer --persona "Review diffs for over-engineering" --mod
 
 ## wolf tool
 
-Tool librarian: register/list/use/expose/deprecate/revive.
+Tool librarian: find/list/register/use/expose/deprecate/revive/stats. Wolf prints card metadata and never executes a card's script or `run_command`.
 
 ```text
 Usage: wolf tool [options] [command]
 ```
 
-Commands: `register`, `list`, `use`, `expose`, `deprecate`, `revive`, `stats`.
+Commands: `find`, `register`, `add` (synonym for `register`), `list`, `use`, `expose`, `deprecate`, `revive`, `stats`.
+
+### wolf tool find
+
+Search reusable tools by query (names, contracts, paths, tags, notes and linked reviews). Prints metadata only and never executes scripts. Returns at most five results (default 5).
+
+```text
+Usage: wolf tool find [options] <query>
+```
+
+Options:
+
+- `--tag <tag>` — filter by tag
+- `--status <status>` — filter by status. Choices: `active`, `candidate`, `deprecated`, `archived`, `all`; default shows `active` and legacy `candidate`
+- `--include-deprecated` — include deprecated and archived tools (default: false)
+- `--limit <n>` — maximum results 1..5 (default: 5)
+
+```bash
+wolf tool find "documentation links" --tag docs --limit 5
+wolf tool find "links" --include-deprecated
+```
+
+Each result shows status, purpose, contract summary, run command or `(not set)` with `script_path`, tags, reviews (`notes`/`pitfall`/`complaints`), warnings (`source_changed`, `complaint_open`, `negative_review`, `deprecated:<reason>`, `legacy_candidate`) and Wiki links when present.
 
 ### wolf tool register
 
-Register a script as tool memory object (registers the script by reference; the source file is not copied).
+Register a script as tool memory object (registers the script by reference; the source file is not copied). New cards are immediately `active`.
 
 ```text
 Usage: wolf tool register [options] <script-path>
 ```
 
-Arguments: `script-path` — path to the script.
+Arguments: `script-path` — path to the script inside the project.
 
 Options:
 
@@ -93,16 +115,26 @@ Options:
 - `--contract-out <text>` — output contract
 - `--contract-env <text>` — environment contract
 - `--notes <text>` — notes (stored as object body)
+- `--tags <a,b,...>` — comma-separated tags
+- `--run-command <text>` — run command text (printed only; Wolf does not execute it)
+- `--cwd <path>` — working directory inside the project (default: project root)
+- `--clear-resources` — drop old additional files when explicitly updating a card (default: false)
+- `--update <name-or-id>` — update an existing card without changing its identity, status or usage counter
+- `--resource <path>` — additional significant project file (repeatable)
 - `--force` — skip similar-tools check (default: false)
 - `--created-by <actor>` — creator actor (default: env `WOLF_ACTOR`, else `user:cli`)
 
 ```bash
-wolf tool register scripts/check.sh --name check --contract-in "none" --contract-out "exit 0/1"
+wolf tool register scripts/check.sh --name check --language bash --tags checks --run-command "bash scripts/check.sh" --cwd . --contract-in "none" --contract-out "exit 0/1"
 ```
+
+### wolf tool add
+
+Synonym for `wolf tool register`.
 
 ### wolf tool list
 
-List registered tools.
+List registered tools with name, status, usage counter, last used time, `source_changed` drift flag and purpose.
 
 ```text
 Usage: wolf tool list [options]
@@ -111,14 +143,16 @@ Usage: wolf tool list [options]
 Options:
 
 - `--status <status>` — filter by status. Choices: `active`, `candidate`, `deprecated`, `archived`
+- `--tag <tag>` — filter by tag
 
 ```bash
+wolf tool list
 wolf tool list --status active
 ```
 
 ### wolf tool use
 
-Mark tool as used (increments `usage_count`, prints contract reminder).
+Mark tool as used (increments `usage_count`, prints contract reminder). It does not execute the script and creates no review.
 
 ```text
 Usage: wolf tool use [options] <name-or-id>
@@ -132,7 +166,7 @@ wolf tool use check
 
 ### wolf tool expose
 
-(Re)generate `.opencode/skills/<name>/SKILL.md` from the tool object (idempotent). The file starts with its YAML frontmatter; the `<!-- generated from tool:… -->` marker follows right after it.
+(Re)generate `.opencode/skills/<name>/SKILL.md` from the tool object (idempotent). The file starts with its YAML frontmatter; the `<!-- generated from tool:… -->` marker follows right after it. Verifies `source_digest` and refuses with a hint to `wolf tool register --update <name>` on drift; never executes the script.
 
 ```text
 Usage: wolf tool expose [options] <name-or-id>
@@ -142,7 +176,7 @@ Arguments: `name-or-id` — tool name or id.
 
 ### wolf tool deprecate
 
-Deprecate a tool (requires reason).
+Deprecate a tool (requires reason). The card and reason stay in memory; `wolf tool find` hides deprecated tools by default.
 
 ```text
 Usage: wolf tool deprecate [options] <name-or-id>

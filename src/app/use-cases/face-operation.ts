@@ -242,6 +242,8 @@ function safeIndex(deps: FaceOperationDeps, opId: string): SearchIndex | undefin
     edgeOriginsForTargets: (roots, types) => idx.edgeOriginsForTargets(roots, types),
     edgesTouching: (id) => idx.edgesTouching(id),
     hasMemoryEdgeTo: (id) => idx.hasMemoryEdgeTo(id),
+    linkedSignalTargets: (q, options) => idx.linkedSignalTargets(q, options),
+    reviewSummariesForTargets: (ids) => idx.reviewSummariesForTargets(ids),
     listBindings: () => idx.listBindings(),
   };
 }

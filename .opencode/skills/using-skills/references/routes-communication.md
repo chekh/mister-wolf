@@ -1,4 +1,4 @@
-<!-- wolf:rendered base=routes-communication.md set=3.6.0 -->
+<!-- wolf:rendered base=routes-communication.md set=4.0.3 -->
 # Explanation, visual dialogue and document
 
 | When | How to apply | Result |
@@ -7,6 +7,10 @@
 | An option or a mechanism is easier to see | wolf-visual-dialogue: show it, get feedback, refine | Shared understanding or a chosen option |
 | A standalone document is requested | wolf-user-report: structure a sufficient answer in the right format | A readable document with grounds |
 | A finished document or changed sections need a readability check | wolf-document-readability: the assigned executor edits structure and language, keeping content | An edited document; ambiguities sent to the lead |
+
+When writing project documents, use `wolf-knowledge-retrieve` for missing
+context and cite primary material. Use `wolf-knowledge-contribute` only for
+new reusable knowledge with a stable source revision.
 
 Skills can produce one result without three agents or files. The lead conducts
 the discussion, assigning preparation to executors with the needed skills. An

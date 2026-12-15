@@ -22,6 +22,18 @@ export interface SearchOptions {
   limit?: number;
 }
 
+export interface LinkedSignalTargetOptions {
+  originTypes: readonly string[];
+  edgeTypes: readonly string[];
+  facets?: readonly string[];
+  targetType?: string;
+}
+
+export interface ReviewSummary {
+  notes: Array<{ id: string; facet?: string; title: string; updatedAt: string }>;
+  complaints: Array<{ id: string; status: string; title: string }>;
+}
+
 export interface SearchIndex {
   rebuild(objects: MemoryObject[]): Promise<void>;
   indexObject(object: MemoryObject): Promise<void>;
@@ -39,6 +51,13 @@ export interface SearchIndex {
   edgesTouching(id: string): Promise<KnowledgeEdge[]>;
   /** Whether any memory object has an edge whose exact target is `id`. */
   hasMemoryEdgeTo(id: string): Promise<boolean>;
+  /**
+   * 4.1.0 (ADR-2/ADR-3): tool ids whose linked note/complaint (through
+   * memory_edges) matches the FTS query. Used by findTools for review text.
+   */
+  linkedSignalTargets(query: string, options: LinkedSignalTargetOptions): Promise<string[]>;
+  /** 4.1.0 (ADR-3): linked howto/pitfall notes and complaints per tool id. */
+  reviewSummariesForTargets(targetIds: readonly string[]): Promise<Map<string, ReviewSummary>>;
   /** Atlas binding projection: decision/rule objects in active/accepted status. */
   listBindings(): Promise<Array<{ id: string; type: string; title: string; status: string }>>;
 }

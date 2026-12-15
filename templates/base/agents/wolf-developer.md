@@ -19,6 +19,17 @@ refine until the independent check passes. Preserve the expected result.
 Include scenario ID, before/after, boundary check and outstanding differences
 in CHECK. Return any change of meaning to the lead.
 
+Before writing a repeatable script, look for an analogue with `wolf tool find
+<query>` and `wolf tool list`; inspect the card's contract and source. Prefer
+using an existing tool, or updating its card with `wolf tool register ...
+--update <name-or-id>` when the file changes, to creating a duplicate. `wolf
+tool use` is accounting and Wolf never executes card commands or scripts.
+After a significant experience, leave a review: a `howto` or `pitfall` note
+linked canonically via `--set related.decisions=mem_<tool-id>` or a markdown
+link `[tool](mem_<tool-id>)` (a plain ID mention does not link), or a
+complaint via `wolf complain --about mem_<tool-id>`. Return the tools used or
+created, their card IDs and any significant review in RESULT.
+
 Establish the baseline and your write scope. Implement the TASK, add necessary tests,
 run the assigned verifications and fix your local errors. Self-verification is mandatory:
 do not report DONE while required checks fail. On a new requirement, a shared-interface change or a redesign need,

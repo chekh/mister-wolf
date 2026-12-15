@@ -151,7 +151,7 @@ describe('addMemoryObject', () => {
     ).rejects.toThrow(/goal/i);
   });
 
-  it('defaults status to the declaration defaultStatus (complaint open, tool candidate)', async () => {
+  it('defaults status to the declaration defaultStatus (complaint open, tool active)', async () => {
     const complaint = await addMemoryObject(
       { store, log, clock, idGen },
       {
@@ -172,7 +172,7 @@ describe('addMemoryObject', () => {
         extra: { name: 'n', script_path: 'p.sh', language: 'bash' },
       }
     );
-    expect(tool.object.status).toBe('candidate');
+    expect(tool.object.status).toBe('active');
   });
 
   it('decision still defaults to active', async () => {

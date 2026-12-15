@@ -1019,6 +1019,8 @@ Commands:
                                     (does not copy source)
   add [options] <script-path>       Register a script as tool memory object
                                     (synonym for register)
+  find [options] <query>            Find reusable tools by query (prints
+                                    metadata only; never executes scripts)
   list [options]                    List registered tools
   use <name-or-id>                  Mark tool as used (increments usage_count,
                                     prints contract reminder)
@@ -1047,6 +1049,11 @@ Options:
   --contract-out <text>  Output contract
   --contract-env <text>  Environment contract
   --notes <text>         Notes (stored as object body)
+  --tags <a,b,...>       Comma-separated tags
+  --run-command <text>   Run command text (printed only; Wolf does not execute
+                         it)
+  --cwd <path>           Working directory inside the project (default: project
+                         root)
   --clear-resources      Drop old additional files when explicitly updating a
                          card (default: false)
   --update <name-or-id>  Update an existing card without changing its identity
@@ -1071,6 +1078,11 @@ Options:
   --contract-out <text>  Output contract
   --contract-env <text>  Environment contract
   --notes <text>         Notes (stored as object body)
+  --tags <a,b,...>       Comma-separated tags
+  --run-command <text>   Run command text (printed only; Wolf does not execute
+                         it)
+  --cwd <path>           Working directory inside the project (default: project
+                         root)
   --clear-resources      Drop old additional files when explicitly updating a
                          card (default: false)
   --update <name-or-id>  Update an existing card without changing its identity
@@ -1079,6 +1091,22 @@ Options:
   --force                Skip similar-tools check (default: false)
   --created-by <actor>   Creator actor (default: env WOLF_ACTOR, else user:cli)
   -h, --help             display help for command
+```
+
+#### wolf tool find
+
+```text
+Usage: wolf tool find [options] <query>
+
+Find reusable tools by query (prints metadata only; never executes scripts)
+
+Options:
+  --tag <tag>           Filter by tag
+  --status <status>     Filter by status (choices: "active", "candidate",
+                        "deprecated", "archived", "all")
+  --include-deprecated  Include deprecated and archived tools (default: false)
+  --limit <n>           Maximum results (1..5) (default: 5)
+  -h, --help            display help for command
 ```
 
 #### wolf tool list
@@ -1091,6 +1119,7 @@ List registered tools
 Options:
   --status <status>  Filter by status (choices: "active", "candidate",
                      "deprecated", "archived")
+  --tag <tag>        Filter by tag
   -h, --help         display help for command
 ```
 

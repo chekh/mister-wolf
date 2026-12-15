@@ -1,7 +1,13 @@
 import { mkdirSync } from 'fs';
 import { dirname } from 'path';
 import { DatabaseSync } from 'node:sqlite';
-import { SearchIndex, SearchOptions, SearchResult } from '../../ports/search-index.port.js';
+import {
+  LinkedSignalTargetOptions,
+  ReviewSummary,
+  SearchIndex,
+  SearchOptions,
+  SearchResult,
+} from '../../ports/search-index.port.js';
 import type { KnowledgeEdge } from './document-knowledge-index.js';
 import {
   LearningSignal,
@@ -18,7 +24,58 @@ import { busyTimeoutMs, openSqlite, withWriteRetry, withWriteTransaction } from 
 /** Full object projection from memory_search JOIN memory_meta (SELECT column order). */
 const PROJECTION_COLUMNS = `s.memory_id, s.type, s.title, s.body, s.status, s.review_state,
   m.confidence, m.importance, m.created_at, m.updated_at, m.created_by,
-  m.schema_version, m.source, m.related, m.tags, m.superseded_by, m.facet`;
+  m.schema_version, m.source, m.related, m.tags, m.superseded_by, m.facet, m.tool_meta`;
+
+/** 4.1.0 (ADR-2): extra-поля карточки tool, хранимые в memory_meta.tool_meta. */
+const TOOL_META_FIELDS = [
+  'name',
+  'script_path',
+  'language',
+  'contract_input',
+  'contract_output',
+  'contract_environment',
+  'run_command',
+  'cwd',
+  'source_digest',
+  'usage_count',
+  'last_used_at',
+  'deprecation_reason',
+  'owner_skill',
+  'version',
+  'source_url',
+] as const;
+
+function toolMetaJson(object: MemoryObject): string | null {
+  if (object.type !== 'tool') return null;
+  const source = object as Record<string, unknown>;
+  const meta: Record<string, unknown> = {};
+  for (const field of TOOL_META_FIELDS) {
+    if (source[field] !== undefined) meta[field] = source[field];
+  }
+  return JSON.stringify(meta);
+}
+
+/** Производный текст FTS-колонки tool_fields: только для type=tool. */
+function toolSearchText(object: MemoryObject): string {
+  if (object.type !== 'tool') return '';
+  const source = object as Record<string, unknown>;
+  const parts: string[] = [];
+  for (const field of [
+    'name',
+    'contract_input',
+    'contract_output',
+    'contract_environment',
+    'script_path',
+    'run_command',
+    'cwd',
+    'deprecation_reason',
+  ]) {
+    const value = source[field];
+    if (typeof value === 'string' && value.trim()) parts.push(value);
+  }
+  if (object.body) parts.push(object.body);
+  return parts.join(' ');
+}
 
 /** Ready-schema projection; memory_edges is added in 3.15.0 (phase A). */
 const READY_TABLES = [
@@ -141,6 +198,8 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
               (${READY_TABLES.map((name) => `'${name}'`).join(',')})) = ${READY_TABLES.length}
             AND EXISTS (SELECT 1 FROM pragma_table_info('memory_search') WHERE name = 'facet')
             AND EXISTS (SELECT 1 FROM pragma_table_info('memory_meta') WHERE name = 'facet')
+            AND EXISTS (SELECT 1 FROM pragma_table_info('memory_search') WHERE name = 'tool_fields')
+            AND EXISTS (SELECT 1 FROM pragma_table_info('memory_meta') WHERE name = 'tool_meta')
         `
           )
           .get();
@@ -158,6 +217,7 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
           withWriteTransaction(db, () => {
             db.exec(SQLITE_SCHEMA);
             this.migrateFacetColumns(db);
+            this.migrateToolColumns(db);
             this.backfillMemoryEdges(db);
           });
         }
@@ -219,6 +279,29 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
     }
   }
 
+  /**
+   * 4.1.0 (ADR-2): tool-колонки в БД старой схемы. memory_meta получает
+   * tool_meta через ALTER ADD COLUMN; memory_search пересоздаётся с tool_fields
+   * (как migrateFacetColumns), старые строки сохраняются с tool_fields='',
+   * tool_meta остаётся NULL до переиндексации/rebuild-index. Идемпотентно.
+   */
+  private migrateToolColumns(db: DatabaseSync): void {
+    const hasColumn = (table: string, name: string) =>
+      (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === name);
+    if (!hasColumn('memory_meta', 'tool_meta')) {
+      db.exec('ALTER TABLE memory_meta ADD COLUMN tool_meta TEXT');
+    }
+    if (!hasColumn('memory_search', 'tool_fields')) {
+      db.exec(`CREATE VIRTUAL TABLE memory_search_new USING fts5(
+        memory_id, type, title, body, tags, status, review_state, facet, tool_fields
+      )`);
+      db.exec(`INSERT INTO memory_search_new(memory_id, type, title, body, tags, status, review_state, facet, tool_fields)
+        SELECT memory_id, type, title, body, tags, status, review_state, facet, '' FROM memory_search`);
+      db.exec('DROP TABLE memory_search');
+      db.exec('ALTER TABLE memory_search_new RENAME TO memory_search');
+    }
+  }
+
   async indexObject(object: MemoryObject): Promise<void> {
     withWriteRetry(() =>
       withWriteTransaction(this.getDb(), () => {
@@ -262,14 +345,14 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
       return [];
     }
 
-    // Колонки memory_search по порядку: memory_id, type, title, body, tags, status, review_state, facet.
-    // title и tags весят заметно больше body; facet — фильтруемая колонка, вес дефолтный.
-    const bm25Expr = 'bm25(memory_search, 1.0, 1.0, 8.0, 1.0, 4.0, 1.0, 1.0, 1.0)';
+    // Колонки memory_search по порядку: memory_id, type, title, body, tags, status, review_state, facet, tool_fields.
+    // title и tags весят заметно больше body; tool_fields — между tags и body; facet — фильтруемая колонка.
+    const bm25Expr = 'bm25(memory_search, 1.0, 1.0, 8.0, 1.0, 4.0, 1.0, 1.0, 1.0, 2.0)';
 
     let sql = `
       SELECT s.memory_id, s.type, s.title, s.body, s.status, s.review_state,
              m.confidence, m.importance, m.created_at, m.updated_at, m.created_by,
-             m.schema_version, m.source, m.related, m.tags, m.superseded_by, m.facet,
+             m.schema_version, m.source, m.related, m.tags, m.superseded_by, m.facet, m.tool_meta,
              ${bm25Expr} AS rank
       FROM memory_search s
       JOIN memory_meta m ON s.memory_id = m.memory_id
@@ -429,6 +512,90 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
     return !!this.getDb().prepare('SELECT 1 FROM memory_edges WHERE target = ? LIMIT 1').get(id);
   }
 
+  async linkedSignalTargets(query: string, options: LinkedSignalTargetOptions): Promise<string[]> {
+    const ftsQuery = buildFtsQuery(query);
+    if (!ftsQuery || options.originTypes.length === 0 || options.edgeTypes.length === 0) return [];
+    const params: string[] = [ftsQuery, ...options.originTypes, ...options.edgeTypes];
+    let facetFilter = '';
+    if (options.facets && options.facets.length > 0) {
+      facetFilter = ` AND (s.type <> 'note' OR m.facet IN (${options.facets.map(() => '?').join(',')}))`;
+      params.push(...options.facets);
+    }
+    let targetFilter = '';
+    if (options.targetType) {
+      targetFilter = ' AND tm.type = ?';
+      params.push(options.targetType);
+    }
+    const rows = this.getDb()
+      .prepare(
+        `SELECT DISTINCT e.target AS target
+         FROM memory_search s
+         JOIN memory_meta m ON m.memory_id = s.memory_id
+         JOIN memory_edges e ON e.origin = s.memory_id
+         JOIN memory_meta tm ON tm.memory_id = e.target
+         WHERE memory_search MATCH ?
+           AND s.type IN (${options.originTypes.map(() => '?').join(',')})
+           AND s.status NOT IN ('superseded', 'archived')
+           AND e.type IN (${options.edgeTypes.map(() => '?').join(',')})${facetFilter}${targetFilter}
+         ORDER BY e.target`
+      )
+      .all(...params) as Array<{ target: string }>;
+    return rows.map((row) => row.target);
+  }
+
+  async reviewSummariesForTargets(targetIds: readonly string[]): Promise<Map<string, ReviewSummary>> {
+    const result = new Map<string, ReviewSummary>(targetIds.map((id) => [id, { notes: [], complaints: [] }]));
+    const unique = [...new Set(targetIds)];
+    for (let start = 0; start < unique.length; start += 128) {
+      const chunk = unique.slice(start, start + 128);
+      const rows = this.getDb()
+        .prepare(
+          `SELECT e.target AS target, e.origin AS origin, m.type AS origin_type, m.status AS status,
+                  m.facet AS facet, m.updated_at AS updated_at, s.title AS title
+           FROM memory_edges e
+           JOIN memory_meta m ON m.memory_id = e.origin
+           JOIN memory_search s ON s.memory_id = e.origin
+           WHERE e.target IN (${chunk.map(() => '?').join(',')})
+             AND s.status NOT IN ('superseded', 'archived')
+             AND (
+               (e.type IN ('related_to', 'links_to') AND m.type = 'note' AND m.facet IN ('howto', 'pitfall'))
+               OR (e.type = 'complain' AND m.type = 'complaint')
+             )
+           ORDER BY m.updated_at DESC, e.origin`
+        )
+        .all(...chunk) as Array<{
+        target: string;
+        origin: string;
+        origin_type: string;
+        status: string;
+        facet: string | null;
+        updated_at: string;
+        title: string;
+      }>;
+      const seen = new Map<string, Set<string>>();
+      for (const row of rows) {
+        const summary = result.get(row.target);
+        if (!summary) continue;
+        const key = `${row.target}:${row.origin_type}`;
+        const ids = seen.get(key) ?? new Set<string>();
+        if (ids.has(row.origin)) continue;
+        ids.add(row.origin);
+        seen.set(key, ids);
+        if (row.origin_type === 'complaint') {
+          summary.complaints.push({ id: row.origin, status: row.status, title: row.title });
+        } else {
+          summary.notes.push({
+            id: row.origin,
+            ...(row.facet != null ? { facet: row.facet } : {}),
+            title: row.title,
+            updatedAt: row.updated_at,
+          });
+        }
+      }
+    }
+    return result;
+  }
+
   async listBindings(): Promise<Array<{ id: string; type: string; title: string; status: string }>> {
     return this.getDb()
       .prepare(
@@ -537,6 +704,17 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
   // JSONL вне кэша); SQLiteSearchIndex — снова только поисковый индекс/кэш.
 
   private rowToResult(row: any): SearchResult {
+    let toolExtra: Record<string, unknown> = {};
+    if (row.type === 'tool' && row.tool_meta != null) {
+      try {
+        const parsed = JSON.parse(row.tool_meta);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          toolExtra = parsed as Record<string, unknown>;
+        }
+      } catch {
+        // повреждённый tool_meta не должен ломать чтение базовой проекции
+      }
+    }
     return {
       object: {
         id: row.memory_id,
@@ -557,6 +735,7 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
         superseded_by: row.superseded_by,
         // NULL → undefined: без фасета объект сравним с каноническим (toEqual)
         ...(row.facet != null ? { facet: row.facet } : {}),
+        ...toolExtra,
       } as MemoryObject,
       score: this.computeScore(row.rank ?? 0, row.importance, row.confidence),
     };
@@ -576,9 +755,11 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
   private insertIntoIndex(object: MemoryObject): void {
     // P212 (2.13 §5.3а): facet пишется только у note (иначе NULL)
     const facet = typeof object.facet === 'string' ? object.facet : null;
+    const toolFields = toolSearchText(object);
+    const toolMeta = toolMetaJson(object);
     this.getDb()
       .prepare(
-        'INSERT INTO memory_search (memory_id, type, title, body, tags, status, review_state, facet) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+        'INSERT INTO memory_search (memory_id, type, title, body, tags, status, review_state, facet, tool_fields) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
       )
       .run(
         object.id,
@@ -588,11 +769,12 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
         object.tags.join(','),
         object.status,
         object.review_state,
-        facet
+        facet,
+        toolFields
       );
     this.getDb()
       .prepare(
-        'INSERT INTO memory_meta (memory_id, type, status, review_state, importance, created_at, confidence, created_by, updated_at, superseded_by, source, related, tags, schema_version, facet) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        'INSERT INTO memory_meta (memory_id, type, status, review_state, importance, created_at, confidence, created_by, updated_at, superseded_by, source, related, tags, schema_version, facet, tool_meta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
       )
       .run(
         object.id,
@@ -609,7 +791,8 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
         JSON.stringify(object.related),
         JSON.stringify(object.tags),
         object.schema_version,
-        facet
+        facet,
+        toolMeta
       );
     const insertEdge = this.getDb().prepare(
       'INSERT INTO memory_edges (origin, target, target_root, type, source) VALUES (?, ?, ?, ?, ?)'

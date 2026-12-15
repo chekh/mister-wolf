@@ -18,7 +18,8 @@ const TYPES: Record<string, { args: string[]; expectedStatus: string }> = {
     args: ['--set', 'about=a,rule=r,evidence=e,proposal=p'],
     expectedStatus: 'open',
   },
-  tool: { args: ['--set', 'name=x,script_path=s,language=ts'], expectedStatus: 'candidate' },
+  // 4.1.0 (REQ-01, ADR-1): tool объявляет defaultStatus: 'active'; candidate — только legacy.
+  tool: { args: ['--set', 'name=x,script_path=s,language=ts'], expectedStatus: 'active' },
   note: { args: ['--facet', 'howto'], expectedStatus: 'active' },
 };
 

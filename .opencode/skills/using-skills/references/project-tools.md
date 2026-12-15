@@ -1,4 +1,4 @@
-<!-- wolf:rendered base=project-tools.md set=3.6.0 -->
+<!-- wolf:rendered base=project-tools.md set=4.0.3 -->
 # Project tools and Wolf cards
 
 Loaded by the lead or an executor creating, saving or updating a tool: relevant rules and the
@@ -12,11 +12,51 @@ memory and not agreed again. The directory stays apart from product functionalit
 procedure dependencies are explicit, and product components stay in the product structure.
 
 A tool may include one or more files, resources and dependencies in whatever language suits the project. Sources live in the project's Git. A Wolf card records purpose, when to apply,
-relative entry point, run command and cwd, input and output, environment, side effects and the
-basis for verification. wolf tool register stores a reference, not a second copy; an old file in
-.wolf/tools may stay at its path. Update a known card the regular way, keeping its ID; never
-duplicate it or use --force instead of finding an analogue. Check a new command or field in
-current CLI/help first.
+relative entry point, tags, run command (`--run-command`) and working directory (`--cwd`, inside
+the project; default project root), input and output, environment, side effects and the
+basis for verification. `wolf tool register` (synonym `add`) stores a reference, not a second
+copy; an old file in `.wolf/tools` may stay at its path. A new card is immediately `active`;
+`candidate` remains only for legacy cards and no activation step is required. `run_command` and
+`cwd` are text metadata printed by Wolf: Wolf does not execute the script or its command.
+Update a known card the regular way, keeping its ID and usage counter; never duplicate it or
+use `--force` instead of finding an analogue. Check a new command or field in current CLI/help
+first.
+
+## Cycle: register → find → use and review → update/deprecate
+
+1. **Register.** Save a reusable script in the project's Git and register it:
+   `wolf tool register <path> --name <name> --language <lang> [--tags a,b,...]
+   [--run-command "<text>"] [--cwd <path>] [--contract-in ...] [--contract-out ...]
+   [--contract-env ...] [--notes ...]`. Significant supporting files use repeated `--resource`.
+2. **Find.** Before repeatable work and before writing a new script, search the library with
+   `wolf tool find <query>` (filters `--tag`, `--status`, `--include-deprecated`, `--limit`)
+   and `wolf tool list`. By default `find` shows active and legacy `candidate` cards;
+   `deprecated` and `archived` are hidden until requested explicitly. Do not search the whole
+   catalog for every command. Check applicability, versions of significant files, cwd,
+   resources and rights; a change in unrelated files does not void all evidence. Read the
+   `Warnings` line: `source_changed`, an open complaint, a negative review or a deprecation
+   reason. A missing path or stale card is a constraint, not a reason to make another copy;
+   refresh the card with `--update` (until then `use`/`expose` refuse with a hint to
+   `wolf tool register --update <name>`). Keep the source when registration fails.
+3. **Use and review.** `wolf tool use <name-or-id>` is accounting: it increments `usage_count`
+   and `last_used_at` and prints the contract reminder. It does not execute the script and
+   creates no review. A real run by a permitted means returns its own outcome and evidence.
+   After a significant experience, leave a review in existing memory: a `note` with facet
+   `howto` or `pitfall` linked canonically to the card — either
+   `--set related.decisions=mem_<tool-id>` or a markdown link `[tool](mem_<tool-id>)` in the
+   body; a plain `mem_<tool-id>` mention does not create a link. For a problem that needs the
+   lead's decision, file a complaint: `wolf complain --about mem_<tool-id> --rule ...
+   --evidence ... --proposal ...`. A single complaint or negative note does not change the
+   tool status automatically.
+4. **Update, deprecate, revive.** Modify the script in place and refresh the same card with
+   `wolf tool register <path> ... --update <name-or-id>`: the ID, status and usage counter
+   survive. Deprecate only by explicit decision with a reason: `wolf tool deprecate
+   <name-or-id> --reason "<text>"`; the card and reason stay in memory and are never deleted,
+   and `wolf tool find` hides them by default until `--include-deprecated` or an explicit
+   `--status`. `wolf tool revive <name-or-id>` returns a tool to `active`. `wolf tool expose
+   <name-or-id>` generates `SKILL.md` after checking `source_digest`; it never executes the
+   script. A read-only steward only recommends these actions; the lead or another authorized
+   executor applies them.
 
 ## What to save
 
@@ -25,20 +65,13 @@ continuation is saved and registered before the task ends. The name "temporary" 
 dependency, and one reference to tmp is not enough. A one-off command with no further value
 needs no packaging or card.
 
-If scripts were created, the executor briefly returns purpose, path, verification and need. The
-lead ensures preservation and registration before acceptance; Git diff does not see every tool
+If scripts were created, the executor briefly returns purpose, path, verification and need.
+The lead ensures preservation and registration before acceptance; Git diff does not see every tool
 created in tmp. Filling in an already permitted tool is part of completion, not a new
 agreement. A substantial expansion of automation is the owner's decision.
 
-## Search, quality and run
-
-Before repeatable work, use a delivered tool or addressed wolf tool list --status active, then
-the contract of the chosen object. Do not search the whole catalog for every command. Check
-applicability, versions of significant files, cwd, resources and rights. A change in unrelated
-files does not void all evidence. A missing path or stale card is a constraint, not a reason to
-make another copy. Keep the source when registration fails.
+## Quality
 
 A tool must be lightweight, clear and reusable where possible: sufficient dependencies,
 parameters for known repetitions, clear results and errors, a check of purpose and substantial
-risks. Do not build a universal product out of every trial. wolf tool use is accounting, not a run
-or evidence of success; a real run by a permitted means returns its own outcome and evidence.
+risks. Do not build a universal product out of every trial.

@@ -2,7 +2,7 @@
 name: finishing-a-development-branch
 description: "Branch completion, handoff, integration and safe cleanup."
 ---
-<!-- wolf:rendered base=SKILL.md set=3.6.0 -->
+<!-- wolf:rendered base=SKILL.md set=4.0.3 -->
 
 # Compatibility entry
 

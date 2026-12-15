@@ -61,23 +61,44 @@ wolf scaffold agent apprentice --persona "Ты ученик" --model "your-model
 
 ## `wolf tool`
 
-Библиотекарь инструментов.
+Библиотекарь инструментов: поиск, список, регистрация, использование, экспозиция, деприкейт, оживление, статистика. Wolf печатает метаданные карточки и никогда не исполняет скрипт или `run_command`.
+
+### `wolf tool find`
+
+Поиск переиспользуемых инструментов по запросу (имена, контракты, пути, теги, заметки и связанные отзывы). Печатает только метаданные. Возвращает не более пяти результатов.
+
+```bash
+wolf tool find "documentation links" --tag docs --limit 5
+wolf tool find "links" --include-deprecated
+```
+
+Опции: `--tag <tag>`, `--status <status>` (active, candidate, deprecated, archived, all; по умолчанию active и старые candidate), `--include-deprecated`, `--limit <1..5>`. Деприкейтнутые и архивные по умолчанию скрыты. Каждый результат показывает статус, назначение, сводку контракта, команду запуска или `(not set)` с `script_path`, теги, отзывы (`notes`/`pitfall`/`complaints`), предупреждения (`source_changed`, `complaint_open`, `negative_review`, `deprecated:<reason>`, `legacy_candidate`) и связи Wiki при наличии.
 
 ### `wolf tool register`
 
-Зарегистрировать скрипт как tool-объект по ссылке (исходник не копируется в `.wolf/tools/`). Опции: `--name <name>` (обязательное, уникальное), `--language <language>` (typescript, python, bash, ...), `--contract-in <text>`, `--contract-out <text>`, `--contract-env <text>`, `--notes <text>` (тело объекта), `--force` (пропустить проверку похожих тулов), `--created-by <actor>`.
+Зарегистрировать скрипт как tool-объект по ссылке (исходник не копируется в `.wolf/tools/`). Новая карточка сразу получает статус `active`.
 
 ```bash
-wolf tool register <script-path> --name check --contract-in "нет" --contract-out "exit 0/1"
+wolf tool register <script-path> --name check --language bash --tags checks --run-command "bash scripts/check.sh" --cwd . --contract-in "нет" --contract-out "exit 0/1"
 ```
+
+Опции: `--name <name>` (обязательное, уникальное), `--language <language>` (typescript, python, bash, ...), `--contract-in <text>`, `--contract-out <text>`, `--contract-env <text>`, `--notes <text>` (тело объекта), `--tags <a,b,...>`, `--run-command <text>` (печатается как текст, Wolf его не исполняет), `--cwd <path>` (каталог внутри проекта; по умолчанию корень), `--resource <path>` (повторяемый), `--clear-resources`, `--update <name-or-id>` (обновить карточку без смены ID, статуса и `usage_count`), `--force`, `--created-by <actor>`.
+
+### `wolf tool add`
+
+Синоним `wolf tool register`.
 
 ### `wolf tool list`
 
-Список; `--status <status>` (active, candidate, deprecated, archived).
+Список: имя, статус, счётчик использования, время последнего использования, признак дрейфа `source_changed` и назначение. Опции: `--status <status>` (active, candidate, deprecated, archived), `--tag <tag>`.
+
+```bash
+wolf tool list
+```
 
 ### `wolf tool use`
 
-Отметить использование (+1 к usage_count, напомнит контракт).
+Отметить использование (+1 к `usage_count`, напомнит контракт). Скрипт не исполняет и отзыв не создаёт.
 
 ```bash
 wolf tool use <name-or-id>
@@ -85,11 +106,11 @@ wolf tool use <name-or-id>
 
 ### `wolf tool expose`
 
-(Пере)сгенерировать `.opencode/skills/<name>/SKILL.md` (идемпотентно). Файл начинается с YAML-frontmatter, а маркер `<!-- generated from tool:… -->` идёт сразу после него.
+(Пере)сгенерировать `.opencode/skills/<name>/SKILL.md` (идемпотентно). Файл начинается с YAML-frontmatter, а маркер `<!-- generated from tool:… -->` идёт сразу после него. Сверяет `source_digest` и при дрейфе отказывает с подсказкой `wolf tool register --update <name>`; скрипт не исполняет.
 
 ### `wolf tool deprecate`
 
-Вывести тул в deprecated (требуется причина): `--reason <text>`.
+Вывести тул в deprecated (требуется причина): `--reason <text>`. Карточка и причина остаются в памяти; обычный `wolf tool find` скрывает деприкейтнутые по умолчанию.
 
 ```bash
 wolf tool deprecate <name-or-id> --reason "заменён линтером"
@@ -102,11 +123,6 @@ wolf tool deprecate <name-or-id> --reason "заменён линтером"
 ### `wolf tool stats`
 
 Счётчики использования + экономика переиспользования (сигнальный лог + legacy run-log). Канонический источник — сигнальный лог; исторический `.wolf/run-log.jsonl` ещё подмешивается в переходном окне — запусти `wolf migrate run-log`, чтобы архивировать его и убрать двойной счёт.
-
-```bash
-wolf tool list --status active
-wolf tool use check
-```
 
 ## `wolf taxonomy`
 

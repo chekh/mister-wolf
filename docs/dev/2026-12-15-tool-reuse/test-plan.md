@@ -16,6 +16,7 @@ e2e — собранный CLI (`ensureBuilt`/`runCli`). Фикстуры изо
 ## Сценарии
 
 ### REQ-01
+
 - Given чистый tmp-проект и существующий файл `extract-todos.ts`,
 - When выполнен `wolf tool register extract-todos.ts --name extract-todos --language typescript --contract-in ... --contract-out ...`,
 - Then `wolf get <id>` показывает `"status": "active"` (не `candidate`), `wolf tool find extract` и `wolf tool list --status active` находят карточку без дополнительных команд; в декларации `tool` явно `defaultStatus: 'active'` (не полагаться на `lifecycle[0]`, который остаётся `candidate`).
@@ -25,6 +26,7 @@ e2e — собранный CLI (`ensureBuilt`/`runCli`). Фикстуры изо
 - Маппинг: `tests/unit/use-cases/tool-librarian.test.ts` + `tests/e2e/tool.e2e.ts` (фикстура legacy candidate).
 
 ### REQ-02
+
 - Given файл скрипта и команда регистрации с `--tags mt5,report --run-command "python scripts/parse.py {input}" --cwd scripts --contract-in/out/env ...`,
 - When выполнены `register`, затем `register --update` с изменёнными тегами/командой и `wolf tool find`,
 - Then `wolf get` и выдача `find` содержат теги, контракты, `run_command`, `cwd`; после `--update` ID тот же, обновлённые значения сохранены; непереданные поля не стёрты.
@@ -38,6 +40,7 @@ e2e — собранный CLI (`ensureBuilt`/`runCli`). Фикстуры изо
 - Маппинг: `tests/unit/use-cases/tool-librarian.test.ts`.
 
 ### REQ-03
+
 - Given проект с инструментом, у которого уникальное слово есть только в `contract_input` (например `alphacontract`), а другое — только в `script_path` (`betaentrypoint.ts`),
 - When выполнены `wolf tool find alphacontract`, `wolf tool find betaentrypoint`, `wolf search alphacontract`,
 - Then карточка найдена во всех трёх случаях; ошибка — пустой результат по полю контракта/пути.
@@ -56,6 +59,7 @@ e2e — собранный CLI (`ensureBuilt`/`runCli`). Фикстуры изо
 - Маппинг: `tests/unit/use-cases/tool-librarian.test.ts`.
 
 ### REQ-04
+
 - Given активный инструмент, When его исходный файл изменён на диске,
 - When выполнен `wolf tool find <query>` (и `list`),
 - Then карточка показана, статус остаётся `active`, присутствует предупреждение `source_changed`; ошибка — карточка скрыта или статус стал `candidate`.
@@ -66,6 +70,7 @@ e2e — собранный CLI (`ensureBuilt`/`runCli`). Фикстуры изо
 - Маппинг: `tests/unit/use-cases/tool-librarian.test.ts`, `tests/e2e/tool.e2e.ts`.
 
 ### REQ-05
+
 - Given инструмент и связанная заметка `note` `facet=pitfall` с канонической связью на карточку и уникальным текстом `thread-safety-marker`,
 - When выполнен `wolf tool find thread-safety-marker` и `wolf tool find <tool>`,
 - Then инструмент найден по тексту отзыва через FTS + `memory_edges`, выдача показывает признак отзыва (`notes`/`pitfall`/`latest`) и `negative_review`, не содержит рейтинга/звёзд; ошибка — отзыв не связывается или рейтинг появился.
@@ -86,6 +91,7 @@ e2e — собранный CLI (`ensureBuilt`/`runCli`). Фикстуры изо
 - Маппинг: `tests/unit/use-cases/tool-librarian.test.ts`, `tests/e2e/tool.e2e.ts`.
 
 ### REQ-06
+
 - Given жалоба на инструмент и read-only стюард, When стюард возвращает рекомендацию деприкейта с причиной `сломан парсер`, Then шаблон/поведение стюарда остаются read-only (`edit/bash/task deny`, `Return recommendations only`, без записи/команд); When ведущий по рекомендации выполняет `wolf tool deprecate <id> --reason "сломан парсер"` (уникальное слово причины `сломан`),
 - Then статус `deprecated`, `deprecation_reason` сохранён до/вместе с переходом, итоговая карточка переиндексирована: `wolf get <id>` открывает карточку с причиной, `wolf search сломан` и `wolf tool find --include-deprecated` находят её с предупреждением `deprecated:сломан парсер`, обычный `find` её не предлагает; ошибка — удаление памяти, отсутствие причины в карточке/индексе (F-06), показ по умолчанию, попытка стюарда писать/запускать команды.
 - Маппинг: `tests/unit/use-cases/tool-librarian.test.ts` (порядок записи причины + переиндексация), `tests/unit/adapters/sqlite-search-index.test.ts` (`tool_fields`/`tool_meta` с причиной), `tests/e2e/tool.e2e.ts`.
@@ -97,6 +103,7 @@ e2e — собранный CLI (`ensureBuilt`/`runCli`). Фикстуры изо
 - Маппинг: `tests/e2e/base-set.e2e.ts`/`tests/e2e/init-cli.e2e.ts` (наличие инструкции и read-only permissions в установленном `wolf-steward.md`), `tests/unit/use-cases/tool-librarian.test.ts` и `tests/e2e/tool.e2e.ts` (`expose` при дрейфе и после `--update`).
 
 ### REQ-07
+
 - Given чистая установка `wolf init --full` в tmp-проекте,
 - When проверяются установленные `mr-wolf`, `wolf-developer`, `wolf-execute/SKILL.md`, `project-tools.md`, `wolf-steward`, а также `using-skills/SKILL.md`, `references/project-rules.md`, `references/routes-state.md`, `references/artifact-refinement.md`, `wolf-knowledge-contribute`,
 - Then в них есть требование искать/использовать библиотеку (`wolf tool find`/`list`), цикл отзыва/деприкейта с причиной, канонический способ связи отзыва (`related.decisions=mem_<id>` или markdown-ссылка `[tool](mem_<id>)`), рекомендация стюарда про `wolf tool expose` и нет формулировки «только `--status active`»/обязательного `candidate`; ошибка — сохранившаяся старая формулировка или отсутствие нового шага.
@@ -108,6 +115,7 @@ e2e — собранный CLI (`ensureBuilt`/`runCli`). Фикстуры изо
 - Маппинг: `tests/e2e/upgrade.e2e.ts`, `tests/e2e/init-minimal.e2e.ts`, `tests/integration/upgrade-here.test.ts`, `tests/e2e/base-set.e2e.ts`. `wolf update` — скрытая команда правки triage-полей памяти, не обновление проекта; в тестах и документации как способ обновления не используется.
 
 ### REQ-08
+
 - Given Wiki-страница с `sources: [{ id: "mem_<tool-id>", revision: <текущая ревизия карточки> }]`,
 - When страница валидируется/открывается,
 - Then ссылка принимается существующим правилом ревизий (статус источника `matching`; при устаревшей ревизии — `stale` без падения); ответ открытия содержит имя/статус инструмента среди источников.
@@ -120,6 +128,7 @@ e2e — собранный CLI (`ensureBuilt`/`runCli`). Фикстуры изо
 - Маппинг: `tests/unit/use-cases/tool-librarian.test.ts`.
 
 ### NFR-01
+
 - Given tmp-проект с карточкой `candidate` в формате 4.0.2 и старым индексом, When после обновления выполняются открытие, `get`, `search`, `find` по словам из `title`/`body`/`tags`,
 - Then данные читаются, старые tool-карточки находятся по старым колонкам сразу без ручных действий; миграция FTS (`tool_fields`, `tool_meta`) идемпотентна (повторное открытие не теряет строки); ошибка — отказ схемы на старом объекте/статусе или потеря карточки.
 - Given legacy-карточка `candidate` с уникальным словом только в `contract_input`, When выполняется `find`/`search` до пересборки индекса, Then поиск по этому слову может не найти карточку (автоматического backfill `tool_fields`/`tool_meta` нет — ограничение зафиксировано); если legacy-карточка найдена по старым колонкам, `findTools` получает её поля через ограниченный точечный fallback (NULL `tool_meta`), не обходя проект; When выполнен штатный `wolf rebuild-index`, Then `tool_fields`/`tool_meta` заполнены, карточка находится по слову контракта через `find` и `search`, а fallback не требуется; ошибка — молчаливое обещание backfill или отсутствие карточки после пересборки.
@@ -127,6 +136,7 @@ e2e — собранный CLI (`ensureBuilt`/`runCli`). Фикстуры изо
 - Маппинг: `tests/unit/adapters/sqlite-search-index.test.ts` (миграция со старой таблицей без `tool_fields`/`tool_meta`, чтение `tool_meta` через `getByIds`/`search`, заполнение после rebuild, пересборка рёбер жалоб), `tests/unit/use-cases/tool-librarian.test.ts` (старый объект, ограниченный fallback), `tests/e2e/tool.e2e.ts` (legacy-карточка + `wolf rebuild-index`); гейт `npm run check`.
 
 ### NFR-02
+
 - Given детерминированная фикстура из 100 карточек `tool` (100 уникальных имён/тегов/контрактов, существующие маленькие файлы скриптов в tmp-проекте) и тёплый SQLite-индекс,
 - When выполняется замер по воспроизводимой методике:
   - фикстура создаётся скриптом `tests/perf/seed-perf-project.mjs` (новый, T5) для выбранной ревизии CLI (`--cli <path-to-cli.js> --project <tmp> --cards 100`);
@@ -149,6 +159,7 @@ e2e — собранный CLI (`ensureBuilt`/`runCli`). Фикстуры изо
 - Маппинг: `tests/unit/adapters/sqlite-search-index.test.ts` (FTS-план и вызовы fs), `tests/unit/use-cases/tool-find.test.ts` (новый: бюджет/количество чтений, срез ≤limit), `tests/e2e/tool-find-perf.e2e.ts` (новый), `tests/perf/seed-perf-project.mjs`, `tests/perf/bench-cli-spawn.mjs` (новые, T5), `npm run check`.
 
 ### NFR-03
+
 - Given карточка с `run_command: "touch should-not-exist"` и скрипт с побочным эффектом,
 - When выполняются `find`, `list`, `get`, `use`,
 - Then файл `should-not-exist` не создаётся, скрипт не запускается, Wolf выводит команду только текстом; ошибка — любой запуск/запись вне разрешённых путей.
@@ -159,6 +170,7 @@ e2e — собранный CLI (`ensureBuilt`/`runCli`). Фикстуры изо
 - Маппинг: `tests/unit/use-cases/tool-librarian.test.ts` (path traversal/symlink/`projectDir`/secret-паттерны), `tests/e2e/tool.e2e.ts` (вывод без секрета).
 
 ### NFR-04
+
 - Given собранный релиз 4.1.0,
 - When проверяются артефакты: `CHANGELOG.md`, release notes, `docs/reference/cli.md`, `docs/site/**/tool-economy.md`, шаблоны,
 - Then все изменения кода/шаблонов/документации входят в выпуск, версия назначается при выпуске, документация совпадает с фактическим `--help`; `npm run check` и e2e проходят.

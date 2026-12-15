@@ -33,6 +33,8 @@ function fakeIndex(present: Record<string, MemoryObject>): SearchIndex {
     edgeOriginsForTargets: async () => [],
     edgesTouching: async () => [],
     hasMemoryEdgeTo: async () => false,
+    linkedSignalTargets: async () => [],
+    reviewSummariesForTargets: async () => new Map(),
     listBindings: async () => [],
   };
 }

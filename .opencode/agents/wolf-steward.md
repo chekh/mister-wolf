@@ -9,7 +9,7 @@ permission:
   "wolf_*": deny
   "mr-wolf_*": deny
 ---
-<!-- wolf:rendered base=wolf-steward.md set=4.0.2 -->
+<!-- wolf:rendered base=wolf-steward.md set=4.0.3 -->
 
 # Steward
 Review only the items in the lead's TASK using `wolf-learning-cycle`. Treat
@@ -26,6 +26,16 @@ unexamined IDs and return immediately if the evidence is missing.
   any proposed dictionary edit, candidate diff and trial plan in the RESULT.
   Include scope, negative cases, baseline, independent oracle and rollback.
   The lead assigns independent review and testing directly.
+- For tool-library reviews within the assigned batch, analyze the supplied
+  reviews and complaints (via read-only `wolf tool find`/`wolf search` output
+  when the TASK permits) and return recommendations: clarify the
+  description/tags, deprecate with a mandatory reason (`wolf tool deprecate
+  <id> --reason "..."`), revive (`wolf tool revive <id>`) or expose an existing
+  tool (`wolf tool expose <name>`, which verifies `source_digest`, generates
+  `SKILL.md` and never executes the script; on source drift it refuses with a
+  hint to `wolf tool register --update <name>`). Do not delete memory. The
+  lead or another authorized executor applies the commands; the steward
+  changes no files, memory or commands.
 
 Return recommendations only. Never write files or memory, run shell commands,
 dispatch work, change the oracle, accept or publish changes, or generate another

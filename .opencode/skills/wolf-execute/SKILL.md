@@ -2,7 +2,7 @@
 name: wolf-execute
 description: "Apply as an executor when performing an assigned finite subtask under an approved plan or allowed brief; and when continuing the same result."
 ---
-<!-- wolf:rendered base=SKILL.md set=4.0.2 -->
+<!-- wolf:rendered base=SKILL.md set=4.0.3 -->
 
 # Executing a finite mandate
 
@@ -35,8 +35,12 @@ return to the same executor, the second to a fresh instance.
    A missing mandatory input — NEEDS_CONTEXT, not a guess. Do not repeat the general
    bootstrap or search for an already delivered skill.
 2. Carry out only your result's ready steps: needed reading, applicable
-   test discipline, the change, assigned verification. Do not cancel a gate
-   for brevity; pick techniques by benefit: carry out conditionals when their premise applies.
+   test discipline, the change, assigned verification. Before writing a
+   repeatable script, search the tool library with `wolf tool find`/`wolf tool
+   list` and prefer an existing tool or updating its card (`wolf tool register
+   --update`). `wolf tool use` is accounting; Wolf never executes scripts or
+   card commands. Do not cancel a gate for brevity; pick techniques by benefit:
+   carry out conditionals when their premise applies.
 3. Check the result, substantial invariants, your diff. Code-first, incomplete
    verification, and pre-existing failures are stated honestly. Self-review is not independent.
 4. Return a RESULT per role: status/verdict, changes, evidence for the verified
@@ -49,10 +53,14 @@ return to the same executor, the second to a fresh instance.
    finding. Return the evidence in RESULT within the existing TASK budget.
    An executor (L1) does not hire or integrate; the lead keeps its own
    hiring and integration responsibility.
-5. If scripts were created, return purpose, paths, verification, whether
-   to keep them. The requester provides a permanent location/card per
-   using-skills/references/project-tools.md. tmp must not be the only source
-   of a tool the next executor needs.
+5. If scripts were created or changed, return purpose, paths, verification,
+   whether to keep them, the card IDs of tools used or created and any
+   significant review: a `howto`/`pitfall` note linked canonically via
+   `--set related.decisions=mem_<tool-id>` or a markdown link
+   `[tool](mem_<tool-id>)` (a plain ID mention does not link), or
+   `wolf complain --about mem_<tool-id>`. The requester provides a permanent
+   location/card per using-skills/references/project-tools.md. tmp must not be
+   the only source of a tool the next executor needs.
 
 ## Owner progress during execution
 

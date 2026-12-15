@@ -2,7 +2,7 @@
 name: wolf-knowledge-contribute
 description: "Have the lead turn accepted project evidence into reusable Wiki knowledge after direct work or executor acceptance."
 ---
-<!-- wolf:rendered base=SKILL.md set=4.0.2 -->
+<!-- wolf:rendered base=SKILL.md set=4.0.3 -->
 
 # Preserve a reusable finding
 

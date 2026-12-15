@@ -1,79 +1,79 @@
 {
   "files": {
     ".opencode/skills/finishing-a-development-branch/SKILL.md": {
-      "hash": "de730cfafbe5fae22dd946a6fafc5ef3fba1d6195cf356c256dd7c2584272ac6",
+      "hash": "3993e0bc91f3d329c9b9d877832cbea2b859bd898d3f9a7c187336a9643cd809",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/requesting-code-review/SKILL.md": {
-      "hash": "2e9dca8adc0573f48163ccadc036d945aebefb8a1f315ef1de0ab0f46314a4e1",
+      "hash": "b0fac2dc7e07e9b1bbfdb8cd9d4df5bee2d65cc7a9991177fdfdb8bb1756615a",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/test-driven-development/SKILL.md": {
-      "hash": "3a01f8a60845487554dc481857de896da657b68bbafc49db317f1dade9cec724",
+      "hash": "512fb87c201f81821788751c8f8394cdc34741bbc99f0e6fcefde9ec71668d30",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/using-git-worktrees/SKILL.md": {
-      "hash": "eb0edc5307d0a697ce1996cd1a24d0878a5d176a70276cf3b03521773c9fc4a3",
+      "hash": "4849446d9707ea36b7a11af5f082f3244fad5620f9ffb1a4a6489536232874e8",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/using-skills/SKILL.md": {
-      "hash": "ea2040778c9e0096456a75018715dc5ad373db3b2381a5b56579f720974e0b05",
+      "hash": "8459c408f3d642b689fa761030c4a47d43ae243856ec239e7bebdc45abc69d2f",
       "origin": "render",
-      "base": "4.0.2"
+      "base": "4.0.3"
     },
     ".opencode/skills/verification-before-completion/SKILL.md": {
-      "hash": "48983c5de7229b3a5ddb14f993145c90746268bfe3bc2178c66056bb0cadbabb",
+      "hash": "5d14fc715b81f2d6696332234c8b9699751874d190d0fd6859db9095c0586e42",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-brainstorm/SKILL.md": {
-      "hash": "7396c22e00c315cd2c3d536270b80c3f6d9d825b131c2702a63b18449edad0e5",
+      "hash": "8a29d62c72b788307531cd6caa7f247e5a4ba1d0d1959711295393fc58d93fe4",
       "origin": "render",
-      "base": "4.0.2"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-debug/SKILL.md": {
-      "hash": "99d7d03e617d8fad275b4d31d2c51a0828136a55e90d2f418089a49818062ec6",
+      "hash": "06d570df73ff2ca2e51766832edcf841c4cffa9d643be053d7f45c3daf503b60",
       "origin": "render",
-      "base": "4.0.2"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-execute/SKILL.md": {
-      "hash": "499d767cac5f0007703bc0b293c0ed441be0d22f5f99a5492fd8e6e93e522248",
+      "hash": "19e1fef104438051100a9324d9c236c9e9d7df1b6c79f2a2a4babddcb3a31321",
       "origin": "render",
-      "base": "4.0.2"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-handoff/SKILL.md": {
-      "hash": "1b04af3132657c1503917c8f241ea83261c92ad92a16a65da758fbe089c13dc4",
+      "hash": "f6e9cee2077aee9f538951583b16bb556ee7b26004770323376020fa52955681",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-plan/SKILL.md": {
-      "hash": "0265764dcdafc360593ac02cbbf14f8786026f2a1cb5ce077b19304cd4568b41",
+      "hash": "7698bb50aa2db96330145caad975e7424393bf39527ba461f8564ecb56734ebf",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-review/SKILL.md": {
-      "hash": "5c1f8de7ca5bbecac93f08d045a6e475b1f72ee3e5b90f3a6973daa69d2b4308",
+      "hash": "af46f3cc76ccee9fee0108dd5a7b9dd5ad2212eb57d6fb778aa03cd74dd9afca",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-sdd/SKILL.md": {
-      "hash": "4cce9bd1460ebb856f233a2eeb43a3ca19a1ca3f2840dc86208c57438c4b7df4",
+      "hash": "459805a3712e9ea24022487fab027cb46ad1f8912dce82fe7c555a8e7a51da96",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/command/complain.md": {
-      "hash": "39f496f671b484c05b7f8d0689a41a587048ec55ea26d9db8278f00fc934c191",
+      "hash": "bd878684f971c39e0cf908dbf636f56270cb6ef0aa8bac570c4f8416d9217930",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/command/doc-review.md": {
-      "hash": "8ae996f5e176ceaabe1d8fcfaaaee51341eba3923ea6120262b34f3a4dc8a310",
+      "hash": "62b42cfa23434c87612ca9b28737712300f8bb6ef0b76967f5c5751f60300ab8",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/agents/executor-lead.md": {
       "hash": "a1ed92e524a0cca6cdb9f437fe5a8347bd3a8803e18a9c6de2d841757c41973a",
@@ -81,9 +81,9 @@
       "base": "2.32.2"
     },
     ".opencode/agents/mr-wolf.md": {
-      "hash": "f29c588fd25f41ef2890709c835e92667f129c10695063a1d2a5ff9e2a434bf7",
+      "hash": "69cc02952467697760ca1fcd847ff004d57ed25fcbb8620fc7556dba048df198",
       "origin": "render",
-      "base": "4.0.2"
+      "base": "4.0.3"
     },
     ".opencode/agents/steward.md": {
       "hash": "49ee92818c6a0937031afad6b32c8c137bc2c2f31daa311d2ded67dd9c4aed93",
@@ -106,9 +106,9 @@
       "base": "2.32.2"
     },
     ".opencode/command/analyze-doc.md": {
-      "hash": "df59deef102bde30278920ac495b7131327134b7415c997bb66db0e562699322",
+      "hash": "8e6ebfa7f7fa625d1aec5e74c03f4608160a791acac5a174bab7e02b02687220",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/plugins/wolf-router.ts": {
       "hash": "af4f44e9a25cbf8ec2be164418bf482ee0f9a46eece3cfec8e10c2b02d35fad6",
@@ -121,179 +121,179 @@
       "base": "2.32.2"
     },
     ".opencode/skills/receiving-code-review/SKILL.md": {
-      "hash": "f46bc93b8674e66df338356847a52a5e3292c63d02d7734d36b1a8d5a4df8a89",
+      "hash": "11a24a16a63e00d236d33f630a8ee62844815d80e9b11cc40c3d13a21c59a318",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-design/SKILL.md": {
-      "hash": "a03a4c5ec0d2d670810bed0a8667d8b934804638c9b0ec4f551a4875b3f88c74",
+      "hash": "01419ee310d023db2f4b7b7b5a04da169de9293d42218ea155449095e6429a52",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-skill-intake/SKILL.md": {
-      "hash": "f0eb0f9ebc4dfb765636f8c44490680b8f47c5c4344423c38e81c4999c8ada59",
+      "hash": "d6600e913c16a549db99f0eec3e2c448516be5983a5ab0c8c1b43d2e467c40a7",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-testplan/SKILL.md": {
-      "hash": "7dc9c30ebd7d803603dbab337f43824745ed7c2fff3ca6fb5e43c0462315fb66",
+      "hash": "df83360e10c7635858fe1964f204340620a9677e777ff879c25e64d8042fd42d",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/writing-skills/SKILL.md": {
-      "hash": "16ab34972ae93337c225e848107372039feba8922fb2bc0072c84b3b32e19648",
+      "hash": "8ab91df81e409fc49a63a69462820ae3c675ad9bd5d3f1f685fb9f18c55d9136",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-explain/SKILL.md": {
-      "hash": "f3ddd59a7a937dc1d81ef0fed184882e1d4db2cfaac83a28161a8dd7ba3254ed",
+      "hash": "9ffe92c8a2bb22d54ecc7eb79c67826b69368bb3aed9c9e08633eba6f6d28f83",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-git/SKILL.md": {
-      "hash": "93c46c4ef834576775c394428823beec39fc04465e804db337dc4a74fc7a7ee9",
+      "hash": "68c3ac7ec8a17f96edd407851f6f54289c9f2b55fbeb4528ed73dc2fdc8961a0",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-git/reference/git-collaboration-policy-v1.1.md": {
-      "hash": "3f36ae15e690e33f4919291a2616d6fdef0eddbe85c0b3c5eb1ea9b1f43d8698",
+      "hash": "b9eecf17d76a29d415f241c9820496bf6cbdd3e394e6ff43b01bd91a673f9b6c",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-work-strategy/SKILL.md": {
-      "hash": "93209d2cbb288078c3be3738c23cee11f4643346f22f0ae7b51a66a944d6aadd",
+      "hash": "bd7aa77bfb05da9925ac13773fcbb5b18d095d1d6da4c476d26e0fcac26d3dde",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-user-report/SKILL.md": {
-      "hash": "10b3159ef62d70b19597b312f74fa6087e891dd50dff13ef38263841bf899e2a",
+      "hash": "6eeea17c190b6b07f69dc5d930d6b4a49cf3d13d3011e63a2dca2de035603286",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/test-driven-development/references/test-quality.md": {
-      "hash": "cff701c6b283c575423a7f60c2827b84d27bff4e7c5c8ce5a8b5d83e8d812690",
+      "hash": "ec41c6ff4f9966e4d516deb969b4488c938e32a48c3defdef7f4ead0106d9f18",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/using-skills/references/context-and-memory.md": {
-      "hash": "de4bee5c4eb86bffc4e41007b685381f389da507da139a82cbeb88300adb6a74",
+      "hash": "999a10e2549745abf8fffb9c76eb24e35bc3560f4df918d08e9a8a0a46b06bb2",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/using-skills/references/contracts.md": {
-      "hash": "78ed6321981638e485d15ed0126127fdba103a391ac6ab487ea0b97a03bcee5f",
+      "hash": "964527bc95f1a9daeec3eb4c1042a61daf88d872d89f07c8146e764eb329d792",
       "origin": "render",
-      "base": "4.0.2"
+      "base": "4.0.3"
     },
     ".opencode/skills/using-skills/references/project-rules.md": {
-      "hash": "b5d75e5776956ae17b7d3a26742aa94a7669c0887037d07be4e6ea8c6bf0fe8a",
+      "hash": "33ff27ac8c5fcba9bcb12c5deff6d9e590705ece4a86a621d078892d4ad8a17e",
       "origin": "render",
-      "base": "4.0.2"
+      "base": "4.0.3"
     },
     ".opencode/skills/using-skills/references/project-tools.md": {
-      "hash": "6b54961903fe7c3d83c57a32b922acf767a639fde576851164152dc163ef4947",
+      "hash": "d2b4f67862802c7e73cb7fef5e3f9295d1f22adbaa2d49da3ea4e91c7be1eb96",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/using-skills/references/routes-capabilities.md": {
-      "hash": "d19d74f540faa28e230a0c0cb75caa63c50d0a7803b02182a88b95ac26e4fa48",
+      "hash": "36999ac708588f7f7342d8934e58e73005cd6da230b7e1a04d0ae83e96795a87",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/using-skills/references/routes-communication.md": {
-      "hash": "dbdceb9c7a3d9fdb133ae15c0f94d70263fbf8c0eeb80aff7f4ee8fe5cfe42d5",
+      "hash": "3d5f61ba78ace238947333669aea9ea89673cdbd472c0b96c215fed5b66279a9",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/using-skills/references/routes-execution.md": {
-      "hash": "39cc51bdce76035f5c5cbec7a54d7573ec6b5f6b5a8e33425b9c51a66a6720ba",
+      "hash": "64a669fd98fb1baf75bd11cf1544f15c47aaf51b0097990fc9343db560ed95bf",
       "origin": "render",
-      "base": "4.0.2"
+      "base": "4.0.3"
     },
     ".opencode/skills/using-skills/references/routes-intent.md": {
-      "hash": "2ebd8e520f4ba7988592dbcf28b863c2eaaecb1d5a0394aef4fe17f9dd151733",
+      "hash": "cd8bb3b0b5a7fd69b42606a1d62482048dc20cf9977c195862a063e05dec017f",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/using-skills/references/routes-quality.md": {
-      "hash": "2b2bb152088b7767c1792d1d53dbc4b94ae88a7a283c0dd888ad53be87d2809b",
+      "hash": "c071ef7bc2631888297943f6bb10b2770b55c90a784e4b79456a662af9b055f0",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/using-skills/references/routes-state.md": {
-      "hash": "2707f55390cf7056d97d0222a3de95b93a6507dbd910204258e66293080b3fcb",
+      "hash": "f7482e39bf00e2411ef448c81e9aabd662f920c3bc9ab19927818bc7c569f970",
       "origin": "render",
-      "base": "4.0.2"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-debug/references/techniques.md": {
-      "hash": "03e4bed926dc03ece77521a7a5ea7b821cc729837633f8b79545e783d7399112",
+      "hash": "048d4b6f2bc2f01649567616792ffbfc5dd40cb4457e5de40e749046a9dd4826",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-execute/references/technical-helpers.md": {
-      "hash": "c3c0be99d4f6ccea43820389572f4c5e185c82c780519e1ef240393da750b399",
+      "hash": "959adde569c8ad445d4e492dfb7ec70a60e86f5215cdbefa430d6182a07543d6",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-execute/scripts/workflow-helper.py": {
-      "hash": "8e9b2e23cae9ec752fd2fb78fc2f63c30358f2f70580d91195d5530f8de749c8",
+      "hash": "ab4d9b633af352a7bbf2c347fcbdeb4d18899dceb518e7c4ca9a31ba233e2b2b",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-feedback/SKILL.md": {
-      "hash": "3e8a5644de33f63ca6405dd8c6f57192bdcc9e7c166cb5d9e681f62b8cc0f1f8",
+      "hash": "776b503d57324eac168b582b70de74d0ddfa8ddc8b164de4ec24897a8f50d1c4",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-feedback/references/complaints.md": {
-      "hash": "7f7845a0d5fd672bb9e39986fc64b1048b4457b2b37a0eb56d86a277bcf2ac01",
+      "hash": "831be28e2507e412bec2441edefa3d127da1bb043cff489ab04daf394794ac08",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-feedback/references/session-diagnosis.md": {
-      "hash": "15367c9b611426f44d69b14258c4cf0f611c104bcf14dac7665634edcf222aae",
+      "hash": "730f82f6c71b46bc36e7ef643146565495e2e9bb814616bb79afb1479e7ea348",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-feedback/scripts/session-reader.py": {
-      "hash": "28fda6fbc2f5746863bae49d0f9162ae899087d02beafdf5284880be23cbc47d",
+      "hash": "b210c1e1f3084a1878028c30e3554642b00e03d478d9363d5c9d80d95ebc17b2",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-visual-dialogue/SKILL.md": {
-      "hash": "dc27702d98088ac8bf39224a3a500d0262df68d9776d62fc4cd8fd7fe5da01c3",
+      "hash": "aebb62753de91ee177b6c620fdcdc7d8d566766d2a57fc61906063d6eb9d5229",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-code-craft/SKILL.md": {
-      "hash": "65e23eb6cab48867e211f6ad74ddca737a3d68e65c0ef62c51b13f131170154b",
+      "hash": "7d44605d4731d5757389b3c23f81b86d1099282bf03ede37380e240cad335891",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-code-simplify/SKILL.md": {
-      "hash": "6b2ede584c38459fd8d951d9b8c8fe0a544b5f99a57da80499ed50f2b787087d",
+      "hash": "7814332448c0bbcf834f9d22d84098e81b1b48315599706682fbbebdbea7c3b2",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-software-design/SKILL.md": {
-      "hash": "09d8e0636ea0671ce3ebac201edc2f62277611c405122042f660ef9ea6f31a5c",
+      "hash": "bbaeb9bd650247bbf80fa96e422472138d9947a37d833c4e7149440366a69765",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-release-docs/SKILL.md": {
-      "hash": "a7bc1aa8a0dadc1ab44d2e397615ca76785e2d3b59631a3dd643af2be7599a33",
+      "hash": "d7d9b464bc4fc6743c95720daa94a2f67346324871cd6445c1ba2bef2dacedab",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/using-skills/references/agent-language.md": {
-      "hash": "f1fa75346a225fe683feee3fe34ea9ceba3135e6701b955d5e427e8d28fa0b37",
+      "hash": "d7ad38007f3a1c4d86e9c8df2ff87777fa03c52ce3bf91ba096f4bb3644b4853",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/using-skills/references/division-of-labor.md": {
-      "hash": "5f75dcc916d20fb315b539c10deaf8e1756741655aab9e6fb986af9f9e1bbc3a",
+      "hash": "510ca4b802a6c5807ea0b64a9a3039654758cf313098ef1b2f7248cb2654820e",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/agents/worker-expert.md": {
       "hash": "cb6182c9d7baf933837f243caa3bf17796c1fc3d315278c460392d2d35e214c0",
@@ -301,104 +301,104 @@
       "base": "2.32.2"
     },
     ".opencode/skills/wolf-council/SKILL.md": {
-      "hash": "208ca81318b3c878e7d49c90979e1af23425558d629384ada3ac801b3dc72a41",
+      "hash": "9f96131907c9e7f969e2667f6e909fc57588bf16a29e1914da0abc32ac655548",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-document-readability/SKILL.md": {
-      "hash": "6e67eebe7a260cefdec2cef992a051ddf4beebfc0712da63e40a228746f55971",
+      "hash": "52246beada2dbc7fd2df168f52dee58fcc7235fc5f9e179a88c9638a406b79c2",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/agents/wolf-architect.md": {
-      "hash": "43225d713f079431b14e21d8fc4f6d84c38cdf0aa668dffd9e5141c62436bcf5",
+      "hash": "bae8a947e66909c7d5914a8a19b330e988792b8c75f2514156c107d7b87a2f11",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/agents/wolf-developer.md": {
-      "hash": "abf644cff945d51dd9684167675fd48a34830e845d7e0b3ee1b2dfbb7b8f3e55",
+      "hash": "8506ccc5d6bfc58037603d2e53d5159be40d9c36c045d39667601f37c306a95c",
       "origin": "render",
-      "base": "4.0.2"
+      "base": "4.0.3"
     },
     ".opencode/agents/wolf-editor.md": {
-      "hash": "de521fde281ce073d4acdffdebcba4f1866c1041ad35127da8eac12d9ad6bb7b",
+      "hash": "36eff50f581c014627f05d9987a8472f9f38a4dce1ed66bb5d0194f6378f32a9",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/agents/wolf-expert.md": {
-      "hash": "4ccb7b103fa39d63a7742d10b95f9224b25d549df8dfdd022a179da085f08b3e",
+      "hash": "940f836185f3557855a982a6646572d8ade645a88b439945424a32fbc8d8e5d2",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/agents/wolf-release-engineer.md": {
-      "hash": "b368f69d3c7b79d255d5d4157e14b6a54b8ecbc2cc7bc6655cf681dc46ccae22",
+      "hash": "9c5b721c90edb55f70645ae2de044c47a250420efff6475e82989c860d6cba39",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/agents/wolf-researcher.md": {
-      "hash": "359f12e84da8894757dcf7c404fa3406997e516a85ba4ed57fa56c8b56b0be9d",
+      "hash": "2493eb748ae5ad63aec22a3eec0228eca591cd55b3643ee1bf714387083099a8",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/agents/wolf-reviewer.md": {
-      "hash": "35c35f44f0382c07f1e630ba00af7a1ce6d3b2d51d55c35317b5716f1f258233",
+      "hash": "30d59d7743f16642841c9fcdf12b15503ec257a0c88a0bc379d2d2e0a0ea9cc0",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/agents/wolf-tester.md": {
-      "hash": "e0c727cd70fd314c74e6daaa39effc604d3e94b655209d30d6c57445776babaa",
+      "hash": "9f64a3a3836cc1d365b550dcbdabce4c10ff99b3e8fbb132a021d15ca2ce480b",
       "origin": "render",
-      "base": "4.0.2"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-agent-language/SKILL.md": {
-      "hash": "869f249c8d0aaf2cd2e332594cc5f6e82c4a222e7c87e003d1cc1dfbe4b6de20",
+      "hash": "e76e20371bce3b6aecfcd67c6c5efdd183dc3e9205ae9236087d886c4c134b84",
       "origin": "render",
-      "base": "4.0.2"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-memory/SKILL.md": {
-      "hash": "047df7d249f02ae45abfdf69e0d35fea71031b834c0fa537a5fe285e609c7c90",
+      "hash": "4ac67df105c089115a0b645a44e1cd08f2b24195661291ff2cf9ff533ce7117f",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-release/SKILL.md": {
-      "hash": "16c0276ebccfbe1bf7b4f97c3efcba321d097ef6b37ade6867a6753fc0194754",
+      "hash": "2883c79c45cc9bcb849b2116661da7544678f89a4c00221ce10210d3e14fe832",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-requirements/SKILL.md": {
-      "hash": "ab789279dc6dfa8bb6be61b31c874406052637fc49b871e1adabab119df76a48",
+      "hash": "7f5f215d80ce6f038c10eecc2ec2848d08382e408ef31594f48795fecb6aeeac",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-test/SKILL.md": {
-      "hash": "18231089de0a79afed78f386c4b7d2e3a2383d17260a07c1f789c3e12c2ea7f8",
+      "hash": "536b330c346201f383a16f7326040263f2f5457edcda8910837da879bd6036db",
       "origin": "render",
-      "base": "3.6.0"
+      "base": "4.0.3"
     },
     ".opencode/agents/wolf-steward.md": {
-      "hash": "1a1a4675861493526dd6610465e78bc5cca5e0656b4fc49b5ad9ed4c9bf54fa6",
+      "hash": "3cd9170749d2e99c1769797d2027292f3f49fd6514865fc47a9287f60054747c",
       "origin": "render",
-      "base": "4.0.2"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-learning-cycle/SKILL.md": {
-      "hash": "ac817ad020930126181c57335f9a280c172d93de910dd016665210cc96276a78",
+      "hash": "c8e9b988c561b28d63869f7fa706730e9cc1ade70af02f7becf4ebab54c6d30b",
       "origin": "render",
-      "base": "4.0.2"
+      "base": "4.0.3"
     },
     ".opencode/skills/using-skills/references/artifact-refinement.md": {
-      "hash": "9703e6c42ff97e470316fc715b7c0c372e9d6dd66c0a5fee4e3a03e2348249b2",
+      "hash": "e6637f23a2b1a05256ba8f27286fcc19475ea5ce6882ba2f76f7eb494f018863",
       "origin": "render",
-      "base": "4.0.2"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-knowledge-contribute/SKILL.md": {
-      "hash": "8b0668cb5a18cb86b71aec977028da96e2005a496c50ead2d13f604efde5789b",
+      "hash": "5b12de7be0fff207d85e696d4a17baf8c946d6cc6042dc31f194c7e0627568de",
       "origin": "render",
-      "base": "4.0.2"
+      "base": "4.0.3"
     },
     ".opencode/skills/wolf-knowledge-retrieve/SKILL.md": {
-      "hash": "a37e6ee98731827314ff059c509273c598e0276d8daf5087de81b9edf8fee84e",
+      "hash": "e1fed4d1311ada47153c0217faab890dea168d8f73ac1981db6e0262dd81060f",
       "origin": "render",
-      "base": "4.0.2"
+      "base": "4.0.3"
     }
   }
 }
