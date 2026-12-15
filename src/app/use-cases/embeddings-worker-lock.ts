@@ -228,7 +228,9 @@ export class EmbeddingsWorkerLock {
   }
 
   private writeHeartbeat(id: string): 'ok' | 'lost' | 'error' {
-    if (this.holderInfo()?.id !== id) return 'lost'; // lost or stolen: stop refreshing
+    const current = this.holderInfo();
+    if (current === null) return 'error'; // temporary quarantine/restore gap or corrupt record: retry
+    if (current.id !== id) return 'lost'; // taken over by another holder: stop refreshing
     // The sidecar is keyed by the holder id and written via tmp+rename, so a
     // stale holder can never replace another holder's lock record.
     const path = this.heartbeatPath(id);
@@ -313,7 +315,10 @@ export class EmbeddingsWorkerLock {
     try {
       linkSync(held, path);
     } catch {
-      // A newer holder already owns the path; keep its lock.
+      // Accepted residual: a newer holder published during the quarantine/restore
+      // gap, so its lock is kept here. The captured holder learns it lost
+      // ownership on its next heartbeat tick; the gap is bounded by this
+      // synchronous restore and never overwrites the newer lock.
     }
     rmSync(held, { force: true });
   }
