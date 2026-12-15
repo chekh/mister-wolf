@@ -2,7 +2,7 @@
 name: wolf-agent-language
 description: "Internal TASK/RESULT/QUESTION/BLOCKED/UPDATE/FINDING and handoff between agents."
 ---
-<!-- wolf:rendered base=SKILL.md set=3.6.0 -->
+<!-- wolf:rendered base=SKILL.md set=4.0.2 -->
 
 # Internal agent language
 
@@ -32,6 +32,15 @@ and Git rights (part of scope and authority), essentials only. The expected RESU
 follows the role profile in contracts.md; a slot with nothing to carry states "none" and
 no core obligation is dropped.
 
+For a TASK needing project context, follow `wolf-knowledge-retrieve` within
+the permitted channels. Start with any supplied evidence.
+
+For a change, carry one observable example inside TASK inputs: scenario ID,
+baseline, fixture, expected output and independent check. Return actual output
+and any remaining mismatch under CHECK. Use the same ID across revisions.
+When a Wiki page was tested, include its ID, revision and one outcome under
+OUT. The lead records it once through `wolf-knowledge-contribute`.
+
 ## RESULT and state
 
 `RESULT <id> DONE|DONE_WITH_CONCERNS|NEEDS_CONTEXT|BLOCKED`
@@ -43,6 +52,11 @@ DONE means readiness for review; ACCEPTED comes from the designated acceptance o
 `BLOCKED <id>: CAUSE / OUT / UNBLOCK` — preserve what is achieved.
 `UPDATE <id>@vN: CHANGE / AFFECTS / EFFECTIVE_REV` — a change for dependent tasks;
 not permission to change accepted requirements.
+
+When TASK assigns `wolf-knowledge-contribute`, append `knowledge_delta` JSON to
+RESULT, using `contributions: []` if there is no supported contribution. On
+other ordinary TASKs, include it if the work yields a reusable finding. The
+lead checks the evidence and handles Wiki writes after acceptance.
 
 ## Evidence and remarks
 

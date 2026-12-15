@@ -147,8 +147,12 @@ describe('wolf init: базовый набор (S-DELIVERY 3.0.0)', () => {
     expect(lead).toContain('"wolf-steward": allow');
     expect(lead).toContain('wolf-learning-cycle');
     expect(lead).toContain('Observable example loop');
-    expect(lead).toContain('before the first product edit');
-    expect(readFileSync(join(dir, '.opencode/agents/wolf-developer.md'), 'utf8')).toContain('wolf-execute');
+    expect(lead).toContain('before the first product edit or implementation');
+    expect(lead).toContain('with `wolf-execute` for development');
+    const developer = readFileSync(join(dir, '.opencode/agents/wolf-developer.md'), 'utf8');
+    expect(developer).toContain('Reproduce the TASK example first');
+    const tester = readFileSync(join(dir, '.opencode/agents/wolf-tester.md'), 'utf8');
+    expect(tester).toContain('Replay the assigned example');
     expect(readFileSync(join(dir, '.opencode/skills/using-skills/SKILL.md'), 'utf8')).toContain(
       'references/artifact-refinement.md'
     );
@@ -174,6 +178,18 @@ describe('wolf init: базовый набор (S-DELIVERY 3.0.0)', () => {
     const core = readFileSync(join(dir, '.opencode/skills/using-skills/SKILL.md'), 'utf-8');
     expect(core).toContain('references/routes-intent.md');
     expect(core).toContain('Density standard|draft');
+    expect(core).toContain('references/routes-state.md#project-wiki');
+    expect(core).toContain('references/project-rules.md#hotfix');
+    const stateRoute = readFileSync(join(dir, '.opencode/skills/using-skills/references/routes-state.md'), 'utf8');
+    expect(stateRoute).toContain('L0 is the main reader and author');
+    expect(stateRoute).toContain('Before investigating or drafting a TASK');
+    expect(stateRoute).toContain('At verified completion');
+    const contracts = readFileSync(join(dir, '.opencode/skills/using-skills/references/contracts.md'), 'utf8');
+    expect(contracts).toContain('assign `wolf-knowledge-contribute` in TASK');
+    expect(contracts).toContain('concrete input, expected output');
+    const contribute = readFileSync(join(dir, '.opencode/skills/wolf-knowledge-contribute/SKILL.md'), 'utf8');
+    expect(contribute).toContain('Author the entry yourself');
+    expect(contribute).toContain('wolf wiki apply --input -');
     const labor = join(dir, '.opencode/skills/using-skills/references/division-of-labor.md');
     expect(existsSync(labor), 'division-of-labor доставлен').toBe(true);
     expect(readFileSync(labor, 'utf-8')).toContain(
@@ -185,6 +201,33 @@ describe('wolf init: базовый набор (S-DELIVERY 3.0.0)', () => {
         'utf-8'
       )
     );
+  });
+
+  it('ships the same behavior and hotfix routes in the repository’s own OpenCode set', () => {
+    expect(runCli(['init', '--full', '--platform', 'opencode', '--model', MODEL], dir).status).toBe(0);
+    const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+    const targets = [
+      'agents/mr-wolf.md',
+      'agents/wolf-developer.md',
+      'agents/wolf-tester.md',
+      'skills/using-skills/SKILL.md',
+      'skills/using-skills/references/artifact-refinement.md',
+      'skills/using-skills/references/contracts.md',
+      'skills/using-skills/references/project-rules.md',
+      'skills/using-skills/references/routes-execution.md',
+      'skills/using-skills/references/routes-state.md',
+      'skills/wolf-agent-language/SKILL.md',
+      'skills/wolf-brainstorm/SKILL.md',
+      'skills/wolf-debug/SKILL.md',
+      'skills/wolf-execute/SKILL.md',
+      'skills/wolf-knowledge-contribute/SKILL.md',
+      'skills/wolf-knowledge-retrieve/SKILL.md',
+    ];
+    const body = (root: string, target: string) =>
+      readFileSync(join(root, '.opencode', target), 'utf8')
+        .replace(/^<!-- wolf:rendered[^\n]*\n/gm, '')
+        .replace(/^model:[^\n]*\n/gm, '');
+    for (const target of targets) expect(body(repo, target), target).toBe(body(dir, target));
   });
 
   it('wolf-*: wolf_* MCP-тулы запрещены в rendered permission (изоляция памяти исполнителей)', () => {

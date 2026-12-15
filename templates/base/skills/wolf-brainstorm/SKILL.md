@@ -160,8 +160,10 @@ responsible party for the folder. For a new folder in FULL, run
 wolf scaffold artifact <slug>. FULL scaffolds requirements, design, test-plan and plan.
 Create a package CR on the first actual change request.
 
-For a confirmed FIX, wolf scaffold artifact <slug> --fix is suitable
-(requirements.md + plan.md); LITE does not require the full package.
+For an urgent defect qualifying for the [hotfix route](../using-skills/references/project-rules.md#hotfix),
+use the CR as the brief before starting implementation. For other confirmed FIX
+work, wolf scaffold artifact <slug> --fix is suitable (requirements.md + plan.md).
+LITE uses a sufficient brief.
 
 Check the command's availability before choosing a fallback. If the folder
 already exists, verify it belongs to the same goal and continue it; do not

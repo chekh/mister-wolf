@@ -2,7 +2,7 @@
 name: wolf-debug
 description: "Apply on a defect, unexpected behavior, a failing test, build or verification, a repeated tool failure; before attempting to fix an unknown cause."
 ---
-<!-- wolf:rendered base=SKILL.md set=3.6.0 -->
+<!-- wolf:rendered base=SKILL.md set=4.0.2 -->
 
 # Systematic debugging
 
@@ -14,6 +14,12 @@ Before fixing, reproduce the defect or gather data that allows verifying the
 hypothesis. Track the observation, the experiment and the result in a log. For
 ongoing damage, use the "Incident" section, without presenting stabilization as
 the found cause.
+
+For a bounded urgent defect, follow the [hotfix route](../using-skills/references/project-rules.md#hotfix).
+Use the CR's example and existing incident evidence as the diagnostic record.
+When a baseline replay is unavailable, report the limit and the evidence still
+needed to confirm recovery. Continue diagnosis when the evidence only supports
+temporary containment.
 
 Distinguish mandatory requirements from conditional ones; carry out a
 conditional one when its grounds are present.

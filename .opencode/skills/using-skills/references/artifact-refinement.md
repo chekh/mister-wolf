@@ -1,10 +1,36 @@
-<!-- wolf:rendered base=artifact-refinement.md set=3.6.0 -->
+<!-- wolf:rendered base=artifact-refinement.md set=4.0.2 -->
 # From an example to a verified change
 
 Use the smallest observable example that could disprove the proposed solution.
-Keep FULL's four documents and existing gates. For an allowed FIX/LITE, one
-before/after pair and its check in the brief can cover the entire tree. A
+The lead owns the example for both direct and delegated implementation. A
 discussion, document or plan mandate never authorizes product edits.
+
+## The example through delivery
+
+1. As soon as the behavior is clear, show one real or proposed input and its
+   expected output in the owner's medium. Include the observed baseline or its
+   limits and explain how to check the difference. Use a rendered preview, CLI
+   transcript, message sequence or small input/output pair as appropriate.
+2. Keep the example where the decision lives: beside the requirement in FULL,
+   in the allowed FIX/LITE brief, or in the CR for a [hotfix](project-rules.md#hotfix).
+   Before implementation, pin its source or fixture, baseline revision, oracle
+   and check. If delegated, put the concrete inputs and expected output in TASK
+   with those references. An accepted example can be reused.
+3. Before editing, run the check against the baseline. Record the first mismatch
+   and why the check distinguishes correct behavior. If replay is unavailable,
+   say what evidence exists and what the check can establish. Build the smallest
+   working path, compare the actual result, fix the next discrepancy and rerun.
+   In multi-step work show the first end-to-end result and a material remaining
+   difference before expanding the implementation.
+4. At acceptance compare the original expected output with the actual output at
+   the final revision. Check the nearest boundary and, when there are parts, the
+   integrated result. Use an independent replay or other existing independent
+   verification. Record limits and unresolved differences alongside the evidence.
+   A purported green run without the expected and actual output is insufficient.
+
+For FIX/LITE one example and its check can cover the whole change. A hotfix
+uses the original CR also for the result. The following document and tree
+instructions apply when FULL or a decomposed delivery calls for them.
 
 ## Resume and agree on behavior
 
@@ -12,10 +38,8 @@ discussion, document or plan mandate never authorizes product edits.
    guide or API contract and the last accepted example at the baseline revision.
    Surface conflicts before relying on them. Keep the dated change package for
    rationale and history. Point to existing durable sources instead of copying them.
-2. In requirements.md put a recognizable input, environment and expected result
-   beside the REQ. Show the owner a preview in their medium, such as a rendered
-   report, CLI transcript or message sequence. Label simulations as proposed.
-   For a change show current and proposed output on the same input.
+2. In requirements.md put the example beside the REQ. Use the same input for
+   current and proposed output. Label simulations as proposed.
 3. Try a competing interpretation and choose an input where the outputs diverge.
    For a preview limit of three characters, try "ab", "abc" and "abcd".
    Show whether the marker counts and whether the archive keeps "abcd".
@@ -35,9 +59,8 @@ Record cross-branch prerequisites separately. Split only if it reduces uncertain
 or permits independent verification. Start with the smallest risky end-to-end
 path. Keep the plan checkboxes and normal evidence rules.
 
-After implementation is authorized, prove the check fails for the intended
-reason. Wire the thin path, then replace one placeholder at a time. Keep
-incomplete paths visibly unavailable. Ship no reachable placeholder. Recheck
+After implementation is authorized, wire the thin path, then replace one
+placeholder at a time. Keep incomplete paths visibly unavailable. Ship no reachable placeholder. Recheck
 children, then the combined parent against its own example. Escalate a broken
 parent assumption before building dependents. Recursion changes task depth,
 never agent authority. The lead owns integration and can group small leaves.

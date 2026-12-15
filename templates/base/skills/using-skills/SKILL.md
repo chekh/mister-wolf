@@ -11,11 +11,20 @@ still current. If bootstrap delivered the root, using-skills is loaded; its refe
 and other skills are not loaded yet. Separate mandatory requirements from conditional
 actions, and carry one out when its premise applies.
 
-For product changes and fixes load [artifact refinement](references/artifact-refinement.md)
-before the first edit. The lead shows one input and expected output in the
-owner's medium, routes the example through TASK and compares it with actual
-output at acceptance. This also applies to direct implementation and LITE/FIX.
-For research or document-only work stay inside the mandate.
+## Product changes and fixes
+
+L0 reads [artifact refinement](references/artifact-refinement.md) before the
+first product edit or implementation TASK. Read the referenced file itself:
+loading this skill only delivers this SKILL.md. Once the affected behavior is
+clear, show one input, current result (or unknown), expected result and the check
+in the next progress update. Use the same example when working directly, in a
+delegated TASK, and at acceptance. For work in stages, show the first end-to-end
+result and a meaningful discrepancy or improvement before broad implementation.
+
+For an urgent, bounded defect, choose the [hotfix route](references/project-rules.md#hotfix)
+before scaffolding. The example and its checks go in the CR. For other FIX/LITE
+work use the allowed brief. For research or document-only work stay inside the
+mandate.
 
 ## Boundaries in force before route choice
 
@@ -49,6 +58,10 @@ transitions; subject skills add no approval rounds.
 | Explanation, diagram, document | [Representation](references/routes-communication.md): pick a clear format; a document on request or by agreement |
 | Git, saving, handoff, file placement | [State](references/routes-state.md): keep state current and safe, and hand it off |
 | New/changed skill or tool | [Skill development](references/routes-capabilities.md): reuse, verify, connect |
+
+On substantive project work, L0 follows the [Wiki loop](references/routes-state.md#project-wiki)
+before investigating or assigning the work and again after verifying the result.
+This applies when L0 works directly, including FIX/LITE, and when it accepts a TASK.
 
 Branch tables navigate the base set but are not a closed catalog. Find a suitable
 project or verified external skill from the available descriptions and sources; do not
