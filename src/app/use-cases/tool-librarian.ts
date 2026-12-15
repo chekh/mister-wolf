@@ -442,9 +442,15 @@ export async function exposeTool(
   const relPath = join('.opencode', 'skills', tool.name, 'SKILL.md');
   const skillPath = join(deps.baseDir, relPath);
   const existing = await deps.fs.readSmallTextFile(skillPath);
-  if (existing !== null && !hasOwnGenerationMarker(existing, tool.id)) {
+  // 4.1.2: readSmallTextFile возвращает null и для отсутствующего файла, и для
+  // файла больше лимита (1 МиБ). Отдельно проверяем существование: если файл
+  // есть, но проверить маркер нельзя, перезапись запрещена.
+  const unreadable = existing === null && (await deps.fs.exists(skillPath));
+  if (unreadable || (existing !== null && !hasOwnGenerationMarker(existing, tool.id))) {
     throw new UserFacingError(
-      `Skill file ${relPath} already exists and is not generated from tool ${tool.id}; refusing to overwrite a user-owned skill`
+      `Skill file ${relPath} already exists and ${
+        unreadable ? 'cannot be verified as generated' : 'is not generated'
+      } from tool ${tool.id}; refusing to overwrite a user-owned skill`
     );
   }
   const content = toolSkillContent(tool);

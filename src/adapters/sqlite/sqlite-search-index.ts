@@ -84,6 +84,13 @@ function toolSearchText(object: MemoryObject): string {
   return parts.join(' ');
 }
 
+/**
+ * 4.1.2: версия производного содержимого FTS-проекции (tool_fields и др.).
+ * При изменении состава проекции версия увеличивается; getDb() однократно
+ * пересобирает memory_search из уже хранящихся строк индекса, не читая markdown.
+ */
+export const SEARCH_PROJECTION_VERSION = '2';
+
 /** Ready-schema projection; memory_edges is added in 3.15.0 (phase A). */
 const READY_TABLES = [
   'memory_meta',
@@ -217,7 +224,19 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
               | { value: string }
               | undefined
           )?.value === '1';
-        if (!ready || !db.prepare('SELECT 1 FROM learning_cursor WHERE id = 0').get() || !edgesBackfilled) {
+        const projectionFresh =
+          !!ready &&
+          (
+            db.prepare(`SELECT value FROM memory_edges_meta WHERE key = 'projection_version'`).get() as
+              | { value: string }
+              | undefined
+          )?.value === SEARCH_PROJECTION_VERSION;
+        if (
+          !ready ||
+          !db.prepare('SELECT 1 FROM learning_cursor WHERE id = 0').get() ||
+          !edgesBackfilled ||
+          !projectionFresh
+        ) {
           // Idempotent under concurrent processes: BEGIN IMMEDIATE serializes the
           // migration; the loser re-reads edges_backfilled = 1 and skips the copy.
           // Synchronous on purpose: getDb must not return before the schema does.
@@ -226,6 +245,7 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
             this.migrateFacetColumns(db);
             this.migrateToolColumns(db);
             this.backfillMemoryEdges(db);
+            this.refreshProjection(db);
           });
         }
       } catch (error) {
@@ -261,6 +281,45 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
       }
     }
     db.prepare(`UPDATE memory_edges_meta SET value = '1' WHERE key = 'edges_backfilled'`).run();
+  }
+
+  /**
+   * 4.1.2: производная проекция FTS обновляется автоматически при изменении
+   * SEARCH_PROJECTION_VERSION. Строки memory_search пересобираются из уже
+   * хранящейся проекции (memory_search JOIN memory_meta), поэтому переход
+   * 4.1.0/4.1.1 → 4.1.2 не требует ручного rebuild-index.
+   */
+  private refreshProjection(db: DatabaseSync): void {
+    const flag = db.prepare(`SELECT value FROM memory_edges_meta WHERE key = 'projection_version'`).get() as
+      | { value: string }
+      | undefined;
+    if (flag?.value === SEARCH_PROJECTION_VERSION) return;
+    const rows = db
+      .prepare(`SELECT ${PROJECTION_COLUMNS} FROM memory_search s JOIN memory_meta m ON s.memory_id = m.memory_id`)
+      .all() as any[];
+    const update = db.prepare(
+      `UPDATE memory_search
+       SET type = ?, title = ?, body = ?, tags = ?, status = ?, review_state = ?, facet = ?, tool_fields = ?
+       WHERE memory_id = ?`
+    );
+    for (const row of rows) {
+      const object = this.rowToResult(row).object;
+      update.run(
+        object.type,
+        object.title,
+        object.body,
+        object.tags.join(','),
+        object.status,
+        object.review_state,
+        typeof object.facet === 'string' ? object.facet : null,
+        toolSearchText(object),
+        object.id
+      );
+    }
+    db.prepare(
+      `INSERT INTO memory_edges_meta (key, value) VALUES ('projection_version', ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+    ).run(SEARCH_PROJECTION_VERSION);
   }
 
   /**
