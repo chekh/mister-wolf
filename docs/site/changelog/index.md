@@ -8,6 +8,17 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [4.0.3] - 2026-12-15
+
+### Changed
+
+- Urgent bounded defects can use one change request as the FIX brief: record the symptom, expected/observed example, check and rollback before editing, then append the outcome and final revision at closure. The observable example now travels from TASK through implementation to acceptance, including direct lead work and FIX/LITE; the Wiki retrieval/contribution loop is lead-owned and documented in the agent routes.
+- Knowledge contribution and learning-cycle guidance aligns with the lead-owned Wiki loop and hotfix route.
+
+### Fixed
+
+- The repository's own `.opencode` profiles are synchronized with the 4.0.2 templates so OpenCode loads the current hotfix and example routes, and a regression test compares the installed set with the repository profiles.
+
 ## [4.0.2] - 2026-12-15
 
 ### Fixed
