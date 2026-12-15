@@ -148,3 +148,51 @@ it('separates Wiki questions from aliases, includes original revisions, and boun
   writeFileSync(join(dir, 'transport.md'), '# Replaced');
   expect((await modeQuery('adaptive', pageQuery)).results).toEqual([]);
 });
+
+it('records the same outcome once per day and distinct signals separately', async () => {
+  const source = await fixture();
+  const page = {
+    id: 'wiki:voice-dedupe',
+    title: 'Transport',
+    author,
+    type: 'topic',
+    summary: 'Check backoff.',
+    sources: [{ id: source.id, revision: source.revision }],
+  };
+  await app.wiki.run({ action: 'contribute', input: page });
+  const revision = app.pages.index.get(page.id)!.revision;
+  const input = { id: page.id, revision, signal: 'insufficient' };
+  await app.wiki.run({ action: 'feedback', input });
+  await app.wiki.run({ action: 'feedback', input });
+  await app.wiki.run({ action: 'feedback', input });
+  expect(await app.wiki.run({ action: 'signals' })).toMatchObject({
+    signals: [{ total: 1, insufficient: 1, problems: 1 }],
+  });
+  await app.wiki.run({ action: 'feedback', input: { ...input, signal: 'outdated' } });
+  expect(await app.wiki.run({ action: 'signals' })).toMatchObject({
+    signals: [{ total: 2, insufficient: 1, outdated: 1, problems: 2 }],
+  });
+});
+
+it('aggregates only the evaluated revision and rejects late feedback after replacement', async () => {
+  const source = await fixture();
+  const page = {
+    id: 'wiki:voice',
+    title: 'Transport',
+    author,
+    type: 'topic',
+    summary: 'Check backoff.',
+    sources: [{ id: source.id, revision: source.revision }],
+  };
+  await app.wiki.run({ action: 'contribute', input: page });
+  const revision = app.pages.index.get(page.id)!.revision;
+  const input = { id: page.id, revision, signal: 'helpful' };
+  await app.wiki.run({ action: 'feedback', input });
+  await app.wiki.run({ action: 'feedback', input: { ...input, signal: 'incorrect' } });
+  expect(await app.wiki.run({ action: 'signals' })).toMatchObject({
+    signals: [{ total: 2, helpful: 1, incorrect: 1, problems: 1 }],
+  });
+  await app.wiki.run({ action: 'contribute', input: { ...page, baseRevision: revision, summary: 'Revised.' } });
+  await expect(app.wiki.run({ action: 'feedback', input })).rejects.toThrow(/revision conflict/);
+  expect(await app.wiki.run({ action: 'signals' })).toEqual({ signals: [] });
+});

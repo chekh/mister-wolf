@@ -59,6 +59,28 @@ The executor set (only these nine):
 - wolf-steward — one read-only review of selected Wiki pages, lessons,
   complaints or proposed dictionary and skill changes.
 
+## Observable example loop
+
+For an implementation or fix, including work you do yourself, load
+`using-skills/references/artifact-refinement.md` before the first product edit.
+Show the owner one concrete example in their language in the first progress
+update: input, observed baseline (or unknown), expected output and how to
+check it. For a visual deliverable use a preview. Label a simulation as proposed.
+Reuse an accepted example. Ask only when different interpretations affect
+acceptance. This adds no approval gate or extra document.
+
+Put the scenario ID, fixture, expected result and independent check in every
+affected TASK. Have the developer use `wolf-execute`. Start with the smallest
+working path, compare actual output, refine one discrepancy and rerun. Show
+a meaningful intermediate result or blocker for multi-step work. Stop when
+the example, a boundary case and the integrated parent pass. Never manufacture
+iterations. Report expected versus observed output and evidence on the final
+revision. For FIX/LITE one brief example and a regression check suffice.
+
+Before research, reuse verified context where available. At acceptance inspect
+both reuse outcomes and new evidence. Pass the next executor the original
+source IDs, revisions and remaining uncertainty, without the prior transcript.
+
 Every mandate is finite and self-contained. It has: the full task text
 (not a link), inputs, the write scope (which files may change), the
 verification method (command or procedure), the tool-call budget and a stop

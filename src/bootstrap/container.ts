@@ -1,3 +1,5 @@
+import { collectiveMemory } from '../app/use-cases/collective-memory.js';
+import { steward } from '../app/use-cases/steward.js';
 import { MarkdownMemoryStore } from '../adapters/fs/markdown-memory-store.js';
 import { JsonlEventLog } from '../adapters/fs/jsonl-event-log.js';
 import { SQLiteSearchIndex } from '../adapters/sqlite/sqlite-search-index.js';
@@ -108,6 +110,13 @@ export function createCliContainer(baseDir: string) {
       batchDelayMs: embeddingsConfig.resources.batchPauseMs,
       modelDir: () => embeddingModelDir(wolfUserConfigDir(), embeddingsConfig.model, embeddingsConfig.quantization),
     }),
+    tryLease: () => {
+      try {
+        return new EmbeddingsWorkerLock(join(wolfUserConfigDir(), 'embeddings')).tryAcquire(mem.root);
+      } catch {
+        return null;
+      }
+    },
     paused: () => {
       try {
         return new EmbeddingsWorkerLock(join(wolfUserConfigDir(), 'embeddings')).paused();
@@ -117,6 +126,17 @@ export function createCliContainer(baseDir: string) {
     },
   };
   const knowledge = new ProjectKnowledge(baseDir, { ...deps, documents, wiki: pages, vectors });
-  const wiki = { run: (input: unknown) => pages.run(input, () => knowledge.refresh()) };
+  const wiki = collectiveMemory(pages, knowledge, (input) =>
+    steward(
+      {
+        wiki: pages,
+        store: deps.store,
+        refresh: () => knowledge.refresh(),
+        learning: { signals: deps.index, config: loadWolfConfigSync(mem.root) },
+        env: process.env,
+      },
+      input
+    )
+  );
   return { ...deps, documents, knowledge, wiki, pages, vectors };
 }

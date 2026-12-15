@@ -5,6 +5,21 @@ description: "Return a small knowledge_delta with an executor RESULT and apply v
 
 # Preserve a reusable finding
 
+## Outcomes at acceptance
+
+For each page actually evaluated, the lead records one outcome per TASK and
+revision using `wolf wiki feedback --input -` or `mr-wolf_wiki` action
+`feedback` with input containing id, revision and signal. Choose helpful
+(saved research), used (applied), insufficient, irrelevant, outdated or
+incorrect. Do not count delivery as use. The same page, revision and signal
+are stored at most once per UTC day, so a retry or a second session is
+harmless; distinct signals count separately.
+On a changed head reassess before recording. A missing answer has no page:
+use a cited gap if useful. For a verified correction or dispute also use the
+existing proposal route with evidence. Feedback alone cannot authorize an edit.
+Only confirm a sanitized question after checking the original. Skip routine
+noise and respect write permissions.
+
 ## Executor
 
 Use evidence already checked for this TASK. Skip temporary state, hypotheses, repeated summaries, private worktree details, secrets and personal data. Omit the field entirely when nothing useful remains. Do not run a separate investigation, save a file or write Wiki pages as part of this handoff.

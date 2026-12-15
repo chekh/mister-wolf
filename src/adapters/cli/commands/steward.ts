@@ -1,24 +1,12 @@
 import { Command } from 'commander';
 import { createCliContainer } from '../../../bootstrap/container.js';
-import { loadWolfConfigSync } from '../../fs/config-file.js';
-import { steward } from '../../../app/use-cases/steward.js';
 import { safeCwd } from '../cli-entry.js';
 import { readContribution } from './wiki.js';
 
 export function stewardCommand(): Command {
   const cmd = new Command('steward').description('Plan bounded reviews and audit reversible Wiki edits');
   async function invoke(request: unknown) {
-    const { pages, knowledge, store, index, memoryRoot } = createCliContainer(safeCwd());
-    const result = await steward(
-      {
-        wiki: pages,
-        store,
-        refresh: () => knowledge.refresh(),
-        learning: { signals: index, config: loadWolfConfigSync(memoryRoot) },
-        env: process.env,
-      },
-      request
-    );
+    const result = await createCliContainer(safeCwd()).wiki.run({ action: 'steward', input: request });
     console.log(JSON.stringify(result));
   }
   cmd

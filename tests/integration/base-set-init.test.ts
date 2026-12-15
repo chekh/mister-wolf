@@ -146,6 +146,16 @@ describe('wolf init: базовый набор (S-DELIVERY 3.0.0)', () => {
     const lead = readFileSync(join(dir, '.opencode/agents/mr-wolf.md'), 'utf-8');
     expect(lead).toContain('"wolf-steward": allow');
     expect(lead).toContain('wolf-learning-cycle');
+    expect(lead).toContain('Observable example loop');
+    expect(lead).toContain('before the first product edit');
+    expect(readFileSync(join(dir, '.opencode/agents/wolf-developer.md'), 'utf8')).toContain('wolf-execute');
+    expect(readFileSync(join(dir, '.opencode/skills/using-skills/SKILL.md'), 'utf8')).toContain(
+      'references/artifact-refinement.md'
+    );
+    expect(existsSync(join(dir, '.opencode/skills/using-skills/references/artifact-refinement.md'))).toBe(true);
+    expect(readFileSync(join(dir, '.opencode/skills/wolf-knowledge-contribute/SKILL.md'), 'utf8')).toContain(
+      'wolf wiki feedback'
+    );
     const cycle = readFileSync(join(dir, '.opencode/skills/wolf-learning-cycle/SKILL.md'), 'utf-8');
     for (const guard of [
       'WOLF_STEWARD=off',
