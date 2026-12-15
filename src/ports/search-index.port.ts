@@ -4,6 +4,8 @@ import type { KnowledgeEdge } from '../adapters/sqlite/document-knowledge-index.
 export interface SearchResult {
   object: MemoryObject;
   score: number;
+  /** Raw SQLite FTS5 bm25 rank (lower is better); absent for non-FTS results. */
+  rawRank?: number;
 }
 
 export interface SearchOptions {

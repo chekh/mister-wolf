@@ -310,4 +310,18 @@ describe('findTools (4.1.0 REQ-03/04/05/08, NFR-02/03)', () => {
     expect(limited).toHaveLength(2);
     expect(counts.digest + counts.read).toBeLessThanOrEqual(2);
   });
+
+  it('sorts by raw bm25 rank before importance and confidence', async () => {
+    const better = await register('rankbetter', {
+      contractIn: 'rankterm rankterm rankterm',
+      contractOut: 'rankterm',
+    });
+    const worse = await register('rankworse', { contractIn: 'rankterm noise', contractOut: 'other' });
+    await store.update(worse, { importance: 1, confidence: 'high' } as never);
+    await store.update(better, { importance: 0, confidence: 'low' } as never);
+    await index.indexObject((await store.get(worse))!);
+    await index.indexObject((await store.get(better))!);
+    const results = await findTools(deps, { query: 'rankterm' });
+    expect(results[0]?.tool.id).toBe(better);
+  });
 });

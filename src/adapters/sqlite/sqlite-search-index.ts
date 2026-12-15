@@ -738,6 +738,7 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
         ...toolExtra,
       } as MemoryObject,
       score: this.computeScore(row.rank ?? 0, row.importance, row.confidence),
+      rawRank: row.rank ?? 0,
     };
   }
 

@@ -574,7 +574,7 @@ export async function findTools(deps: ToolLibrarianDeps, input: FindToolsInput):
     return true;
   };
 
-  type Candidate = { id: string; projected?: MemoryObject; score: number };
+  type Candidate = { id: string; projected?: MemoryObject; score: number; rawRank?: number };
   const candidates: Candidate[] = [];
   const seen = new Set<string>();
   const direct = await index.search(query, {
@@ -586,7 +586,7 @@ export async function findTools(deps: ToolLibrarianDeps, input: FindToolsInput):
     const id = result.object.id;
     if (seen.has(id) || !matchesFilters(result.object)) continue;
     seen.add(id);
-    candidates.push({ id, projected: result.object, score: result.score });
+    candidates.push({ id, projected: result.object, score: result.score, rawRank: result.rawRank });
     if (candidates.length >= bufferLimit) break;
   }
 
@@ -620,13 +620,17 @@ export async function findTools(deps: ToolLibrarianDeps, input: FindToolsInput):
     return legacyCards.get(id) ?? null;
   };
 
-  const resolved: Array<{ id: string; card: ToolObject; score: number }> = [];
+  const resolved: Array<{ id: string; card: ToolObject; score: number; rawRank?: number }> = [];
   for (const candidate of candidates) {
     const card = await ensureToolCard(candidate.id, candidate.projected);
     if (!card || !matchesFilters(card)) continue;
-    resolved.push({ id: candidate.id, card, score: candidate.score });
+    resolved.push({ id: candidate.id, card, score: candidate.score, rawRank: candidate.rawRank });
   }
   resolved.sort((a, b) => {
+    const aRank = a.rawRank;
+    const bRank = b.rawRank;
+    if (aRank !== undefined && bRank !== undefined && aRank !== bRank) return aRank - bRank;
+    if ((aRank !== undefined) !== (bRank !== undefined)) return aRank !== undefined ? -1 : 1;
     if (b.score !== a.score) return b.score - a.score;
     const usage = (b.card.usage_count ?? 0) - (a.card.usage_count ?? 0);
     if (usage !== 0) return usage;
