@@ -17,11 +17,17 @@ import { join } from 'node:path';
  * 3.15.0 phase B (REQ-B5, design §4.5, ADR-4): one indexing worker per machine
  * (approximated by the OS account), in the user-level embeddings directory.
  * Protocol, following the project's memory-lock patterns:
- *   worker.lock        JSON holder record, created with `wx` (atomic)
- *   request-<pid>.json queue entries of waiting processes (polling, no push)
- *   paused.flag        cooperative pause for the running build
- * Holder heartbeat every 5s; a heartbeat older than 30s means a crashed
- * holder — any waiter steals the lock and drops request files of dead pids.
+ *   worker.lock            immutable JSON holder record, published atomically
+ *                          (`link`; `wx` fallback), never rewritten in place
+ *   heartbeat-<id>.json    holder-specific heartbeat sidecar (tmp+rename)
+ *   request-<pid>.json     queue entries of waiting processes (polling, no push)
+ *   reclaim-<pid>-<hex>.json  short-lived quarantine for stale-lock recovery
+ *   paused.flag            cooperative pause for the running build
+ * Holder heartbeat every 5s; a stale heartbeat, a dead pid or an aged corrupt
+ * file (mtime rule) lets a waiter reclaim the lock. Recovery moves the lock to
+ * quarantine, re-validates the captured record and restores a fresh lock with
+ * a non-overwriting link instead of deleting it. EPERM counts as alive (a
+ * process of another user), matching the per-account approximation.
  */
 
 export interface WorkerLockTiming {
@@ -210,19 +216,19 @@ export class EmbeddingsWorkerLock {
 
   /**
    * Refresh the heartbeat on a timer so a long batch or a cold model load never
-   * looks like a crashed holder. The timer stops as soon as the lock is no
-   * longer ours: a stolen lock must not be rewritten under the new holder.
+   * looks like a crashed holder. The timer stops only when the lock is no
+   * longer ours; transient sidecar write errors are retried on the next tick.
    */
   private startHeartbeat(id: string): NodeJS.Timeout {
     const timer = setInterval(() => {
-      if (!this.writeHeartbeat(id)) clearInterval(timer);
+      if (this.writeHeartbeat(id) === 'lost') clearInterval(timer);
     }, this.timing.heartbeatMs);
     timer.unref?.();
     return timer;
   }
 
-  private writeHeartbeat(id: string): boolean {
-    if (this.holderInfo()?.id !== id) return false; // lost or stolen: stop refreshing
+  private writeHeartbeat(id: string): 'ok' | 'lost' | 'error' {
+    if (this.holderInfo()?.id !== id) return 'lost'; // lost or stolen: stop refreshing
     // The sidecar is keyed by the holder id and written via tmp+rename, so a
     // stale holder can never replace another holder's lock record.
     const path = this.heartbeatPath(id);
@@ -230,28 +236,38 @@ export class EmbeddingsWorkerLock {
     try {
       writeFileSync(tmp, JSON.stringify({ id, heartbeatAt: Date.now() }));
       renameSync(tmp, path);
-      return true;
+      return 'ok';
     } catch {
       rmSync(tmp, { force: true });
-      return false;
+      return 'error';
     }
   }
 
-  /** Remove publish temporaries left by processes killed between write and link. */
+  private removeIfOld(path: string): void {
+    try {
+      if (Date.now() - statSync(path).mtimeMs > this.timing.staleMs) rmSync(path, { force: true });
+    } catch {
+      // vanished meanwhile
+    }
+  }
+
+  /** Remove publish/heartbeat temporaries, orphan heartbeats and old quarantines. */
   private sweepTemporaries(): void {
+    const current = this.holderInfo();
+    const currentHeartbeat = current ? this.heartbeatPath(current.id) : null;
     for (const name of readdirSync(this.dir)) {
+      const path = join(this.dir, name);
+      if (/^heartbeat-.+\.json$/.test(name)) {
+        if (path !== currentHeartbeat) this.removeIfOld(path);
+        continue;
+      }
       if (
         !/^worker\.lock\..+\.tmp$/.test(name) &&
         !/^heartbeat-.+\.json\.\d+\.tmp$/.test(name) &&
         !/^reclaim-\d+-[a-f0-9]+\.json$/.test(name)
       )
         continue;
-      const path = join(this.dir, name);
-      try {
-        if (Date.now() - statSync(path).mtimeMs > this.timing.staleMs) rmSync(path, { force: true });
-      } catch {
-        // vanished meanwhile
-      }
+      this.removeIfOld(path);
     }
   }
 
@@ -283,6 +299,25 @@ export class EmbeddingsWorkerLock {
     return this.stale(info) || !alive(info.pid);
   }
 
+  private quarantineLock(path: string): string | null {
+    const held = join(this.dir, `reclaim-${process.pid}-${randomBytes(4).toString('hex')}.json`);
+    try {
+      renameSync(path, held);
+      return held;
+    } catch {
+      return null; // already gone: another waiter transitioned it first
+    }
+  }
+
+  private restoreQuarantined(held: string, path: string): void {
+    try {
+      linkSync(held, path);
+    } catch {
+      // A newer holder already owns the path; keep its lock.
+    }
+    rmSync(held, { force: true });
+  }
+
   private stealIfStale(): boolean {
     const path = join(this.dir, LOCK_FILE);
     if (!this.reclaimable(path)) return false;
@@ -290,19 +325,10 @@ export class EmbeddingsWorkerLock {
     // actually captured: a slow waiter may have moved a fresh lock published
     // by another process between the check and the rename. Restore such a lock
     // with a non-overwriting link instead of deleting it.
-    const held = join(this.dir, `reclaim-${process.pid}-${randomBytes(4).toString('hex')}.json`);
-    try {
-      renameSync(path, held);
-    } catch {
-      return false; // already gone: another waiter reclaimed it first
-    }
+    const held = this.quarantineLock(path);
+    if (held === null) return false;
     if (!this.reclaimable(held)) {
-      try {
-        linkSync(held, path);
-      } catch {
-        // A newer holder already owns the path; keep its lock.
-      }
-      rmSync(held, { force: true });
+      this.restoreQuarantined(held, path);
       return false;
     }
     rmSync(held, { force: true });
@@ -334,20 +360,25 @@ export class EmbeddingsWorkerLock {
     }
   }
 
-  /** Only the handle whose id is still in the lock file may unlink it. */
+  /** Only the handle whose id is still in the lock file may remove it. */
   private releaseOwned(id: string): void {
-    const info = this.holderInfo();
     rmSync(this.heartbeatPath(id), { force: true });
-    if (info !== null && info.id !== id) return; // stolen or replaced meanwhile
-    rmSync(join(this.dir, LOCK_FILE), { force: true });
+    const path = join(this.dir, LOCK_FILE);
+    const current = this.holderInfoFromPath(path);
+    if (current !== null && current.id === id) {
+      const held = this.quarantineLock(path);
+      if (held !== null) {
+        const captured = this.holderInfoFromPath(held);
+        if (captured !== null && captured.id === id) rmSync(held, { force: true });
+        else this.restoreQuarantined(held, path);
+      }
+    }
     rmSync(requestFile(this.dir, process.pid), { force: true });
   }
 
   release(): void {
     const info = this.holderInfo();
-    if (info !== null && info.pid !== process.pid) return; // not ours (stolen meanwhile)
-    if (info !== null) rmSync(this.heartbeatPath(info.id), { force: true });
-    rmSync(join(this.dir, LOCK_FILE), { force: true });
-    rmSync(requestFile(this.dir, process.pid), { force: true });
+    if (info !== null && info.pid === process.pid) this.releaseOwned(info.id);
+    else rmSync(requestFile(this.dir, process.pid), { force: true });
   }
 }
