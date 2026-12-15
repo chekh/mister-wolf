@@ -1024,7 +1024,7 @@ Commands:
   list [options]                    List registered tools
   use <name-or-id>                  Mark tool as used (increments usage_count,
                                     prints contract reminder)
-  expose <name-or-id>               (Re)generate
+  expose [options] <name-or-id>     (Re)generate
                                     .opencode/skills/<name>/SKILL.md from tool
                                     object (idempotent)
   deprecate [options] <name-or-id>  Deprecate a tool (requires reason)
@@ -1142,7 +1142,9 @@ Usage: wolf tool expose [options] <name-or-id>
 (Re)generate .opencode/skills/<name>/SKILL.md from tool object (idempotent)
 
 Options:
-  -h, --help  display help for command
+  --allow-deprecated  Explicitly allow re-exposing a deprecated tool (with a
+                      visible warning) (default: false)
+  -h, --help          display help for command
 ```
 
 #### wolf tool deprecate

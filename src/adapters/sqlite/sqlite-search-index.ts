@@ -73,6 +73,13 @@ function toolSearchText(object: MemoryObject): string {
     const value = source[field];
     if (typeof value === 'string' && value.trim()) parts.push(value);
   }
+  const related = (object.related ?? {}) as { files?: unknown; docs?: unknown };
+  for (const path of [
+    ...(Array.isArray(related.files) ? related.files : []),
+    ...(Array.isArray(related.docs) ? related.docs : []),
+  ]) {
+    if (typeof path === 'string' && path.trim()) parts.push(path);
+  }
   if (object.body) parts.push(object.body);
   return parts.join(' ');
 }

@@ -18,6 +18,8 @@ Wolf updates one row per UTC day, channel (CLI or MCP) and registered command in
 
 The report covers the current UTC day and the preceding 29 days. Each command and channel reuses its 30 daily slots. Arguments, results, object IDs, session IDs and error messages are omitted. Wolf stops writing background call, memory-stage and individual delivery events to the old signal log.
 
+When `analytics.collect: true` is enabled, the same SQLite database stores aggregate tool-library counters: `tool_searches`, `tool_search_hits`, `tool_search_misses`, `tool_reused`, `tool_updated` and `tool_created`. Only totals are kept, never query text or object IDs. Search hit rate is `tool_search_hits / tool_searches`; reuse rate is `(tool_reused + tool_updated) / (tool_reused + tool_updated + tool_created)`. The telemetry view includes these counters and rates in JSON and text, and `wolf tool stats` shows them next to the usage ledger. Collection stays off by default with the same setting that disables call metrics.
+
 ## OpenCode usage and existing records
 
 `wolf usage report` reads the OpenCode SQLite database in read-only mode and displays per-session totals for the selected date window. The previous `wolf usage import` spelling works as a read-only alias. Neither form copies raw turns into Wolf. Token totals depend on what the source reports, and unknown figures remain unknown. See the [command reference](/guide/cli/command-reference).

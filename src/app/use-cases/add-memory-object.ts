@@ -4,6 +4,7 @@ import { Clock } from '../../ports/clock.port.js';
 import { IdGenerator } from '../../ports/id-generator.port.js';
 import { SearchIndex } from '../../ports/search-index.port.js';
 import { MemoryLock } from '../../ports/memory-lock.port.js';
+import { FileSystem } from '../../ports/file-system.port.js';
 import { MemoryObject, MemoryObjectSchema } from '../../domain/schemas/memory-object-schema.js';
 import { validateMemoryObject } from '../../domain/policies/write-protocol.js';
 import { governanceDefaults } from '../../domain/governance.js';
@@ -23,6 +24,8 @@ import {
 import { UserFacingError } from '../../domain/errors.js';
 import { isAbsolute, normalize, relative, sep } from 'path';
 import { normalizeMemorySlug } from '../../domain/memory-slug.js';
+import { normalizeToolCardForWrite } from './tool-card.js';
+import { recordToolCounters } from '../../adapters/sqlite/call-metrics.js';
 
 /** WP3 §6.3: related.files/docs — project-relative posix-пути; абсолют вне root — отказ.
  * Прецедент: tool-librarian.ts:151 (script_path хранится относительным).
@@ -109,6 +112,9 @@ export async function addMemoryObject(
     defaultScope?: string;
     /** WP3 §6.3: корень проекта для нормализации related.files/docs в project-relative. */
     projectRoot?: string;
+    /** 4.1.1: контекст проверки карточки tool (пути, исходник, digest, секреты). */
+    fs?: FileSystem;
+    baseDir?: string;
   },
   input: AddMemoryObjectInput
 ): Promise<AddMemoryObjectResult> {
@@ -211,6 +217,20 @@ export async function addMemoryObject(
         `Type validation failed: ${typeCheck.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`
       );
     }
+    if (object.type === 'tool') {
+      await normalizeToolCardForWrite(deps, object as unknown as Record<string, unknown>);
+      const taken = (await deps.store.list({ type: 'tool' })).filter(
+        (existing) =>
+          (existing.status === 'active' || existing.status === 'candidate') &&
+          (existing as unknown as { name?: unknown }).name === (object as unknown as { name?: unknown }).name
+      );
+      if (taken.length > 0) {
+        const list = taken.map((existing) => `${existing.id} [${existing.status}]`).join('; ');
+        throw new UserFacingError(
+          `Name "${String((object as unknown as { name?: unknown }).name)}" is already taken: ${list}. Choose another name`
+        );
+      }
+    }
 
     const validation = validateMemoryObject(object);
     if (input.slug !== undefined && normalizeMemorySlug(input.slug) === null) {
@@ -247,6 +267,9 @@ export async function addMemoryObject(
     });
     if (deps.index) {
       await deps.index.indexObject(object);
+    }
+    if (object.type === 'tool' && deps.baseDir) {
+      recordToolCounters(deps.baseDir, { tool_created: 1 });
     }
 
     return { object, warnings: validation.warnings };

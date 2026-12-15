@@ -7,6 +7,7 @@ import { SearchIndex } from '../../ports/search-index.port.js';
 import { MemoryLock } from '../../ports/memory-lock.port.js';
 import { MemoryObject } from '../../domain/schemas/memory-object-schema.js';
 import { UserFacingError } from '../../domain/errors.js';
+import { assertNoSecret } from './tool-card.js';
 
 // wolf edit (спека 2.13 §6.1): правка title/body с diff-аудитом — отдельное
 // событие memory.edited на каждое изменённое поле, before/after обрезаны до
@@ -60,6 +61,10 @@ export async function editMemoryObject(
     fields.push('body');
   }
   if (fields.length === 0) throw new UserFacingError('Nothing to edit: pass a title and/or body');
+  if (existing.type === 'tool') {
+    if (input.title !== undefined) assertNoSecret('title', input.title);
+    if (input.body !== undefined) assertNoSecret('body', input.body);
+  }
 
   const patch: Partial<MemoryObject> = {};
   if (input.title !== undefined) patch.title = input.title;

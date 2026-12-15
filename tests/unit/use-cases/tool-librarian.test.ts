@@ -385,6 +385,10 @@ describe('tool librarian (C2)', () => {
       { runCommand: `curl -H "Authorization: Bearer ${secret}"` },
       { contractIn: 'password=hunter2' },
       { notes: `token=${secret}` },
+      { runCommand: 'deploy --token abcdefghijkl' },
+      { notes: 'run --password supersecretvalue' },
+      { contractEnvironment: 'API_KEY=abcdef123456' },
+      { tags: ['token=abc123'] },
     ]) {
       await expect(
         registerTool(deps, {
@@ -410,6 +414,19 @@ describe('tool librarian (C2)', () => {
     }
     expect(message).toMatch(/secret-like/);
     expect(message).not.toContain(secret);
+    let badNameMessage = '';
+    try {
+      await registerTool(deps, {
+        scriptPath: 'extract-todos.ts',
+        name: 'AKIAABCDEFGHIJKLMNOP',
+        language: 'ts',
+        createdBy: 'user:test',
+      });
+    } catch (error) {
+      badNameMessage = (error as Error).message;
+    }
+    expect(badNameMessage).toMatch(/secret-like/);
+    expect(badNameMessage).not.toContain('AKIAABCDEFGHIJKLMNOP');
     expect(await store.list({ type: 'tool' })).toHaveLength(0);
   });
 
@@ -715,5 +732,143 @@ describe('2.25.1 defect 1: register --update синхронизирует expose
     });
     expect(b.exposedSkillRefreshed).toBeUndefined();
     expect(existsSync(skillPath())).toBe(false);
+  });
+});
+
+describe('tool librarian 4.1.1 safety fixes', () => {
+  let root: string;
+  let store: MarkdownMemoryStore;
+  function deps() {
+    return {
+      store,
+      log: new JsonlEventLog(eventsPath(root)),
+      clock: new SystemClock(),
+      idGen: new HashIdGenerator(),
+      fs: new FsFileSystem(),
+      baseDir: root,
+    };
+  }
+  const skillPath = (name: string) => join(root, '.opencode', 'skills', name, 'SKILL.md');
+
+  async function register(name = 'check', extra: Partial<Parameters<typeof registerTool>[1]> = {}) {
+    writeFileSync(join(root, `${name}.py`), `print("${name}")\n`);
+    return registerTool(deps(), {
+      name,
+      scriptPath: `${name}.py`,
+      language: 'python',
+      contractOut: 'result',
+      runCommand: `python ${name}.py`,
+      cwd: '.',
+      createdBy: 'user:test',
+      ...extra,
+    });
+  }
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'wolf-411-tool-'));
+    store = new MarkdownMemoryStore(root);
+  });
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  it('expose не перезаписывает пользовательский SKILL.md и чужую генерацию; свой — перезаписывает', async () => {
+    const a = await register('check', { tags: ['Ops', 'check'] });
+    mkdirSync(join(root, '.opencode', 'skills', 'check'), { recursive: true });
+    const custom = '---\nname: check\ndescription: "my own skill"\n---\nHand-written instructions.\n';
+    writeFileSync(skillPath('check'), custom);
+    await expect(exposeTool(deps(), { nameOrId: 'check' })).rejects.toThrow(/user-owned skill/);
+    expect(readFileSync(skillPath('check'), 'utf-8')).toBe(custom);
+
+    // Генерация другим id (например, после пересоздания карточки) тоже не перезаписывается.
+    writeFileSync(skillPath('check'), '---\nname: check\n---\n<!-- generated from tool:mem_other -->\n');
+    await expect(exposeTool(deps(), { nameOrId: 'check' })).rejects.toThrow(/user-owned skill/);
+    // Tie-break id -2 не должен приниматься за маркер этого id по подстроке.
+    writeFileSync(skillPath('check'), `---\nname: check\n---\n<!-- generated from tool:${a.toolId}-2 -->\n`);
+    await expect(exposeTool(deps(), { nameOrId: 'check' })).rejects.toThrow(/user-owned skill/);
+
+    rmSync(skillPath('check'));
+    const first = await exposeTool(deps(), { nameOrId: 'check' });
+    const again = await exposeTool(deps(), { nameOrId: 'check' });
+    expect(again.content).toBe(first.content);
+    expect(readFileSync(skillPath('check'), 'utf-8')).toBe(first.content);
+    expect(first.content).toContain('- Run: `python check.py` (cwd: `.`)');
+    expect(first.content).toContain('- Working directory: `.`');
+    expect(first.content).toContain('- Status: active');
+    expect(first.content).toContain('- Tags: ops, check');
+    expect(first.content).toContain('Reviews: check accumulated experience with `wolf tool find check`');
+  });
+
+  it('deprecate обновляет сгенерированный SKILL.md предупреждением; re-expose требует --allow-deprecated; revive снимает', async () => {
+    const a = await register('check');
+    await exposeTool(deps(), { nameOrId: a.toolId });
+    const active = readFileSync(skillPath('check'), 'utf-8');
+    expect(active).toContain('- Status: active');
+    expect(active).not.toContain('**Deprecated**');
+
+    const deprecated = await deprecateTool(deps(), {
+      nameOrId: 'check',
+      reason: 'заменён линтером',
+      actor: 'user:test',
+    });
+    expect(deprecated.status).toBe('deprecated');
+    const warned = readFileSync(skillPath('check'), 'utf-8');
+    expect(warned).toContain('> **Deprecated**: заменён линтером.');
+    expect(warned).toContain('- Status: deprecated');
+
+    await expect(exposeTool(deps(), { nameOrId: 'check' })).rejects.toThrow(/--allow-deprecated/);
+    const explicit = await exposeTool(deps(), { nameOrId: 'check', allowDeprecated: true });
+    expect(explicit.content).toContain('> **Deprecated**');
+
+    await reviveTool(deps(), { nameOrId: 'check', actor: 'user:test' });
+    const revived = readFileSync(skillPath('check'), 'utf-8');
+    expect(revived).toContain('- Status: active');
+    expect(revived).not.toContain('**Deprecated**');
+  });
+
+  it('deprecate отклоняет секретоподобную причину без эха и не меняет статус', async () => {
+    const a = await register('check');
+    const secret = 'ghp_abcdefghijklmnopqrstuvwxyz';
+    let message = '';
+    try {
+      await deprecateTool(deps(), {
+        nameOrId: a.toolId,
+        reason: `token=${secret}`,
+        actor: 'user:test',
+      });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toMatch(/secret-like/);
+    expect(message).not.toContain(secret);
+    const card = (await store.get(a.toolId)) as ToolObject;
+    expect(card.status).toBe('active');
+    expect(card.deprecation_reason).toBeUndefined();
+  });
+
+  it('update при смене entrypoint сбрасывает старую run_command и предупреждает', async () => {
+    const a = await register('check');
+    writeFileSync(join(root, 'check2.py'), 'print("check2")\n');
+    const upd = await registerTool(deps(), {
+      name: 'check',
+      scriptPath: 'check2.py',
+      language: 'python',
+      update: a.toolId,
+      createdBy: 'user:test',
+    });
+    expect(upd.warnings?.[0]).toContain('Run command cleared');
+    const card = (await store.get(a.toolId)) as ToolObject;
+    expect(card.script_path).toBe('check2.py');
+    expect(card.run_command).toBeUndefined();
+    expect(await toolSourceChanged(deps(), card)).toBe(false);
+  });
+
+  it('имя инструмента mem_check разрешается по name, а не как id памяти', async () => {
+    const a = await register('mem_check');
+    expect(a.toolId).toMatch(/^mem_\d{8}_/);
+    await useTool(deps(), { nameOrId: 'mem_check', actor: 'user:test' });
+    await deprecateTool(deps(), { nameOrId: 'mem_check', reason: 'тест', actor: 'user:test' });
+    await reviveTool(deps(), { nameOrId: 'mem_check', actor: 'user:test' });
+    await exposeTool(deps(), { nameOrId: 'mem_check' });
+    expect(((await store.get(a.toolId)) as ToolObject).usage_count).toBe(1);
+    expect(existsSync(skillPath('mem_check'))).toBe(true);
   });
 });

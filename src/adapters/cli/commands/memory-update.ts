@@ -5,6 +5,7 @@ import { getDeclaration } from '../../../domain/memory-types.js';
 import { buildTypeSchema } from '../../../domain/type-schema-builder.js';
 import { UserFacingError } from '../../../domain/errors.js';
 import type { MemoryObject } from '../../../domain/schemas/memory-object-schema.js';
+import { assertNoSecret, normalizeTags } from '../../../app/use-cases/tool-card.js';
 
 // wolf update (жалобный контур v2, спека 2026-09-01 §7.2, Q5): whitelist-режим.
 // Диспетчер меняет только поля триажа: --set triage/resolution,
@@ -91,7 +92,12 @@ export function memoryUpdateCommand(baseDir: string = safeCwd()): Command {
           .split(',')
           .map((t) => t.trim())
           .filter((t) => t !== '');
-        patch.tags = [...new Set([...(existing.tags ?? []), ...incoming])];
+        if (existing.type === 'tool') {
+          for (const tag of incoming) assertNoSecret('tags', tag);
+          patch.tags = normalizeTags([...(existing.tags ?? []), ...incoming]);
+        } else {
+          patch.tags = [...new Set([...(existing.tags ?? []), ...incoming])];
+        }
         changed.push('tags');
       }
 

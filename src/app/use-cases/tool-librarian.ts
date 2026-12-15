@@ -1,5 +1,4 @@
-import { join, isAbsolute, relative, resolve, sep } from 'path';
-import { createHash } from 'node:crypto';
+import { join } from 'path';
 import { MemoryStore } from '../../ports/memory-store.port.js';
 import { EventLog } from '../../ports/event-log.port.js';
 import { Clock } from '../../ports/clock.port.js';
@@ -10,8 +9,20 @@ import { FileSystem } from '../../ports/file-system.port.js';
 import { MemoryTypeDeclaration } from '../../domain/memory-types.js';
 import { MemoryObject } from '../../domain/schemas/memory-object-schema.js';
 import { UserFacingError } from '../../domain/errors.js';
+import { recordToolCounters } from '../../adapters/sqlite/call-metrics.js';
 import { addMemoryObject } from './add-memory-object.js';
 import { transitionMemoryObject } from './transition-memory-object.js';
+import {
+  TOOL_NAME_RE,
+  TOOL_LIVE_STATUSES,
+  normalizeTag,
+  normalizeTags,
+  assertNoSecret,
+  validateSecretInput,
+  projectFile,
+  projectDir,
+  sourceVersion,
+} from './tool-card.js';
 
 /** Поля типа tool (extra поверх MemoryObject; см. декларацию в memory-types.ts). */
 export interface ToolFields {
@@ -97,9 +108,9 @@ export interface RegisterToolResult {
   similar: { id: string; name: string; status: string }[];
   /** true, если register --update перегенерировал существующий exposed SKILL.md. */
   exposedSkillRefreshed?: boolean;
+  /** 4.1.1: предупреждения обновления (например, сброс устаревшей run_command). */
+  warnings?: string[];
 }
-
-const LIVE_STATUSES = ['candidate', 'active'];
 
 function asTool(obj: MemoryObject): ToolObject {
   return obj as ToolObject;
@@ -124,7 +135,7 @@ async function findSimilar(
   const tools = await store.list({ type: 'tool' });
   const similar: { id: string; name: string; status: string }[] = [];
   for (const obj of tools) {
-    if (!LIVE_STATUSES.includes(obj.status)) continue;
+    if (!TOOL_LIVE_STATUSES.includes(obj.status)) continue;
     const t = asTool(obj);
     const existingTokens = tokenize(`${t.name} ${t.contract_input ?? ''} ${t.contract_output ?? ''}`);
     const nameMatch = t.name === input.name;
@@ -134,59 +145,17 @@ async function findSimilar(
   return similar;
 }
 
-/** Валидный идентификатор инструмента (он же имя файла и ключ lookup). */
-const NAME_RE = /^[a-z0-9][a-z0-9_-]*$/;
+/** Полный формат id памяти: mem_<YYYYMMDD>_[slug_]<hash6>[-N]. */
+const TOOL_MEMORY_ID_RE = /^mem_\d{8}_(?:[a-z0-9]+(?:-[a-z0-9]+)*_)?[0-9a-f]{6}(?:-\d+)?$/;
 
-/** 4.1.0: теги карточки нормализуются — trim, lowercase, без пустых, уникальные. */
-function normalizeTag(tag: string): string {
-  return tag.trim().toLowerCase();
-}
-
-export function normalizeTags(tags: readonly string[]): string[] {
-  return [...new Set(tags.map(normalizeTag).filter(Boolean))];
-}
-
-const SECRET_PATTERNS: readonly RegExp[] = [
-  /\b(?:gh[pousr]|github_pat)_[A-Za-z0-9_]{8,}/i,
-  /\bsk-[A-Za-z0-9_-]{8,}/i,
-  /\bAKIA[0-9A-Z]{16}\b/,
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
-  /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/i,
-  /\b(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key)\s*[:=]\s*\S+/i,
-];
-
-/** Отказ без эха значения: секретоподобные метаданные не сохраняются. */
-function assertNoSecret(field: string, value: string | undefined): void {
-  if (value === undefined) return;
-  if (SECRET_PATTERNS.some((pattern) => pattern.test(value))) {
-    throw new UserFacingError(
-      `Tool metadata field "${field}" contains a secret-like value; remove secrets before registering`
-    );
-  }
-}
-
-function validateSecretInput(input: {
-  contractIn?: string;
-  contractOut?: string;
-  contractEnvironment?: string;
-  notes?: string;
-  runCommand?: string;
-  cwd?: string;
-}): void {
-  assertNoSecret('contract_input', input.contractIn);
-  assertNoSecret('contract_output', input.contractOut);
-  assertNoSecret('contract_environment', input.contractEnvironment);
-  assertNoSecret('notes', input.notes);
-  assertNoSecret('run_command', input.runCommand);
-  assertNoSecret('cwd', input.cwd);
-}
-
-/** Резолв ссылки на tool: mem_-id напрямую, иначе уникальное совпадение по полю name. */
+/** Резолв ссылки на tool: полный mem_-id напрямую, иначе уникальное совпадение по полю name. */
 async function resolveToolRef(deps: Pick<ToolLibrarianDeps, 'store'>, nameOrId: string): Promise<ToolObject> {
-  if (nameOrId.startsWith('mem_')) {
+  if (TOOL_MEMORY_ID_RE.test(nameOrId)) {
     const obj = await deps.store.get(nameOrId);
-    if (!obj || obj.type !== 'tool') throw new UserFacingError(`Tool not found: ${nameOrId}`);
-    return asTool(obj);
+    if (obj) {
+      if (obj.type !== 'tool') throw new UserFacingError(`Tool not found: ${nameOrId}`);
+      return asTool(obj);
+    }
   }
   const matches = (await deps.store.list({ type: 'tool' })).filter((o) => asTool(o).name === nameOrId);
   if (matches.length === 0) throw new UserFacingError(`Tool not found: ${nameOrId}`);
@@ -196,84 +165,6 @@ async function resolveToolRef(deps: Pick<ToolLibrarianDeps, 'store'>, nameOrId: 
     );
   }
   return asTool(matches[0]!);
-}
-
-/** Resolve a project reference, including symlinks, without copying it. */
-async function projectFile(deps: Pick<ToolLibrarianDeps, 'fs' | 'baseDir'>, source: string): Promise<string> {
-  const root = resolve(deps.baseDir);
-  const absolute = resolve(root, source);
-  const inside = (base: string, target: string): boolean => {
-    const rel = relative(base, target);
-    return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
-  };
-  if (/[\u0000-\u001f]/.test(source) || !inside(root, absolute)) {
-    throw new UserFacingError(`Tool path must be inside the project: ${source}`);
-  }
-  if (!(await deps.fs.exists(absolute))) throw new UserFacingError(`Script not found: ${source}`);
-  if (deps.fs.realPath && !inside(await deps.fs.realPath(root), await deps.fs.realPath(absolute))) {
-    throw new UserFacingError(`Tool path escapes the project through a symlink: ${source}`);
-  }
-  return relative(root, absolute).split(sep).join('/');
-}
-
-/** 4.1.0 (F-10/ADR-4): cwd — existing directory inside the project; '.'/root allowed. */
-async function projectDir(deps: Pick<ToolLibrarianDeps, 'fs' | 'baseDir'>, source: string): Promise<string> {
-  const root = resolve(deps.baseDir);
-  const trimmed = source.trim();
-  if (trimmed === '' || /[\u0000-\u001f\u007f]/.test(source)) {
-    throw new UserFacingError('Tool working directory must be a non-empty path inside the project');
-  }
-  const absolute = resolve(root, trimmed);
-  const rel = relative(root, absolute);
-  const inside = (base: string, target: string): boolean => {
-    const r = relative(base, target);
-    return r === '' || (r !== '..' && !r.startsWith(`..${sep}`) && !isAbsolute(r));
-  };
-  if (!inside(root, absolute)) {
-    throw new UserFacingError(`Tool working directory must be inside the project: ${trimmed}`);
-  }
-  if (!(await deps.fs.exists(absolute))) {
-    throw new UserFacingError(`Tool working directory not found: ${trimmed}`);
-  }
-  let isDir = false;
-  try {
-    isDir = await deps.fs.isDirectory(absolute);
-  } catch {
-    isDir = false;
-  }
-  if (!isDir) {
-    throw new UserFacingError(`Tool working directory is not a directory: ${trimmed}`);
-  }
-  if (deps.fs.realPath) {
-    const realRoot = await deps.fs.realPath(root);
-    const realAbs = await deps.fs.realPath(absolute);
-    const relReal = relative(realRoot, realAbs);
-    if (relReal === '..' || relReal.startsWith(`..${sep}`) || isAbsolute(relReal)) {
-      throw new UserFacingError(`Tool working directory escapes the project through a symlink: ${trimmed}`);
-    }
-  }
-  return rel === '' ? '.' : rel.split(sep).join('/');
-}
-
-async function sourceVersion(deps: Pick<ToolLibrarianDeps, 'fs' | 'baseDir'>, files: string[]): Promise<string> {
-  const hash = createHash('sha256');
-  for (const file of [...new Set(files)].sort()) {
-    const rel = await projectFile(deps, file);
-    const absolute = resolve(deps.baseDir, rel);
-    let digest: string;
-    try {
-      if (deps.fs.fileDigest) digest = await deps.fs.fileDigest(absolute);
-      else {
-        const content = await deps.fs.readSmallTextFile(absolute);
-        if (content === null) throw new Error('file cannot be fingerprinted');
-        digest = createHash('sha256').update(content).digest('hex');
-      }
-    } catch (error) {
-      throw new UserFacingError(`Cannot fingerprint tool file ${rel}: ${(error as Error).message}`);
-    }
-    hash.update(rel).update('\0').update(digest).update('\0');
-  }
-  return `sha256:${hash.digest('hex')}`;
 }
 
 async function checkSource(deps: ToolLibrarianDeps, tool: ToolObject): Promise<void> {
@@ -309,11 +200,11 @@ export async function toolSourceChanged(
 
 export async function registerTool(deps: ToolLibrarianDeps, input: RegisterToolInput): Promise<RegisterToolResult> {
   const run = async (): Promise<RegisterToolResult> => {
+    validateSecretInput(input);
     // Имя — стабильный ключ карточки и `tool use <name>`; не путь к исходнику.
-    if (!NAME_RE.test(input.name)) {
+    if (!TOOL_NAME_RE.test(input.name)) {
       throw new UserFacingError(`Invalid tool name "${input.name}": only [a-z0-9-_], starting with a digit/letter`);
     }
-    validateSecretInput(input);
     const relDest = await projectFile(deps, input.scriptPath);
     const current = input.update ? await resolveToolRef(deps, input.update) : undefined;
     if (current && current.name !== input.name) throw new UserFacingError('Updating a tool cannot rename its identity');
@@ -328,7 +219,7 @@ export async function registerTool(deps: ToolLibrarianDeps, input: RegisterToolI
     // Коллизия имени — всегда отказ (даже с --force): name — ключ lookup'а,
     // два активных объекта сделали бы адресное использование неоднозначным.
     const taken = (await deps.store.list({ type: 'tool' })).filter(
-      (o) => LIVE_STATUSES.includes(o.status) && asTool(o).name === input.name && o.id !== current?.id
+      (o) => TOOL_LIVE_STATUSES.includes(o.status) && asTool(o).name === input.name && o.id !== current?.id
     );
     if (taken.length > 0) {
       const list = taken.map((o) => `${o.id} [${o.status}]`).join('; ');
@@ -357,6 +248,14 @@ export async function registerTool(deps: ToolLibrarianDeps, input: RegisterToolI
     if (normalizedCwd !== undefined) extra.cwd = normalizedCwd;
 
     if (current) {
+      const entrypointChanged = current.script_path !== relDest;
+      const clearRunCommand = entrypointChanged && input.runCommand === undefined && current.run_command !== undefined;
+      const warnings: string[] = [];
+      if (clearRunCommand) {
+        warnings.push(
+          `Run command cleared because the entrypoint changed from ${current.script_path} to ${relDest}; pass --run-command to set a new one`
+        );
+      }
       const patch = {
         script_path: relDest,
         language: input.language,
@@ -367,6 +266,7 @@ export async function registerTool(deps: ToolLibrarianDeps, input: RegisterToolI
         ...(input.contractOut !== undefined ? { contract_output: input.contractOut } : {}),
         ...(input.contractEnvironment !== undefined ? { contract_environment: input.contractEnvironment } : {}),
         ...(input.runCommand !== undefined ? { run_command: input.runCommand } : {}),
+        ...(clearRunCommand ? { run_command: undefined } : {}),
         ...(normalizedCwd !== undefined ? { cwd: normalizedCwd } : {}),
         ...(input.notes !== undefined ? { body: input.notes } : {}),
       };
@@ -377,7 +277,7 @@ export async function registerTool(deps: ToolLibrarianDeps, input: RegisterToolI
       const skillPath = join(deps.baseDir, '.opencode', 'skills', asTool(updated).name, 'SKILL.md');
       const exposed = await deps.fs.readSmallTextFile(skillPath);
       let exposedSkillRefreshed: true | undefined;
-      if (exposed !== null && exposed.includes(`generated from tool:${updated.id}`)) {
+      if (exposed !== null && hasOwnGenerationMarker(exposed, updated.id)) {
         await deps.fs.writeFile(skillPath, toolSkillContent(asTool(updated)));
         exposedSkillRefreshed = true;
       }
@@ -390,11 +290,13 @@ export async function registerTool(deps: ToolLibrarianDeps, input: RegisterToolI
         actor: input.createdBy,
         payload: { memory_id: current.id, kind: 'tool.reference.updated' },
       });
+      recordToolCounters(deps.baseDir, { tool_updated: 1 });
       return {
         toolId: current.id,
         scriptPath: relDest,
         similar: similar.filter((s) => s.id !== current.id),
         exposedSkillRefreshed,
+        ...(warnings.length > 0 ? { warnings } : {}),
       };
     }
 
@@ -407,6 +309,8 @@ export async function registerTool(deps: ToolLibrarianDeps, input: RegisterToolI
         index: deps.index,
         // lock не передаём: мы уже внутри deps.lock.withLock (FsMemoryLock не реентерабелен)
         declarations: deps.declarations,
+        fs: deps.fs,
+        baseDir: deps.baseDir,
       },
       {
         type: 'tool',
@@ -441,7 +345,7 @@ export async function listTools(
   return sorted;
 }
 
-type StoreDeps = Omit<ToolLibrarianDeps, 'fs' | 'baseDir'>;
+type StoreDeps = Omit<ToolLibrarianDeps, 'fs' | 'baseDir'> & Partial<Pick<ToolLibrarianDeps, 'fs' | 'baseDir'>>;
 
 export async function useTool(
   deps: ToolLibrarianDeps,
@@ -466,14 +370,33 @@ export async function useTool(
     if (deps.index) {
       await deps.index.indexObject(updated);
     }
+    recordToolCounters(deps.baseDir, { tool_reused: 1 });
     return asTool(updated);
   };
   return deps.lock ? deps.lock.withLock(run) : run();
 }
 
+/** 4.1.1: маркер генерации принадлежит ровно этому id (без совпадения по подстроке с -2 и т.п.). */
+function hasOwnGenerationMarker(content: string, id: string): boolean {
+  const markerLine = `<!-- generated from tool:${id} -->`;
+  return content.split(/\r?\n/).some((line) => line.trim() === markerLine);
+}
+
 /** Детерминированный контент SKILL.md из объекта tool — повторная генерация даёт тот же текст. */
 export function toolSkillContent(tool: ToolObject): string {
   const description = tool.contract_output ?? 'script from Wolf memory';
+  const cwd = tool.cwd ?? '.';
+  const runLine = tool.run_command
+    ? `- Run: \`${tool.run_command}\` (cwd: \`${cwd}\`)`
+    : `- Run: (not set) — invoke \`${tool.script_path}\` directly from \`${cwd}\``;
+  const reviewLine = `- Reviews: check accumulated experience with \`wolf tool find ${tool.name}\` (howto/pitfall notes and complaints) before relying on it.`;
+  const statusWarning =
+    tool.status === 'deprecated'
+      ? [
+          `> **Deprecated**${tool.deprecation_reason ? `: ${tool.deprecation_reason}` : ''}. Prefer an alternative; use only with a conscious decision.`,
+          '',
+        ]
+      : [];
   // 6.5 (аудит opencode v2): frontmatter обязан быть первой строкой файла — маркер
   // генерации идёт после блока, иначе `name`/`description` скилла не парсятся.
   return [
@@ -485,10 +408,16 @@ export function toolSkillContent(tool: ToolObject): string {
     '',
     `# Tool ${tool.name}`,
     '',
+    ...statusWarning,
+    `- Status: ${tool.status}`,
+    `- Tags: ${(tool.tags ?? []).join(', ') || '—'}`,
     `- Input: ${tool.contract_input ?? '—'}`,
     `- Output: ${tool.contract_output ?? '—'}`,
     `- Environment: ${tool.contract_environment ?? '—'}`,
+    runLine,
+    `- Working directory: \`${cwd}\` (relative to the project root)`,
     `- Script: \`${tool.script_path}\` (canonical file; Wolf does not execute it)`,
+    reviewLine,
     '',
     '## Instruction',
     '',
@@ -499,15 +428,37 @@ export function toolSkillContent(tool: ToolObject): string {
 
 export async function exposeTool(
   deps: ToolLibrarianDeps,
-  input: { nameOrId: string; actor?: string }
+  input: { nameOrId: string; actor?: string; allowDeprecated?: boolean }
 ): Promise<{ path: string; content: string }> {
   const tool = await resolveToolRef(deps, input.nameOrId);
-  if (!NAME_RE.test(tool.name)) throw new UserFacingError('Invalid tool name for exposure');
+  if (!TOOL_NAME_RE.test(tool.name)) throw new UserFacingError('Invalid tool name for exposure');
+  if (tool.status === 'deprecated' && !input.allowDeprecated) {
+    const reason = tool.deprecation_reason ? `: ${tool.deprecation_reason}` : '';
+    throw new UserFacingError(
+      `Tool "${tool.name}" is deprecated${reason}. Pass --allow-deprecated to re-expose it explicitly`
+    );
+  }
   await checkSource(deps, tool);
   const relPath = join('.opencode', 'skills', tool.name, 'SKILL.md');
+  const skillPath = join(deps.baseDir, relPath);
+  const existing = await deps.fs.readSmallTextFile(skillPath);
+  if (existing !== null && !hasOwnGenerationMarker(existing, tool.id)) {
+    throw new UserFacingError(
+      `Skill file ${relPath} already exists and is not generated from tool ${tool.id}; refusing to overwrite a user-owned skill`
+    );
+  }
   const content = toolSkillContent(tool);
-  await deps.fs.writeFile(join(deps.baseDir, relPath), content);
+  await deps.fs.writeFile(skillPath, content);
   return { path: relPath, content };
+}
+
+/** 4.1.1: обновить только сгенерированный этим инструментом SKILL.md; пользовательский не трогаем. */
+async function refreshExposedSkill(deps: StoreDeps, tool: ToolObject): Promise<void> {
+  if (!deps.fs || !deps.baseDir) return;
+  const skillPath = join(deps.baseDir, '.opencode', 'skills', tool.name, 'SKILL.md');
+  const existing = await deps.fs.readSmallTextFile(skillPath);
+  if (existing === null || !hasOwnGenerationMarker(existing, tool.id)) return;
+  await deps.fs.writeFile(skillPath, toolSkillContent(tool));
 }
 
 export async function deprecateTool(
@@ -517,6 +468,7 @@ export async function deprecateTool(
   if (!input.reason || input.reason.trim() === '') {
     throw new UserFacingError('Deprecation reason is required (--reason)');
   }
+  assertNoSecret('deprecation_reason', input.reason);
   const tool = await resolveToolRef(deps, input.nameOrId);
   const { index, ...transitionDeps } = deps;
   // F-06: причина сохраняется до/вместе с переходом, не отдельным неиндексированным шагом.
@@ -525,6 +477,7 @@ export async function deprecateTool(
   const final = await deps.store.get(tool.id);
   if (!final) throw new Error(`Tool object disappeared: ${tool.id}`);
   if (index) await index.indexObject(final);
+  await refreshExposedSkill(deps, asTool(final));
   return asTool(final);
 }
 
@@ -535,6 +488,7 @@ export async function reviveTool(deps: StoreDeps, input: { nameOrId: string; act
   const final = await deps.store.get(tool.id);
   if (!final) throw new Error(`Tool object disappeared: ${tool.id}`);
   if (index) await index.indexObject(final);
+  await refreshExposedSkill(deps, asTool(final));
   return asTool(final);
 }
 
@@ -553,6 +507,138 @@ function isLegacyToolProjection(object: MemoryObject): boolean {
   const tool = object as Partial<ToolObject>;
   return !(typeof tool.name === 'string' && typeof tool.script_path === 'string' && typeof tool.language === 'string');
 }
+
+/** Служебные слова, которые не считаются значимыми при постепенном ослаблении поиска. */
+const FIND_STOP_WORDS = new Set([
+  'и',
+  'в',
+  'во',
+  'не',
+  'что',
+  'он',
+  'на',
+  'я',
+  'с',
+  'со',
+  'как',
+  'а',
+  'то',
+  'все',
+  'она',
+  'так',
+  'его',
+  'но',
+  'да',
+  'ты',
+  'к',
+  'у',
+  'же',
+  'вы',
+  'за',
+  'бы',
+  'по',
+  'только',
+  'ее',
+  'мне',
+  'было',
+  'вот',
+  'от',
+  'меня',
+  'еще',
+  'нет',
+  'о',
+  'из',
+  'ему',
+  'теперь',
+  'когда',
+  'даже',
+  'ну',
+  'вдруг',
+  'ли',
+  'если',
+  'уже',
+  'или',
+  'ни',
+  'быть',
+  'был',
+  'него',
+  'до',
+  'вас',
+  'нибудь',
+  'опять',
+  'уж',
+  'вам',
+  'ведь',
+  'там',
+  'потом',
+  'себя',
+  'ничего',
+  'ей',
+  'может',
+  'они',
+  'тут',
+  'где',
+  'есть',
+  'надо',
+  'ней',
+  'для',
+  'мы',
+  'тебя',
+  'их',
+  'чем',
+  'была',
+  'сам',
+  'чтоб',
+  'без',
+  'будто',
+  'чего',
+  'раз',
+  'тоже',
+  'себе',
+  'под',
+  'будет',
+  'ж',
+  'тогда',
+  'кто',
+  'этот',
+  'того',
+  'потому',
+  'этого',
+  'какой',
+  'совсем',
+  'ним',
+  'здесь',
+  'нужно',
+  'можно',
+  'the',
+  'a',
+  'an',
+  'and',
+  'or',
+  'to',
+  'of',
+  'in',
+  'on',
+  'for',
+  'with',
+  'from',
+  'by',
+  'is',
+  'are',
+  'be',
+  'how',
+  'what',
+  'which',
+  'can',
+  'could',
+  'should',
+  'into',
+  'this',
+  'that',
+  'it',
+  'as',
+  'at',
+]);
 
 /**
  * 4.1.0 (REQ-03/REQ-04/REQ-05/REQ-08, design §Алгоритм выбора):
@@ -574,29 +660,68 @@ export async function findTools(deps: ToolLibrarianDeps, input: FindToolsInput):
     return true;
   };
 
-  type Candidate = { id: string; projected?: MemoryObject; score: number; rawRank?: number };
+  type Candidate = {
+    id: string;
+    projected?: MemoryObject;
+    score: number;
+    rawRank?: number;
+    stage: number;
+  };
   const candidates: Candidate[] = [];
   const seen = new Set<string>();
-  const direct = await index.search(query, {
-    type: 'tool',
-    includeSuperseded: true,
-    ...(tag ? { tags: [tag] } : {}),
-  });
-  for (const result of direct) {
-    const id = result.object.id;
-    if (seen.has(id) || !matchesFilters(result.object)) continue;
-    seen.add(id);
-    candidates.push({ id, projected: result.object, score: result.score, rawRank: result.rawRank });
-    if (candidates.length >= bufferLimit) break;
-  }
 
-  if (candidates.length < bufferLimit) {
-    const linkedIds = await index.linkedSignalTargets(query, {
-      originTypes: ['note', 'complaint'],
-      edgeTypes: ['related_to', 'links_to', 'complain'],
-      facets: ['howto', 'pitfall'],
-      targetType: 'tool',
+  const searchDirect = async (queryText: string, stage: number): Promise<void> => {
+    const results = await index.search(queryText, {
+      type: 'tool',
+      includeSuperseded: true,
+      ...(tag ? { tags: [tag] } : {}),
     });
+    for (const result of results) {
+      const id = result.object.id;
+      if (seen.has(id) || !matchesFilters(result.object)) continue;
+      seen.add(id);
+      candidates.push({
+        id,
+        projected: result.object,
+        score: result.score,
+        rawRank: result.rawRank,
+        stage,
+      });
+      if (candidates.length >= bufferLimit) break;
+    }
+  };
+
+  // 1-2. Точное/полнотекстовое совпадение: прежний строгий FTS-запрос.
+  await searchDirect(query, 0);
+
+  // 3. Частичное совпадение значимых слов: OR по словам без служебных, bm25 ранжирует.
+  const rawTokens = query
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+  const significant = [...new Set(rawTokens.filter((token) => token.length >= 3 && !FIND_STOP_WORDS.has(token)))];
+  const relaxed = significant.join(' OR ');
+  const needsRelaxed =
+    significant.length > 0 &&
+    (rawTokens.length > 1 || significant.length !== rawTokens.length || relaxed !== rawTokens.join(' '));
+  if (candidates.length < bufferLimit && needsRelaxed) await searchDirect(relaxed, 1);
+
+  // 4. Связанные ресурсы/отзывы/жалобы: строгий запрос, затем ослабленный.
+  if (candidates.length < bufferLimit) {
+    const linkedOptions = {
+      originTypes: ['note', 'complaint'] as const,
+      edgeTypes: ['related_to', 'links_to', 'complain'] as const,
+      facets: ['howto', 'pitfall'] as const,
+      targetType: 'tool',
+    };
+    const linkedIds: string[] = [];
+    const addLinked = async (queryText: string): Promise<void> => {
+      for (const id of await index.linkedSignalTargets(queryText, linkedOptions)) {
+        if (!linkedIds.includes(id)) linkedIds.push(id);
+      }
+    };
+    await addLinked(query);
+    if (needsRelaxed) await addLinked(relaxed);
     const freshLinked = linkedIds.filter((id) => !seen.has(id));
     if (freshLinked.length > 0) {
       const cards = await index.getByIds(freshLinked);
@@ -604,7 +729,7 @@ export async function findTools(deps: ToolLibrarianDeps, input: FindToolsInput):
         const object = cards.get(id) ?? null;
         if (!object || object.type !== 'tool' || !matchesFilters(object)) continue;
         seen.add(id);
-        candidates.push({ id, projected: object, score: Number.NEGATIVE_INFINITY });
+        candidates.push({ id, projected: object, score: Number.NEGATIVE_INFINITY, stage: 2 });
         if (candidates.length >= bufferLimit) break;
       }
     }
@@ -620,13 +745,40 @@ export async function findTools(deps: ToolLibrarianDeps, input: FindToolsInput):
     return legacyCards.get(id) ?? null;
   };
 
-  const resolved: Array<{ id: string; card: ToolObject; score: number; rawRank?: number }> = [];
+  const queryLower = query.toLowerCase();
+  const isExactMatch = (tool: ToolObject): boolean => {
+    if ((tool.name ?? '').toLowerCase() === queryLower) return true;
+    if ((tool.script_path ?? '').toLowerCase() === queryLower) return true;
+    if ((tool.tags ?? []).some((tagValue) => tagValue.toLowerCase() === queryLower)) return true;
+    return (tool.related?.files ?? []).some((file) => {
+      const lower = file.toLowerCase();
+      return lower === queryLower || lower.split('/').pop() === queryLower;
+    });
+  };
+
+  const resolved: Array<{
+    id: string;
+    card: ToolObject;
+    score: number;
+    rawRank?: number;
+    stage: number;
+    exact: boolean;
+  }> = [];
   for (const candidate of candidates) {
     const card = await ensureToolCard(candidate.id, candidate.projected);
     if (!card || !matchesFilters(card)) continue;
-    resolved.push({ id: candidate.id, card, score: candidate.score, rawRank: candidate.rawRank });
+    resolved.push({
+      id: candidate.id,
+      card,
+      score: candidate.score,
+      rawRank: candidate.rawRank,
+      stage: candidate.stage,
+      exact: isExactMatch(card),
+    });
   }
   resolved.sort((a, b) => {
+    if (a.exact !== b.exact) return a.exact ? -1 : 1;
+    if (a.stage !== b.stage) return a.stage - b.stage;
     const aRank = a.rawRank;
     const bRank = b.rawRank;
     if (aRank !== undefined && bRank !== undefined && aRank !== bRank) return aRank - bRank;
@@ -636,7 +788,16 @@ export async function findTools(deps: ToolLibrarianDeps, input: FindToolsInput):
     return (a.card.name ?? '').localeCompare(b.card.name ?? '');
   });
   const final = resolved.slice(0, limit);
-  if (final.length === 0) return [];
+  const recordSearch = (hits: number): void => {
+    recordToolCounters(deps.baseDir, {
+      tool_searches: 1,
+      ...(hits > 0 ? { tool_search_hits: 1 } : { tool_search_misses: 1 }),
+    });
+  };
+  if (final.length === 0) {
+    recordSearch(0);
+    return [];
+  }
 
   // Только финальные ≤limit: перечитываем проекции из индекса, дрейф, отзывы/жалобы, Wiki.
   const finalIds = final.map((entry) => entry.id);
@@ -674,5 +835,6 @@ export async function findTools(deps: ToolLibrarianDeps, input: FindToolsInput):
       wiki,
     });
   }
+  recordSearch(results.length);
   return results;
 }

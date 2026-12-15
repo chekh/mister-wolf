@@ -29,7 +29,9 @@ first.
    [--contract-env ...] [--notes ...]`. Significant supporting files use repeated `--resource`.
 2. **Find.** Before repeatable work and before writing a new script, search the library with
    `wolf tool find <query>` (filters `--tag`, `--status`, `--include-deprecated`, `--limit`)
-   and `wolf tool list`. By default `find` shows active and legacy `candidate` cards;
+   and `wolf tool list`. Natural-language queries are supported: `find` relaxes from exact
+   names/paths/tags and strict full-text match to significant words, related files and linked
+   reviews/complaints. By default `find` shows active and legacy `candidate` cards;
    `deprecated` and `archived` are hidden until requested explicitly. Do not search the whole
    catalog for every command. Check applicability, versions of significant files, cwd,
    resources and rights; a change in unrelated files does not void all evidence. Read the
@@ -49,13 +51,17 @@ first.
    tool status automatically.
 4. **Update, deprecate, revive.** Modify the script in place and refresh the same card with
    `wolf tool register <path> ... --update <name-or-id>`: the ID, status and usage counter
-   survive. Deprecate only by explicit decision with a reason: `wolf tool deprecate
+   survive. If the entrypoint path changes and `--run-command` is omitted, the stale command
+   is cleared with a warning; pass the new command explicitly when one is needed. Deprecate
+   only by explicit decision with a reason: `wolf tool deprecate
    <name-or-id> --reason "<text>"`; the card and reason stay in memory and are never deleted,
    and `wolf tool find` hides them by default until `--include-deprecated` or an explicit
    `--status`. `wolf tool revive <name-or-id>` returns a tool to `active`. `wolf tool expose
    <name-or-id>` generates `SKILL.md` after checking `source_digest`; it never executes the
-   script. A read-only steward only recommends these actions; the lead or another authorized
-   executor applies them.
+   script, never overwrites a user-owned skill or another card's generated skill, and requires
+   `--allow-deprecated` for a deprecated tool. A generated skill of a deprecated tool carries
+   a visible deprecation warning (deprecate/revive refresh it). A read-only steward only
+   recommends these actions; the lead or another authorized executor applies them.
 
 ## What to save
 

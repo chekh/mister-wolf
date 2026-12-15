@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, rmSync } from 'fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { buildMcpServer } from '../../../src/adapters/mcp/mcp-server.js';
@@ -295,6 +295,10 @@ describe('buildMcpServer', () => {
         >;
       }
     )._registeredTools;
+    if (type === 'tool') {
+      mkdirSync(join(dir, '.wolf', 'tools'), { recursive: true });
+      writeFileSync(join(dir, '.wolf', 'tools', 'n.sh'), '#!/bin/sh\n', 'utf-8');
+    }
     const parsed = MemoryAddInputSchema.parse({
       type,
       title: `C4 ${type}`,

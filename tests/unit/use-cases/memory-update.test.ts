@@ -9,6 +9,7 @@ import { createCliContainer } from '../../../src/bootstrap/container.js';
 import { MarkdownMemoryStore } from '../../../src/adapters/fs/markdown-memory-store.js';
 import { JsonlEventLog } from '../../../src/adapters/fs/jsonl-event-log.js';
 import { eventsPath } from '../../../src/adapters/fs/project-paths.js';
+import { addMemoryObject } from '../../../src/app/use-cases/add-memory-object.js';
 
 // wolf update (complaint-v2 §7.2, Q5): whitelist-режим — диспетчер меняет
 // только поля триажа (set: triage/resolution; inc: dispatch_ages/corroborations),
@@ -135,6 +136,23 @@ describe('wolf update (complaint-v2 whitelist)', () => {
 
   it('неизвестный id — ошибка', async () => {
     await expect(run(['mem_nope', '--set', 'triage=x'])).rejects.toThrow(/not found/i);
+  });
+
+  it('tool --tags нормализует теги и отклоняет секретоподобные (4.1.1)', async () => {
+    writeFileSync(join(dir, 'tool.py'), 'print(1)\n');
+    const { object } = await addMemoryObject(
+      { ...createCliContainer(dir), baseDir: dir },
+      {
+        type: 'tool',
+        title: 'Tool: tagged',
+        createdBy: 'user:test',
+        extra: { name: 'tagged', script_path: 'tool.py', language: 'python' },
+      }
+    );
+    await run([object.id, '--tags', 'Foo,FOO,Bar']);
+    const card = (await new MarkdownMemoryStore(dir).get(object.id)) as unknown as { tags?: string[] };
+    expect(card.tags).toEqual(['foo', 'bar']);
+    await expect(run([object.id, '--tags', 'token=abc123'])).rejects.toThrow(/secret-like/);
   });
 });
 

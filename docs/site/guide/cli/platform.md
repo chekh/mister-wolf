@@ -77,7 +77,7 @@ Commands: `find`, `register`, `add` (synonym for `register`), `list`, `use`, `ex
 
 ### wolf tool find
 
-Search reusable tools by query (names, contracts, paths, tags, notes and linked reviews). Prints metadata only and never executes scripts. Returns at most five results (default 5).
+Search reusable tools by query (names, contracts, paths, tags, notes, related files and linked reviews). Natural-language queries relax progressively: exact name/path/tag, strict full-text match, significant words ranked by relevance, then related reviews/complaints. Prints metadata only and never executes scripts. Returns at most five results (default 5).
 
 ```text
 Usage: wolf tool find [options] <query>
@@ -128,6 +128,8 @@ Options:
 wolf tool register scripts/check.sh --name check --language bash --tags checks --run-command "bash scripts/check.sh" --cwd . --contract-in "none" --contract-out "exit 0/1"
 ```
 
+On `--update`, if the entrypoint path changes and `--run-command` is omitted, the stale run command is cleared with a warning; pass the new command explicitly when needed.
+
 ### wolf tool add
 
 Synonym for `wolf tool register`.
@@ -166,7 +168,7 @@ wolf tool use check
 
 ### wolf tool expose
 
-(Re)generate `.opencode/skills/<name>/SKILL.md` from the tool object (idempotent). The file starts with its YAML frontmatter; the `<!-- generated from tool:… -->` marker follows right after it. Verifies `source_digest` and refuses with a hint to `wolf tool register --update <name>` on drift; never executes the script.
+(Re)generate `.opencode/skills/<name>/SKILL.md` from the tool object (idempotent). The file starts with its YAML frontmatter; the `<!-- generated from tool:… -->` marker follows right after it. Verifies `source_digest` and refuses with a hint to `wolf tool register --update <name>` on drift; never executes the script. Refuses to overwrite a user-owned skill or a skill generated from another card. A deprecated tool requires `--allow-deprecated` and its generated skill carries a visible deprecation warning (deprecate and revive refresh the generated file).
 
 ```text
 Usage: wolf tool expose [options] <name-or-id>
@@ -174,9 +176,13 @@ Usage: wolf tool expose [options] <name-or-id>
 
 Arguments: `name-or-id` — tool name or id.
 
+Options:
+
+- `--allow-deprecated` — explicitly allow re-exposing a deprecated tool (with a visible warning)
+
 ### wolf tool deprecate
 
-Deprecate a tool (requires reason). The card and reason stay in memory; `wolf tool find` hides deprecated tools by default.
+Deprecate a tool (requires reason; secret-like reasons are rejected). The card and reason stay in memory; `wolf tool find` hides deprecated tools by default, and an already generated `SKILL.md` is refreshed with a visible deprecation warning.
 
 ```text
 Usage: wolf tool deprecate [options] <name-or-id>

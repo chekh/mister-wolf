@@ -22,6 +22,7 @@ import { eventsPath } from '../../../src/adapters/fs/project-paths.js';
 import { SQLiteSearchIndex } from '../../../src/adapters/sqlite/sqlite-search-index.js';
 import { WikiIndex } from '../../../src/adapters/sqlite/wiki-index.js';
 import { learningSignalRevision } from '../../../src/domain/learning-signals.js';
+import { readCallMetrics } from '../../../src/adapters/sqlite/call-metrics.js';
 import { UserFacingError } from '../../../src/domain/errors.js';
 import type { FileSystem } from '../../../src/ports/file-system.port.js';
 
@@ -106,6 +107,7 @@ describe('findTools (4.1.0 REQ-03/04/05/08, NFR-02/03)', () => {
       expect(results.map((r) => r.tool.id)).toContain(toolId);
     }
     expect(existsSync(join(dir, 'should-not-exist'))).toBe(false);
+    expect(await findTools(deps, { query: 'zzz-no-such-word' })).toEqual([]);
   });
 
   it('returns ≤limit (default 5), includes relevant tool and full card fields', async () => {
@@ -323,5 +325,80 @@ describe('findTools (4.1.0 REQ-03/04/05/08, NFR-02/03)', () => {
     await index.indexObject((await store.get(better))!);
     const results = await findTools(deps, { query: 'rankterm' });
     expect(results[0]?.tool.id).toBe(better);
+  });
+  it('natural language query finds by significant words and related resource path (4.1.1)', async () => {
+    writeFileSync(join(dir, 'scripts', 'unique_extra_resource.py'), 'print("resource")\n');
+    const id = await register('mt5-report', {
+      contractOut: 'Разбор отчёта тестера MT5 и извлечение сделок',
+      resourcePaths: ['scripts/unique_extra_resource.py'],
+    });
+    const natural = await findTools(deps, { query: 'чем можно разобрать отчёт тестера MT5 и извлечь сделки' });
+    expect(natural[0]?.tool.id).toBe(id);
+    const byResource = await findTools(deps, { query: 'уникальное имя unique_extra_resource.py' });
+    expect(byResource.map((r) => r.tool.id)).toContain(id);
+  });
+
+  it('tool Wiki revision covers source/path/contracts but ignores usage counters (4.1.1)', async () => {
+    const id = await register('revtool', { contractOut: 'revmarker' });
+    const card = (await store.get(id)) as ToolObject;
+    const initial = learningSignalRevision(card);
+    const used = await useTool(deps, { nameOrId: id, actor: 'user:test' });
+    expect(learningSignalRevision(used)).toBe(initial);
+
+    writeFileSync(join(dir, 'scripts/revtool.py'), 'print("changed")\n');
+    await registerTool(deps, {
+      scriptPath: 'scripts/revtool.py',
+      name: 'revtool',
+      language: 'python',
+      contractOut: 'revmarker',
+      update: id,
+      createdBy: 'user:test',
+    });
+    const afterSource = (await store.get(id)) as ToolObject;
+    expect(learningSignalRevision(afterSource)).not.toBe(initial);
+
+    await registerTool(deps, {
+      scriptPath: 'scripts/revtool.py',
+      name: 'revtool',
+      language: 'python',
+      contractOut: 'changed contract output',
+      update: id,
+      createdBy: 'user:test',
+    });
+    const afterContract = (await store.get(id)) as ToolObject;
+    expect(learningSignalRevision(afterContract)).not.toBe(learningSignalRevision(afterSource));
+  });
+  it('records aggregated tool counters when analytics.collect is enabled (4.1.1)', async () => {
+    mkdirSync(join(dir, '.wolf'), { recursive: true });
+    writeFileSync(join(dir, '.wolf', 'config.yaml'), 'analytics:\n  collect: true\n');
+    const id = await register('counter-tool', { contractOut: 'countermarker' });
+    writeFileSync(join(dir, 'scripts', 'add-counter.py'), 'print("add")\n');
+    await addMemoryObject(deps, {
+      type: 'tool',
+      title: 'Tool: add-counter',
+      createdBy: 'user:test',
+      extra: { name: 'add-counter', script_path: 'scripts/add-counter.py', language: 'python' },
+    });
+    await findTools(deps, { query: 'countermarker' });
+    await findTools(deps, { query: 'nomatchcounter' });
+    await useTool(deps, { nameOrId: id, actor: 'user:test' });
+    await registerTool(deps, {
+      scriptPath: 'scripts/counter-tool.py',
+      name: 'counter-tool',
+      language: 'python',
+      update: id,
+      createdBy: 'user:test',
+    });
+    const report = readCallMetrics(dir);
+    expect(report.tool_counters).toMatchObject({
+      tool_created: 2,
+      tool_updated: 1,
+      tool_reused: 1,
+      tool_searches: 2,
+      tool_search_hits: 1,
+      tool_search_misses: 1,
+    });
+    expect(report.tool_rates.search_hit_rate_pct).toBe(50);
+    expect(report.tool_rates.reuse_rate_pct).toBeCloseTo(((1 + 1) / 4) * 100, 1);
   });
 });

@@ -17,6 +17,7 @@ import { createCliContainer } from '../../../bootstrap/container.js';
 import { resolveCreatedBy } from '../../../domain/actor.js';
 import { UserFacingError } from '../../../domain/errors.js';
 import { readSignals } from '../../../adapters/fs/session-metrics-log.js';
+import { readCallMetrics } from '../../sqlite/call-metrics.js';
 
 function briefLine(text: string | undefined, max = 80): string {
   const collapsed = (text ?? '').replace(/\s+/g, ' ').trim();
@@ -152,6 +153,7 @@ function buildRegisterSubcommand(parent: Command, name: 'register' | 'add'): voi
         if (result.exposedSkillRefreshed) {
           console.log(`Exposed skill refreshed: ${join('.opencode', 'skills', options.name, 'SKILL.md')}`);
         }
+        for (const warning of result.warnings ?? []) console.warn(`Warning: ${warning}`);
       }
     );
 }
@@ -264,11 +266,12 @@ export function memoryToolCommand(): Command {
   cmd
     .command('expose <name-or-id>')
     .description('(Re)generate .opencode/skills/<name>/SKILL.md from tool object (idempotent)')
-    .action(async (nameOrId: string) => {
+    .option('--allow-deprecated', 'Explicitly allow re-exposing a deprecated tool (with a visible warning)', false)
+    .action(async (nameOrId: string, options: { allowDeprecated?: boolean }) => {
       const { store, log, clock, idGen, index, lock, declarations, fs } = createCliContainer(process.cwd());
       const result = await exposeTool(
         { store, log, clock, idGen, index, lock, declarations, fs, baseDir: process.cwd() },
-        { nameOrId }
+        { nameOrId, allowDeprecated: options.allowDeprecated }
       );
       console.log(`Exposed skill: ${result.path}`);
     });
@@ -278,9 +281,9 @@ export function memoryToolCommand(): Command {
     .description('Deprecate a tool (requires reason)')
     .requiredOption('--reason <text>', 'Deprecation reason')
     .action(async (nameOrId: string, options: { reason: string }) => {
-      const { store, log, clock, idGen, index, lock, declarations } = createCliContainer(process.cwd());
+      const { store, log, clock, idGen, index, lock, declarations, fs } = createCliContainer(process.cwd());
       const tool = await deprecateTool(
-        { store, log, clock, idGen, index, lock, declarations },
+        { store, log, clock, idGen, index, lock, declarations, fs, baseDir: process.cwd() },
         { nameOrId, reason: options.reason, actor: resolveCreatedBy(undefined) }
       );
       console.log(`Deprecated tool ${tool.name}: ${tool.id}`);
@@ -290,9 +293,9 @@ export function memoryToolCommand(): Command {
     .command('revive <name-or-id>')
     .description('Revive a deprecated tool (deprecated → active)')
     .action(async (nameOrId: string) => {
-      const { store, log, clock, idGen, index, lock, declarations } = createCliContainer(process.cwd());
+      const { store, log, clock, idGen, index, lock, declarations, fs } = createCliContainer(process.cwd());
       const tool = await reviveTool(
-        { store, log, clock, idGen, index, lock, declarations },
+        { store, log, clock, idGen, index, lock, declarations, fs, baseDir: process.cwd() },
         { nameOrId, actor: resolveCreatedBy(undefined) }
       );
       console.log(`Revived tool ${tool.name}: ${tool.id}`);
@@ -330,6 +333,16 @@ export function memoryToolCommand(): Command {
           console.log('  savings estimate: not computed (overall median = 0)');
         }
       }
+      const metrics = readCallMetrics(process.cwd());
+      const c = metrics.tool_counters;
+      const pct = (value: number | null): string => (value === null ? 'n/a' : `${value.toFixed(1)}%`);
+      console.log('');
+      console.log(
+        `library counters (analytics.collect: ${metrics.collecting ? 'on' : 'off'}): searches=${c.tool_searches} hits=${c.tool_search_hits} misses=${c.tool_search_misses} reused=${c.tool_reused} updated=${c.tool_updated} created=${c.tool_created}`
+      );
+      console.log(
+        `search_hit_rate: ${pct(metrics.tool_rates.search_hit_rate_pct)}; reuse_rate: ${pct(metrics.tool_rates.reuse_rate_pct)}`
+      );
     });
 
   return cmd;

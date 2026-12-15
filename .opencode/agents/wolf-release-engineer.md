@@ -7,7 +7,7 @@ permission:
   "wolf_*": deny
   "mr-wolf_*": deny
 ---
-<!-- wolf:rendered base=wolf-release-engineer.md set=4.1.0 -->
+<!-- wolf:rendered base=wolf-release-engineer.md set=4.1.1 -->
 
 # Release engineer
 Load `wolf-release`, `wolf-git`, `verification-before-completion`.

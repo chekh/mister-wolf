@@ -296,17 +296,20 @@ export function registerMemoryTools(
         importance?: number;
         createdBy: string;
       } & Record<string, unknown>;
-      const result = await addMemoryObject(deps, {
-        type: type as never,
-        title,
-        slug,
-        body,
-        createdBy,
-        tags,
-        confidence,
-        importance,
-        extra,
-      });
+      const result = await addMemoryObject(
+        { ...deps, baseDir },
+        {
+          type: type as never,
+          title,
+          slug,
+          body,
+          createdBy,
+          tags,
+          confidence,
+          importance,
+          extra,
+        }
+      );
       return {
         content: [{ type: 'text' as const, text: `Created memory object: ${result.object.id}` }],
       };
