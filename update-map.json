@@ -1,11 +1,11 @@
 {
-  "version": "4.0.2",
-  "prev": "4.0.1",
+  "version": "4.0.3",
+  "prev": "4.0.2",
   "files": [
     {
       "path": "base/agents/mr-wolf.md",
       "kind": "agent",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/agents/wolf-architect.md",
@@ -105,7 +105,7 @@
     {
       "path": "base/skills/using-skills/references/artifact-refinement.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/using-skills/references/context-and-memory.md",
@@ -115,7 +115,7 @@
     {
       "path": "base/skills/using-skills/references/contracts.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/using-skills/references/division-of-labor.md",
@@ -125,7 +125,7 @@
     {
       "path": "base/skills/using-skills/references/project-rules.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/using-skills/references/project-tools.md",
@@ -145,7 +145,7 @@
     {
       "path": "base/skills/using-skills/references/routes-execution.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/using-skills/references/routes-intent.md",
@@ -160,12 +160,12 @@
     {
       "path": "base/skills/using-skills/references/routes-state.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/using-skills/SKILL.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/verification-before-completion/SKILL.md",
@@ -175,12 +175,12 @@
     {
       "path": "base/skills/wolf-agent-language/SKILL.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/wolf-brainstorm/SKILL.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/wolf-code-craft/SKILL.md",
@@ -205,7 +205,7 @@
     {
       "path": "base/skills/wolf-debug/SKILL.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/wolf-design/SKILL.md",
@@ -230,7 +230,7 @@
     {
       "path": "base/skills/wolf-execute/SKILL.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/wolf-explain/SKILL.md",
@@ -275,12 +275,12 @@
     {
       "path": "base/skills/wolf-knowledge-contribute/SKILL.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/wolf-knowledge-retrieve/SKILL.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/wolf-learning-cycle/SKILL.md",

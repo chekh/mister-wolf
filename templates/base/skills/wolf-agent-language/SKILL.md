@@ -52,9 +52,10 @@ DONE means readiness for review; ACCEPTED comes from the designated acceptance o
 `UPDATE <id>@vN: CHANGE / AFFECTS / EFFECTIVE_REV` — a change for dependent tasks;
 not permission to change accepted requirements.
 
-When investigation yields a reusable finding, follow `wolf-knowledge-contribute`
-and append optional `knowledge_delta` JSON to RESULT. The lead handles writes
-after acceptance. Omit it for routine work or no new evidence.
+When TASK assigns `wolf-knowledge-contribute`, append `knowledge_delta` JSON to
+RESULT, using `contributions: []` if there is no supported contribution. On
+other ordinary TASKs, include it if the work yields a reusable finding. The
+lead checks the evidence and handles Wiki writes after acceptance.
 
 ## Evidence and remarks
 

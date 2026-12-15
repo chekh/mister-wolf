@@ -1,4 +1,4 @@
-<!-- wolf:rendered base=contracts.md set=3.6.0 -->
+<!-- wolf:rendered base=contracts.md set=4.0.2 -->
 # Mandate and evidence
 
 The lead loads this before composing a TASK; the executor gets the applicable norms in the mandate.
@@ -27,6 +27,19 @@ The core is mandatory for any mandate; each item is a verifiable prescription, n
 - Expected RESULT — the report form for the role, with allowed statuses and verdicts.
 
 Core invariants: no applicable core field may be omitted; an unknown mandatory input is requested explicitly (`NEEDS_CONTEXT`), never stubbed. Omitting an inapplicable profile field is not a mandate defect. ACTIVE_CONSTRAINTS and DECISIONS[] are passed when in force: their absence states that none apply, not a missing field.
+
+For work that changes or independently verifies behavior, use the existing TASK
+inputs, AC and verification to hand off the [example](artifact-refinement.md).
+Include its scenario or stable reference, concrete input, expected output,
+baseline revision, the check and its boundary case. State any missing baseline
+observation. Assign `wolf-execute` for implementation and `wolf-test` for replay.
+The executor uses the assigned example before editing or independently checks it
+on the submitted revision. RESULT includes expected and actual output, revision,
+checks and limits. L0 compares these against the same example at acceptance and
+uses that evidence also when working directly. This uses the existing TASK and
+RESULT fields.
+
+When a TASK depends on project knowledge, L0 includes permitted Wiki references and primary revisions in inputs. Use `wolf-knowledge-retrieve` for missing context. When the mandate can yield a reusable finding or check a Wiki claim, assign `wolf-knowledge-contribute` in TASK. The ordinary RESULT then includes a `knowledge_delta` JSON object, with `contributions: []` when there is no supported contribution. Other ordinary RESULTs may include a delta when they encounter a reusable finding. Preserve required role fields and independent review boundaries. L1 returns evidence and proposals only. L0 validates proposals and checks its own accepted evidence for useful contributions regardless of the executor's delta. Use the [Wiki loop](routes-state.md#project-wiki) for publication and follow-up.
 
 ### Task profiles
 

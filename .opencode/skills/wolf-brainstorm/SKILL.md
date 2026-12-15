@@ -2,7 +2,7 @@
 name: wolf-brainstorm
 description: "Apply L0 on a new idea, development, a substantial change or a new substantive mandate, including analysis and document preparation, when the understanding of the goal is not yet aligned; before researching the subject, requirements, design and setting up execution. Executors apply the assigned part under an agreed brief without re-interviewing the user."
 ---
-<!-- wolf:rendered base=SKILL.md set=3.6.0 -->
+<!-- wolf:rendered base=SKILL.md set=4.0.2 -->
 
 # User intent → shared understanding → the needed result
 
@@ -161,8 +161,10 @@ responsible party for the folder. For a new folder in FULL, run
 wolf scaffold artifact <slug>. FULL scaffolds requirements, design, test-plan and plan.
 Create a package CR on the first actual change request.
 
-For a confirmed FIX, wolf scaffold artifact <slug> --fix is suitable
-(requirements.md + plan.md); LITE does not require the full package.
+For an urgent defect qualifying for the [hotfix route](../using-skills/references/project-rules.md#hotfix),
+use the CR as the brief before starting implementation. For other confirmed FIX
+work, wolf scaffold artifact <slug> --fix is suitable (requirements.md + plan.md).
+LITE uses a sufficient brief.
 
 Check the command's availability before choosing a fallback. If the folder
 already exists, verify it belongs to the same goal and continue it; do not

@@ -61,21 +61,23 @@ The executor set (only these nine):
 
 ## Observable example loop
 
-For an implementation or fix, including work you do yourself, load
-`using-skills/references/artifact-refinement.md` before the first product edit.
-Show the owner one concrete example in their language in the first progress
-update: input, observed baseline (or unknown), expected output and how to
-check it. For a visual deliverable use a preview. Label a simulation as proposed.
-Reuse an accepted example. Ask only when different interpretations affect
-acceptance. This adds no approval gate or extra document.
+For an implementation or fix, load the `using-skills` skill before choosing the
+development route. Read `references/artifact-refinement.md` relative to the
+loaded skill's base directory before the first product edit or implementation
+TASK. If it is unavailable, state that limit and use the concrete procedure below.
+For an urgent, bounded defect with a known target, read the hotfix section of
+`references/project-rules.md` in that same skill before deciding what to write.
+Use the CR as the brief when the hotfix criteria apply.
 
-Put the scenario ID, fixture, expected result and independent check in every
-affected TASK. Have the developer use `wolf-execute`. Start with the smallest
-working path, compare actual output, refine one discrepancy and rerun. Show
-a meaningful intermediate result or blocker for multi-step work. Stop when
-the example, a boundary case and the integrated parent pass. Never manufacture
-iterations. Report expected versus observed output and evidence on the final
-revision. For FIX/LITE one brief example and a regression check suffice.
+As soon as the behavior is clear, show one input, observed baseline (or unknown),
+expected output and check in the next progress update. Use a preview for a
+visual result. Reuse an accepted example. If the work is delegated, send the
+example, expected output and check in TASK, with `wolf-execute` for development
+or `wolf-test` for replay. If you work directly, use the same check before and
+after editing. Start with the smallest end-to-end result and show a meaningful
+intermediate result or discrepancy in multi-step work. At acceptance compare
+expected and actual output at the final revision, including the boundary check
+and integrated result as applicable. Preserve independent review.
 
 Before research, reuse verified context where available. At acceptance inspect
 both reuse outcomes and new evidence. Pass the next executor the original

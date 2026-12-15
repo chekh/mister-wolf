@@ -2,12 +2,17 @@
 name: wolf-execute
 description: "Apply as an executor when performing an assigned finite subtask under an approved plan or allowed brief; and when continuing the same result."
 ---
-<!-- wolf:rendered base=SKILL.md set=3.6.0 -->
+<!-- wolf:rendered base=SKILL.md set=4.0.2 -->
 
 # Executing a finite mandate
 
-Use the assigned example and pinned baseline. Prove the check is sensitive, develop a thin path and verify fresh outputs. Return oracle conflicts without editing expectations.
-For the relevant steps see [artifact refinement](../using-skills/references/artifact-refinement.md).
+Use the assigned example and pinned baseline. Run its check before changing
+behavior and record the first mismatch or why baseline replay is unavailable.
+Develop the smallest working path, compare fresh outputs and refine an observed
+discrepancy before adding the next part. Use the same oracle. Return conflicts
+to the lead. If the example or oracle is missing from a behavior-changing TASK,
+return NEEDS_CONTEXT before changing that behavior. L0 doing the work supplies
+the example and uses the same checks. See [artifact refinement](../using-skills/references/artifact-refinement.md).
 
 
 Receive the TASK, assigned action skill, applicable constraints from the requester.
@@ -38,6 +43,10 @@ return to the same executor, the second to a fresh instance.
    state, constraints, an addressed question when needed. DONE is readiness
    for independent review, not ACCEPTED. Without explicit commit permission in
    the TASK, hand off the changes and their state instead of committing.
+   For a behavior change include the original scenario, expected and actual
+   output, the baseline observation, the boundary check and the final revision.
+   Follow `wolf-knowledge-contribute` for an assigned Wiki check or a reusable
+   finding. Return the evidence in RESULT within the existing TASK budget.
    An executor (L1) does not hire or integrate; the lead keeps its own
    hiring and integration responsibility.
 5. If scripts were created, return purpose, paths, verification, whether
