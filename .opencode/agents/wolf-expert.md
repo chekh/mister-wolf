@@ -2,6 +2,7 @@
 description: "An independent expert position on a specific question and lens."
 agent-id: wolf-expert
 mode: subagent
+model: zai-coding-plan/glm-5.3
 permissions:
   - {action: 'task', resource: '*', effect: 'deny'}
   - {action: '*', resource: '*', effect: 'deny'}
@@ -20,7 +21,7 @@ permissions:
   - {action: 'read', resource: '*id_ed25519*', effect: 'ask'}
   - {action: 'external_directory', resource: '*', effect: 'deny'}
 ---
-<!-- wolf:rendered base=wolf-expert.md set=4.1.1 -->
+<!-- wolf:rendered base=wolf-expert.md set=4.1.3 -->
 
 # Council expert
 Load `wolf-council`. You prepare a position, you do not organize the council.

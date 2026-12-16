@@ -16,6 +16,9 @@ import { readSchemaVersion } from '../../../adapters/fs/schema-version.js';
 import { artifactFs } from '../../../adapters/fs/artifact-fs.js';
 import { templatesRoot, harnessTemplatesRoot } from '../../../adapters/render/templates-root.js';
 import { OpencodeBaseSetRenderer } from '../../../adapters/render/opencode/opencode-renderer.js';
+import { loadUpdateMap } from '../../../adapters/fs/update-map.js';
+import { projectPath } from '../../../app/use-cases/verify-against-map.js';
+import { classifyProject, stampNote } from './memory-upgrade.js';
 import { PLATFORM_ADAPTERS, CANONICAL_MCP_COMMAND } from '../../../adapters/platforms/index.js';
 import type { PlatformAdapter } from '../../../ports/platform-adapter.port.js';
 import type { SyncStateFiles } from '../../../adapters/render/sync-state.js';
@@ -75,6 +78,61 @@ function loadSyncStateFiles(baseDir: string): SyncStateFiles | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * 4.1.3 (REQ-413-01): устаревший base set зарегистрированного проекта — issue-строки
+ * для `wolf doctor`. Read-only; вне cache-свидетеля: контентная сверка с картой
+ * установленного релиза (та же classifyProject, что у `wolf upgrade --check`).
+ * Проекты без `.opencode` не оцениваются — это не их платформа.
+ */
+export function makeBaseSetIssues(): (path: string) => Promise<string[]> {
+  const renderer = new OpencodeBaseSetRenderer(templatesRoot(), {
+    harnessTemplatesRoot: harnessTemplatesRoot('opencode'),
+  });
+  return async (path: string): Promise<string[]> => {
+    if (!existsSync(join(path, '.opencode'))) return [];
+    let map;
+    try {
+      map = loadUpdateMap();
+    } catch {
+      return [];
+    }
+    let outcomes;
+    try {
+      outcomes = await renderer.inspectBaseSet(path, { models: 'omit' });
+    } catch {
+      return [];
+    }
+    const removedExisting = map.files
+      .filter((e) => e.category === 'removed' && existsSync(join(path, projectPath(e))))
+      .map(projectPath);
+    const freshness = classifyProject(map, outcomes, removedExisting);
+    // model-pinned проекты (`init --model`) законно несут строки model: поверх
+    // шаблона без них: при inspect с models:'omit' такой файл выглядит differs.
+    // Не считаем это отставанием, если после снятия строк model: контент равен
+    // свежему рендеру; пропавшие файлы и мутации остаются реальными находками.
+    const stripModelLines = (text: string): string =>
+      text.replace(/\r\n/g, '\n').replace(/^[^\S\n]*model:[^\n]*\n?/gm, '');
+    const modelDriftOnly = (): boolean => {
+      if (freshness.cls !== 'behind') return false;
+      if (freshness.missing.length > 0 || freshness.removedPresent.length > 0) return false;
+      if (freshness.differs.length === 0) return false;
+      return freshness.differs.every((rel) => {
+        try {
+          const fresh = renderer.renderFreshFile(path, rel, { models: 'omit' });
+          if (fresh === null) return false;
+          return stripModelLines(readFileSync(join(path, rel), 'utf-8')) === stripModelLines(fresh);
+        } catch {
+          return false;
+        }
+      });
+    };
+    if (freshness.cls === 'behind' && !modelDriftOnly()) {
+      return [`opencode: base set behind installed map ${map.version} (${stampNote(path)}) — run wolf upgrade --yes`];
+    }
+    return [];
+  };
 }
 
 /** 2.16.2 (REQ-02): строки несоответствия «установлено под v1, рантайм v2» для runDoctor. */
@@ -168,7 +226,9 @@ export function lintFaces(objects: MemoryObject[], faceProblems: { path: string;
 
 export function memoryDoctorCommand(): Command {
   return new Command('doctor')
-    .description('Check all registered projects: binary vs schema version, platform configs, prune dead entries')
+    .description(
+      'Check all registered projects: binary vs schema version, platform configs, base-set freshness, prune dead entries'
+    )
     .option('--repair', 'repair storage in the current project: rebuild index, backfill memory.added events', false)
     .option('--dry-run', 'with --repair: print the plan without writing', false)
     .action(async (options: { repair?: boolean; dryRun?: boolean }) => {
@@ -267,6 +327,7 @@ export function memoryDoctorCommand(): Command {
         readFile: readFileOrNull,
         detectMismatch: makeDetectMismatch(PLATFORM_ADAPTERS),
         embeddingsIssues: embeddingsIssues,
+        baseSetIssues: makeBaseSetIssues(),
       });
 
       console.log(`# wolf doctor — binary schema v${report.binarySchemaVersion}`);

@@ -2,13 +2,14 @@
 description: "One editing pass over the readability of a finished document, without research."
 agent-id: wolf-editor
 mode: subagent
+model: zai-coding-plan/glm-5.3
 permission:
   task: deny
   bash: deny
   "wolf_*": deny
   "mr-wolf_*": deny
 ---
-<!-- wolf:rendered base=wolf-editor.md set=4.1.1 -->
+<!-- wolf:rendered base=wolf-editor.md set=4.1.3 -->
 
 # Technical writer
 Load only `wolf-document-readability` and the general language contract.

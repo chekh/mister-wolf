@@ -247,7 +247,7 @@ Or read the same thing structured: `wolf upgrade --check` (the `Protections` sec
 
 ## Silent runs: `--yes` and backups
 
-`--yes` is for scripts, CI and long parks. It still prints the plan, then applies it without asking.
+`--yes` is for scripts, CI and long parks. It still prints the plan, then applies it without asking. In a non-interactive run without `--yes` the pass cannot ask, so it prints the plan, changes nothing and exits `1` (`Cancelled: --yes is required`); an interactive refusal stays exit `0`.
 
 ```bash
 wolf upgrade --yes                    # park, no questions
@@ -325,7 +325,7 @@ Broken markers (an opening marker without a closing one) make the file foreign: 
 - **`diverged` faces are not addressable.** `--review` and `--resolve` print them in their own section — `steward zone (not addressable by --resolve): <N>`, then one `<project> <file> diverged v<version>` line each — and the pass names them in its `faces:` line; they keep exit `2`, but there is no `--resolve` verb for them: a face is memory, and memory is mutated through the complaint loop and the Steward. The comparison is by canonical body: leading blank lines after the frontmatter are a separator rather than content, so since 2.32.1 a face that differs only in that boundary is not reported; the printed `v<version>` is the active version of the face, and `wolf.upgrade.check/1` returns the same version in `diverged[]`. Read-only `--check` always exits `0` and prints no faces section (the park `--json` carries `diverged[]`).
 - **`orphan` files have no base.** A stamped file whose target disappeared from the package can only be held (`=protect`) or deleted by hand; `take` is refused.
 - **Backups are not garbage-collected** (above), and they do not preserve file metadata.
-- **Exit model is unchanged** from 2.19.0: `0` done, `1` failed, `2` done with attention (`diverged` included).
+- **Exit model** from 2.19.0: `0` done, `1` failed (since 4.1.3 also a non-interactive pass without `--yes`), `2` done with attention (`diverged` included).
 - **Older wolf versions know nothing about `protect`**: they treat the key as a local edit — `mutated`, never overwritten — and they read the new witness records as `mutated` for every witness file. No content is lost; the cure is to upgrade the park, not to fight it, and a rollback to 2.19.0 is repaired by a re-upgrade or by restoring `.opencode/wolf-sync-state.json`.
 - **The map covers only the files listed for a release.** Files outside it are not verified; `unknown` projects get no claims; unregistered projects are only hinted at, never written.
 - **The regression guard is a live run, not a guarantee.** The `protect` key is proven not to reach the model on opencode v2.1.4; a future opencode that starts forwarding unknown agent keys is caught by that guard, and the remedy is `--resolve <file>=keep`.

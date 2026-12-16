@@ -1397,7 +1397,7 @@ Options:
 Usage: wolf doctor [options]
 
 Check all registered projects: binary vs schema version, platform configs,
-prune dead entries
+base-set freshness, prune dead entries
 
 Options:
   --repair    repair storage in the current project: rebuild index, backfill

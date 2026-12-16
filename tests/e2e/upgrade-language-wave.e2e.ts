@@ -6,7 +6,7 @@
 // value because vitest inherits `exec` and init would treat that as an
 // npx try-out (spec §7) and skip the base set.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { execSync } from 'child_process';
+import { execSync, spawnSync } from 'child_process';
 import {
   chmodSync,
   copyFileSync,
@@ -59,14 +59,15 @@ function runUpgrade(
   status: number | null;
   json: any;
 } {
-  const result = execSync(`node ${cli} upgrade ${args.join(' ')} --json`, {
+  const result = spawnSync('node', [cli, 'upgrade', ...args, '--json'], {
     cwd,
     encoding: 'utf-8',
     stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, npm_command: 'install', HOME: home, XDG_CONFIG_HOME: join(home, '.config') },
   });
-  const json = JSON.parse(result);
-  return { stdout: result, status: json.exit, json };
+  const stdout = result.stdout ?? '';
+  const json = JSON.parse(stdout);
+  return { stdout, status: result.status, json };
 }
 
 /** Fresh installed project (EN base set rendered, sync-state written). */
@@ -192,9 +193,9 @@ describe('upgrade language wave (SC-19..SC-23, REQ-08)', () => {
       writeFileSync(protectedAbs, insertProtect(readFileSync(protectedAbs, 'utf-8'), 'true').content);
       const protectedBefore = readFileSync(protectedAbs, 'utf-8');
 
-      // phase 1 (no --yes): plan only — decisions reported, nothing touched
+      // phase 1 (no --yes): plan only — decisions reported, nothing touched; exit 1 (4.1.3)
       const first = runUpgrade(['--here'], dir);
-      expect(first.status).toBe(0);
+      expect(first.status).toBe(1);
       expect(first.json.projects[0].status).toBe('skipped');
       const decision = first.json.decisions.find((d: { path: string }) => d.path === mutatedRel);
       expect(decision, 'architect mutated in decisions').toBeTruthy();
@@ -284,9 +285,9 @@ describe('upgrade language wave (SC-19..SC-23, REQ-08)', () => {
       const mutatedBefore = readFileSync(join(dir, mutatedRel), 'utf-8');
       const legacyABefore = readFileSync(join(dir, legacyA), 'utf-8');
 
-      // phase 1 (plan only): mutated deferred, legacy untouched, zero writes
+      // phase 1 (plan only): mutated deferred, legacy untouched, zero writes; exit 1 (4.1.3)
       const first = runUpgrade(['--here'], dir);
-      expect(first.status).toBe(0);
+      expect(first.status).toBe(1);
       expect(first.json.projects[0].status).toBe('skipped');
       expect(first.json.projects[0].files.length).toBe(0);
       expect(first.json.decisions.some((d: { path: string }) => d.path === mutatedRel)).toBe(true);

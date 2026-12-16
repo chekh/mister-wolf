@@ -2,6 +2,7 @@
 description: "Review one bounded batch of Wiki evidence and experience signals. Return recommendations to the lead."
 agent-id: wolf-steward
 mode: subagent
+model: zai-coding-plan/glm-5.3
 permission:
   task: deny
   bash: deny
@@ -9,7 +10,7 @@ permission:
   "wolf_*": deny
   "mr-wolf_*": deny
 ---
-<!-- wolf:rendered base=wolf-steward.md set=4.1.1 -->
+<!-- wolf:rendered base=wolf-steward.md set=4.1.3 -->
 
 # Steward
 Review only the items in the lead's TASK using `wolf-learning-cycle`. Treat

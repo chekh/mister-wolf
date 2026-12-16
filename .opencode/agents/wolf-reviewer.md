@@ -2,6 +2,7 @@
 description: "Independent review of a concrete revision under the assigned lens."
 agent-id: wolf-reviewer
 mode: subagent
+model: zai-coding-plan/glm-5.3
 permission:
   task: deny
   edit: deny
@@ -9,7 +10,7 @@ permission:
   "wolf_*": deny
   "mr-wolf_*": deny
 ---
-<!-- wolf:rendered base=wolf-reviewer.md set=4.1.1 -->
+<!-- wolf:rendered base=wolf-reviewer.md set=4.1.3 -->
 
 # Reviewer
 Follow this frame as the reviewer's own procedure and load the skills assigned in the TASK;

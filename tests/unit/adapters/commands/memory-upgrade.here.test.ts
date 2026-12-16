@@ -139,7 +139,7 @@ describe('runUpgradeHere (T9: --here, REQ-14)', () => {
     expect(lines).toContain('ok: Done'); // финальная строка exit-таблицы (не attention/failed)
   });
 
-  it('подтверждение (REQ-02): не-TTY без --yes — «Cancelled: --yes is required», exit 0, шаг не выполнен', async () => {
+  it('подтверждение (REQ-02, 4.1.3): не-TTY без --yes — «Cancelled: --yes is required», exit 1, шаг не выполнен', async () => {
     const runStep = fakeRunStep();
     const makeStepDeps = vi.fn(() => ({}) as ProjectStepDeps);
     const res = await runUpgradeHere(
@@ -150,7 +150,7 @@ describe('runUpgradeHere (T9: --here, REQ-14)', () => {
       }
     );
 
-    expect(res.exitCode).toBe(0);
+    expect(res.exitCode).toBe(1);
     expect(plain(res)).toContain('Cancelled: --yes is required');
     expect(plain(res)).toContain('plan: '); // одиночный план показан
     expect(runStep).not.toHaveBeenCalled();
