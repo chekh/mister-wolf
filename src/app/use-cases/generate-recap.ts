@@ -34,6 +34,8 @@ export interface RecapReport {
   complaintsWithoutOutcome: number | null;
   /** 2.14 §7.2/§7.4: агрегация уроков; null = relations не передан (секция опускается). */
   stewardAggregation: { unaggregatedTotal: number; unaggregatedMature: number; proposedAggregates: number } | null;
+  /** Applicable route hint computed by the shared process guidance; null = not requested. */
+  guidance: string | null;
 }
 
 /**
@@ -107,6 +109,7 @@ export async function generateRecap(deps: {
   store: MemoryStore;
   routerLogRows?: RouterLogRow[];
   relations?: RelationLog;
+  guidance?: () => Promise<string>;
 }): Promise<RecapReport> {
   // ponytail: store.list() — полный reparse всех md (V6); ровно один вызов на отчёт (D1)
   const all = await deps.store.list();
@@ -141,6 +144,7 @@ export async function generateRecap(deps: {
     );
   });
 
+  const guidance = deps.guidance ? await deps.guidance() : null;
   return {
     activeRules: all.filter((obj) => obj.type === 'rule' && (obj.status === 'active' || obj.status === 'accepted')),
     activeWorkThreads: all.filter((obj) => obj.type === 'thread' && obj.status === 'active'),
@@ -158,6 +162,7 @@ export async function generateRecap(deps: {
     delivery: buildDeliveryStats(deps.routerLogRows, Date.now()),
     complaintsWithoutOutcome: countComplaintsWithoutOutcome(relationRows, all),
     stewardAggregation,
+    guidance,
   };
 }
 
@@ -232,6 +237,8 @@ export function renderRecap(report: RecapReport): string {
     if (items.length > 0) section(lines, 'Стюард: агрегация', items);
   }
   section(lines, 'Recent decisions', report.recentDecisions.map(fmtObj));
+
+  if (report.guidance) lines.push('', report.guidance);
 
   return lines.join('\n');
 }

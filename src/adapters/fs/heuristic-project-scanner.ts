@@ -87,6 +87,28 @@ const MAX_FILE_BYTES = 1024 * 1024;
 export class HeuristicProjectScanner implements ProjectScanner {
   constructor(private fs: FileSystem) {}
 
+  // The host may explicitly enroll a child project hidden by the workspace ignore.
+  // Enter only its docs directory, retaining project and descendant ignore rules.
+  async projectDocs(root: string): Promise<string[]> {
+    const ignores: IgnoreLevel[] = [];
+    await this.enterIgnoreLevel(root, '.', ignores);
+    if (this.isIgnored('docs', ignores) || this.isIgnored('docs/', ignores)) return [];
+    const paths: string[] = [];
+    await this.walk(
+      root,
+      path.join(root, 'docs'),
+      [],
+      [],
+      paths,
+      new Set(),
+      new Set(),
+      new Set(),
+      { fileCount: 0 },
+      ignores
+    );
+    return paths.map(toPosix);
+  }
+
   async scan(root: string): Promise<ProjectSnapshot> {
     const files: ProjectSnapshot['files'] = [];
     const docs: ProjectSnapshot['docs'] = [];
@@ -147,7 +169,7 @@ export class HeuristicProjectScanner implements ProjectScanner {
 
         if (entry.isDirectory) {
           if (IGNORED_DIRS.has(entry.name)) continue;
-          if (this.isIgnored(relPosix, ignores)) continue;
+          if (this.isIgnored(relPosix, ignores) || this.isIgnored(relPosix + '/', ignores)) continue;
           if (depth === 1) topLevelDirectories.add(entry.name);
           await this.walk(
             root,

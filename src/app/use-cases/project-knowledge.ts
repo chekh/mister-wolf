@@ -1,6 +1,6 @@
 import { wikiNode, type AgentWiki } from './agent-wiki.js';
 import { basename, posix } from 'node:path';
-import { directoriesCurrent, directorySignature } from '../../adapters/fs/knowledge-inventory.js';
+import { enrolledProjects, directoriesCurrent, directorySignature } from '../../adapters/fs/knowledge-inventory.js';
 import {
   createKnowledgeLinkExtractor,
   knowledgeDocumentStamp,
@@ -171,13 +171,23 @@ export class ProjectKnowledge {
   async refresh(rebuild = false): Promise<Set<string>> {
     for (let attempt = 0; attempt < 3; attempt++) {
       const state = this.deps.documents.state();
+      const projects = enrolledProjects(this.root);
+      const prefix = JSON.stringify(projects) + '|';
       const cached =
-        !rebuild && state.inventory && directoriesCurrent(this.root, state.inventory.signature)
+        !rebuild &&
+        state.inventory &&
+        state.inventory.signature.startsWith(prefix) &&
+        directoriesCurrent(this.root, state.inventory.signature.slice(prefix.length))
           ? state.inventory
           : undefined;
-      const signature = cached?.signature ?? directorySignature(this.root);
+      const signature = cached?.signature.slice(prefix.length) ?? directorySignature(this.root);
       if (!signature) continue;
       const paths = cached ? new Set(cached.paths) : await this.scanPaths();
+      if (!cached && this.deps.scanner.projectDocs)
+        for (const project of projects) {
+          for (const doc of await this.deps.scanner.projectDocs(posix.join(this.root, project)))
+            paths.add(project + '/' + doc);
+        }
       if (!cached && !directoriesCurrent(this.root, signature)) continue;
       const docs = [...paths].filter(markdownPath);
       const seen = new Set<string>();
@@ -200,7 +210,7 @@ export class ProjectKnowledge {
         );
       }
       const removed = [...state.stamps.keys()].filter((path) => !seen.has(path));
-      const inventory = cached ? undefined : { signature, paths: [...paths] };
+      const inventory = cached ? undefined : { signature: prefix + signature, paths: [...paths] };
       if (await this.deps.documents.update(state.generation, removed, changed, inventory, rebuild)) return paths;
     }
     throw new UserFacingError('The project knowledge index changed during refresh. Retry the request.');

@@ -27,10 +27,17 @@ export function stewardCommand(): Command {
     if (action === 'run')
       sub
         .option('--trigger <reason>', 'manual (default), milestone, queue or critical')
+        .option('--claim', 'Reserve this packet before dispatch, once per project')
         .option('--tokens <count>', 'Assignment token budget (512–16000)', Number)
         .option('--seconds <count>', 'Assignment time budget (1–600)', Number);
     sub.action((options) => invoke({ action, ...options }));
   }
+  cmd
+    .command('finish')
+    .requiredOption('--token <token>')
+    .requiredOption('--outcome <outcome>', 'reviewed or deferred')
+    .requiredOption('--evidence <reference>', 'Result ID or reason for deferral')
+    .action((options) => invoke({ action: 'finish', ...options }));
   cmd
     .command('review')
     .description('Record a resolution, edit, merge or guarded undo')

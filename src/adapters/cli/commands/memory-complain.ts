@@ -43,7 +43,8 @@ export function memoryComplainCommand(baseDir: string = safeCwd(), env: NodeJS.P
       if (options.kind !== undefined && !(COMPLAINT_KINDS as readonly string[]).includes(options.kind)) {
         throw new UserFacingError(`Invalid --kind "${options.kind}": expected technical or behavioral`);
       }
-      const { store, log, clock, idGen, index, relations, lock, declarations, fs } = createCliContainer(baseDir);
+      const { store, log, clock, idGen, index, relations, lock, declarations, fs, reviewHint } =
+        createCliContainer(baseDir);
       // ЕДИНЫЙ резолв цели (R-13a): существование и дефолтный kind — из одного результата.
       const resolution = await resolveComplaintTarget(options.about, {
         fs,
@@ -88,5 +89,6 @@ export function memoryComplainCommand(baseDir: string = safeCwd(), env: NodeJS.P
       console.log(`Complaint recorded: ${id}`);
       console.log(`Complaint kind: ${kind ?? '—'}`);
       console.log(`Relation recorded: ${id} -complain-> ${options.about}`);
+      console.error(await reviewHint());
     });
 }

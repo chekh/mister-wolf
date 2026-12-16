@@ -2,7 +2,7 @@
 name: using-git-worktrees
 description: "Creating an isolated worktree for independent or parallel work."
 ---
-<!-- wolf:rendered base=SKILL.md set=4.1.3 -->
+<!-- wolf:rendered base=SKILL.md set=4.2.0 -->
 
 # Compatibility entry
 

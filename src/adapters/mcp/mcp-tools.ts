@@ -248,7 +248,7 @@ export function registerMemoryTools(
     'wiki',
     {
       description:
-        'Search or open project wiki pages, inspect sources, history or status, contribute a page with input, apply an accepted knowledge_delta list pending proposals, get context, confirm, map regions, inspect dependencies, gaps and coverage, record feedback, list signals or invoke steward with nested input',
+        'Search or open project wiki pages, inspect sources, history or status, contribute a page with input, apply an accepted knowledge_delta list pending proposals, get context, confirm, map regions, inspect dependencies, gaps and coverage, record feedback, list signals or invoke steward or handoff (show, prepare, clarify, accept) with nested input',
       inputSchema: collectiveSchema,
     },
     async (input: unknown) => {
@@ -310,8 +310,9 @@ export function registerMemoryTools(
           extra,
         }
       );
+      const hint = type === 'complaint' ? '\n' + (await deps.reviewHint()) : '';
       return {
-        content: [{ type: 'text' as const, text: `Created memory object: ${result.object.id}` }],
+        content: [{ type: 'text' as const, text: `Created memory object: ${result.object.id}${hint}` }],
       };
     }
   );
@@ -483,6 +484,7 @@ export function registerMemoryTools(
       // persistent JSONL log supplies S-27 suppressions and records attribution
       // (channel "brief").
       const brief = await generateAgentBrief({ ...deps, noteLog }, baseDir, scanResult.snapshot, {
+        guidance: () => deps.guidance(topic),
         knowledgeReferences: topic ? (objects) => deps.knowledge.briefReferences(topic, objects) : undefined,
         microNotes: { context: { projectId: deps.memoryRoot, version: getWolfVersion() } },
       });
@@ -499,7 +501,11 @@ export function registerMemoryTools(
     },
     async () => {
       // 2.14 §6.3: relations → счётчик «жалоб без исхода» в recap
-      const report = await generateRecap({ store: deps.store, relations: deps.relations });
+      const report = await generateRecap({
+        store: deps.store,
+        relations: deps.relations,
+        guidance: deps.reviewHint,
+      });
       return { content: [{ type: 'text' as const, text: renderRecap(report) }] };
     }
   );

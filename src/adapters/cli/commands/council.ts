@@ -22,20 +22,32 @@ export interface CouncilRecordOptions {
 export async function runCouncilRecordAction(baseDir: string, options: CouncilRecordOptions): Promise<void> {
   // W8/F2: транспортный гард ДО чтения — oversized-файл не читаем целиком
   // (доменная проверка 256 KiB тела в recordCouncil остаётся авторитетной).
-  let size: number;
-  try {
-    size = (await stat(options.input)).size;
-  } catch {
-    throw new UserFacingError(`cannot read council envelope file: ${options.input}`);
-  }
-  if (size > MAX_BODY_BYTES) {
-    throw new UserFacingError(`council envelope file exceeds 256 KiB limit (${size} bytes): ${options.input}`);
-  }
   let raw: string;
-  try {
-    raw = await readFile(options.input, 'utf8');
-  } catch {
-    throw new UserFacingError(`cannot read council envelope file: ${options.input}`);
+  if (options.input === '-') {
+    let bytes = 0;
+    const chunks: Buffer[] = [];
+    for await (const part of process.stdin) {
+      const buf = Buffer.from(part);
+      bytes += buf.length;
+      if (bytes > MAX_BODY_BYTES) throw new UserFacingError('council envelope exceeds 256 KiB limit');
+      chunks.push(buf);
+    }
+    raw = Buffer.concat(chunks).toString('utf8');
+  } else {
+    let size: number;
+    try {
+      size = (await stat(options.input)).size;
+    } catch {
+      throw new UserFacingError(`cannot read council envelope file: ${options.input}`);
+    }
+    if (size > MAX_BODY_BYTES) {
+      throw new UserFacingError(`council envelope file exceeds 256 KiB limit (${size} bytes): ${options.input}`);
+    }
+    try {
+      raw = await readFile(options.input, 'utf8');
+    } catch {
+      throw new UserFacingError(`cannot read council envelope file: ${options.input}`);
+    }
   }
   let envelope: unknown;
   try {
@@ -65,7 +77,7 @@ export function councilCommand(baseDir: string = safeCwd()): Command {
   cmd
     .command('record')
     .description('Record a council envelope (question|opinion|synthesis) from a JSON file')
-    .requiredOption('--input <json-file>', 'Path to a JSON file with the council envelope')
+    .requiredOption('--input <json-file>', 'Path to a JSON file with the council envelope or - for stdin')
     .option('--created-by <actor>', 'Creator actor (default: env WOLF_ACTOR, else user:cli)')
     .action(
       withCliCall(

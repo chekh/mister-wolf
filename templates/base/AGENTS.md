@@ -17,7 +17,8 @@ further; there is no intermediate level.
    lessons — `--type lesson`, blockers — a thread (`wolf thread add`, then
    `wolf transition <id> blocked`), outdated items — `wolf supersede <old-id> <new-id>`.
 3. Ask Wolf for project state (`wolf search`, `wolf get`, `wolf brief`):
-   static lists in files go stale. Wolf memory is the only source of project state.
+   static lists in files go stale. Check current Wiki sources and the thread for substantive work.
+   Use `wolf brief --topic "<goal>"` for focused Wiki, tool and Steward guidance.
 
 ## Addressed inputs
 

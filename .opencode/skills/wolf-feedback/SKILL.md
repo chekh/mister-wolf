@@ -2,9 +2,14 @@
 name: wolf-feedback
 description: "Apply on a difficulty, tool friction, a deviation, a proven W1–W4, a user complaint or an assigned diagnosis of agent work. The executor responds only within the TASK; the lead organizes the diagnosis."
 ---
-<!-- wolf:rendered base=SKILL.md set=4.1.3 -->
+<!-- wolf:rendered base=SKILL.md set=4.2.0 -->
 
 # Feedback and work improvement
+
+After recording a complaint, L0 reads the returned queue hint or checks
+wolf steward status once. On queueReady use wolf-learning-cycle. A complaint
+about the lead still follows owner escalation. Do not self-adjudicate.
+
 
 Establish the observation, sufficient grounds, responsible party. Use delivered
 context; one question can replace an investigation. The skill does not change

@@ -2,9 +2,28 @@
 name: wolf-learning-cycle
 description: "Review Wiki and learning signals on request, at a major milestone, on a critical conflict or when a queue builds up."
 ---
-<!-- wolf:rendered base=SKILL.md set=4.1.3 -->
+<!-- wolf:rendered base=SKILL.md set=4.2.0 -->
 
 # Knowledge review and learning
+
+L0 checks status at accepted stages and after complaints. Reuse a current
+receipt. Do not review a review. Choose one trigger per event: explicit manual,
+critical for a binding conflict, milestone for major work, otherwise queue only
+when ready. Include `--claim` on run (MCP input `claim: true`). The packet
+is preparation. Only an actual independent executor call counts as a launch.
+If blocked, inspect the existing evidence or expiry before retrying. Do not
+repeat a completed batch. Use the existing learning dispositions and cursor
+rules for processed items. Preserve minority evidence and skipped items.
+
+For a granted claim, save the TASK ID, signal IDs, answers and checked
+dispositions in the acceptance record. Run `wolf steward finish --token <token>
+--outcome reviewed --evidence <result-id>` after verification, or use deferred
+with a concrete reason on unavailable execution or partial processing. MCP uses
+action steward with input action finish and the same fields. A receipt does
+not acknowledge signals or authorize any change. Never mark an unlaunched
+review complete. Link an accepted candidate to an independent trial, exact
+applied version and observed behavior in a fresh session.
+
 
 ## Lead checkpoint
 
@@ -16,7 +35,7 @@ review path. Ordinary memory and Wiki work continue.
    triage when needed. Choose `manual` on request, `milestone` after major
    work, `critical` for a conflict with an active decision or rule, or
    `queue` for accumulated work. For example, request a packet with
-   `wolf steward run --trigger milestone --limit 5 --tokens 4000 --seconds 120`.
+   `wolf steward run --trigger milestone --claim --limit 5 --tokens 4000 --seconds 120`.
 2. The CLI prepares a packet. Stop on empty items or false `dispatch`.
    Otherwise assign one fresh `wolf-steward` in the current harness. Pass
    the packet, cited excerpts, read scope, tool limit and both budget limits.

@@ -1,5 +1,11 @@
 # Division of labor and mandate boundaries
 
+Budget mandatory skills, source reads, verification and delivery before assigning.
+Explicitly allocate more than the eight-call fallback when the work needs it.
+Give each executor an output channel: a named, permitted target or an inline
+result for L0 to persist. Tool and context limits must not erase completed work.
+Provide required skill text in TASK if the host denies skill loading.
+
 Loaded by the lead (L0) before assigning, continuing or replacing a subordinate. Do not
 re-search current delivered text. The skill chooses the work boundaries and the executor instance;
 current planning, verifications, independent review and acceptance stay in force. The frame

@@ -36,7 +36,8 @@ export interface AddActionOptions {
  * `wolf <type> add` делегируют сюда — логика опций/use-case не дублируется.
  */
 export async function runAddAction(baseDir: string, options: AddActionOptions): Promise<void> {
-  const { store, log, clock, idGen, index, declarations, lock, worktree, memoryRoot, fs } = createCliContainer(baseDir);
+  const { store, log, clock, idGen, index, declarations, lock, worktree, memoryRoot, fs, reviewHint } =
+    createCliContainer(baseDir);
   const type = options.type as MemoryType;
   const extra = parseSetPairs(options.set ?? [], type);
   if (options.scope !== undefined) {
@@ -87,6 +88,7 @@ export async function runAddAction(baseDir: string, options: AddActionOptions): 
     }
   );
   console.log(`Created memory object: ${result.object.id}`);
+  if (type === 'complaint') console.error(await reviewHint());
   if (result.warnings.length > 0) {
     for (const warning of result.warnings) {
       console.warn(`Warning: ${warning}`);

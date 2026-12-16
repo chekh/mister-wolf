@@ -1684,6 +1684,114 @@ Options:
   -h, --help  display help for command
 ```
 
+### wolf process (hidden)
+
+```text
+Usage: wolf process [options] [command]
+
+Inspect workflow capabilities and memory purposes
+
+Options:
+  -h, --help                display help for command
+
+Commands:
+  skill <name> [reference]  Read one installed base skill or a named Markdown
+                            reference
+  audit [options]
+  profile <role>            Read a portable role and its entry skill without
+                            installing a plugin
+  help [command]            display help for command
+```
+
+#### wolf process skill
+
+```text
+Usage: wolf process skill [options] <name> [reference]
+
+Read one installed base skill or a named Markdown reference
+
+Options:
+  -h, --help  display help for command
+```
+
+#### wolf process audit
+
+```text
+Usage: wolf process audit [options]
+
+Options:
+  --since <date>  Filter creation dates, ISO 8601
+  -h, --help      display help for command
+```
+
+#### wolf process profile
+
+```text
+Usage: wolf process profile [options] <role>
+
+Read a portable role and its entry skill without installing a plugin
+
+Options:
+  -h, --help  display help for command
+```
+
+### wolf handoff (hidden)
+
+```text
+Usage: wolf handoff [options] [command]
+
+Transfer unfinished work by thread with a checked predecessor
+
+Options:
+  -h, --help         display help for command
+
+Commands:
+  show <thread>
+  prepare [options]
+  accept [options]
+  clarify [options]
+  help [command]     display help for command
+```
+
+#### wolf handoff show
+
+```text
+Usage: wolf handoff show [options] <thread>
+
+Options:
+  -h, --help  display help for command
+```
+
+#### wolf handoff prepare
+
+```text
+Usage: wolf handoff prepare [options]
+
+Options:
+  --input <path>  JSON object or - for stdin
+  -h, --help      display help for command
+```
+
+#### wolf handoff accept
+
+```text
+Usage: wolf handoff accept [options]
+
+Options:
+  --input <path>  JSON object or - for stdin
+  -h, --help      display help for command
+```
+
+#### wolf handoff clarify
+
+```text
+Usage: wolf handoff clarify [options]
+
+Options:
+  --input <path>  JSON object or - for stdin
+  -h, --help      display help for command
+```
+
 ### wolf steward (hidden)
 
 ```text
@@ -1698,6 +1806,7 @@ Commands:
   status              Show queue counts and dispatch policy
   worklist [options]  Rank a window of Wiki and learning signals
   run [options]       Prepare one assignment for the current harness
+  finish [options]
   review [options]    Record a resolution, edit, merge or guarded undo
   history [options]   List review events, newest first
   help [command]      display help for command
@@ -1740,9 +1849,22 @@ Options:
   --skip <count>      Skip ranked items within this window
   --offset <count>    Skip this many proposals and pages in each Wiki stream
   --trigger <reason>  manual (default), milestone, queue or critical
+  --claim             Reserve this packet before dispatch, once per project
   --tokens <count>    Assignment token budget (512–16000)
   --seconds <count>   Assignment time budget (1–600)
   -h, --help          display help for command
+```
+
+#### wolf steward finish
+
+```text
+Usage: wolf steward finish [options]
+
+Options:
+  --token <token>
+  --outcome <outcome>     reviewed or deferred
+  --evidence <reference>  Result ID or reason for deferral
+  -h, --help              display help for command
 ```
 
 #### wolf steward review
@@ -2146,10 +2268,11 @@ Usage: wolf session [options] [command]
 Manage sessions and checkpoints
 
 Options:
-  -h, --help      display help for command
+  -h, --help         display help for command
 
 Commands:
-  help [command]  display help for command
+  snapshot <thread>  Save a typed thread snapshot for thread diff
+  help [command]     display help for command
 ```
 
 #### wolf session wrap-up (hidden)
@@ -2163,6 +2286,17 @@ Options:
   --title <title>  Summary title
   --tags <tags>    Comma-separated tags
   -h, --help       display help for command
+```
+
+#### wolf session snapshot
+
+```text
+Usage: wolf session snapshot [options] <thread>
+
+Save a typed thread snapshot for thread diff
+
+Options:
+  -h, --help  display help for command
 ```
 
 ### wolf mcp (hidden)
@@ -2200,7 +2334,8 @@ Usage: wolf council record [options]
 Record a council envelope (question|opinion|synthesis) from a JSON file
 
 Options:
-  --input <json-file>   Path to a JSON file with the council envelope
+  --input <json-file>   Path to a JSON file with the council envelope or - for
+                        stdin
   --created-by <actor>  Creator actor (default: env WOLF_ACTOR, else user:cli)
   -h, --help            display help for command
 ```

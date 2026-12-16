@@ -48,6 +48,9 @@ export interface CallInjectionResult {
    * (input.microNotes не передан). Блоки micro-notes уже добавлены в blocks/
    * deliveredIds. */
   microNotes: MicroNoteDeliveryResult | null;
+  /** Computed applicable route for a nonempty topic; absent for a topic-less call
+   * so the caller can point to brief without inventing relevance. */
+  guidance?: string;
 }
 
 function formatBlock(obj: Record<string, unknown>, colors?: boolean): string {
@@ -75,10 +78,14 @@ export async function getCallInjections(
     /** 3.2.0 T-09: журнал attribution micro-notes (selected/delivered, S-27
      * suppressions); не передан — доставка работает, атрибуция не пишется. */
     noteLog?: MicroNoteDeliveryLog;
+    /** Shared applicable-action guidance, same source as brief/recap. */
+    guidance?: (topic?: string) => Promise<string>;
   },
   input: {
     topic?: string;
     thread?: boolean | string;
+    /** Topic used only for guidance when --for is absent (for example a thread title). */
+    guidanceTopic?: string;
     compact?: number | true;
     /** P108 (4.C): мапа id→checksum уже доставленных в сессию блоков (готовит
      * memory-call из loadSessionRegistry). Не передана (MCP-канал) — фильтр выключен. */
@@ -377,6 +384,16 @@ export async function getCallInjections(
     );
   }
 
+  let guidance: string | undefined;
+  const guidanceQuery = input.guidanceTopic?.trim() || input.topic?.trim();
+  if (deps.guidance && guidanceQuery) {
+    try {
+      guidance = await deps.guidance(guidanceQuery);
+    } catch {
+      guidance = 'Guidance unavailable; use wolf brief --topic <goal> and verify primary sources.';
+    }
+  }
+
   return {
     blocks,
     truncated,
@@ -387,5 +404,6 @@ export async function getCallInjections(
     hidden: hiddenCount > 0 ? { scope: input.currentScope ?? 'main', count: hiddenCount } : null,
     scopeConflicts: worktree.conflicts(),
     microNotes: micro,
+    ...(guidance ? { guidance } : {}),
   };
 }

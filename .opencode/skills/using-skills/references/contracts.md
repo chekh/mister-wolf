@@ -1,4 +1,4 @@
-<!-- wolf:rendered base=contracts.md set=4.1.3 -->
+<!-- wolf:rendered base=contracts.md set=4.2.0 -->
 # Mandate and evidence
 
 The lead loads this before composing a TASK; the executor gets the applicable norms in the mandate.
@@ -54,7 +54,7 @@ The `implement | review | research | expert` profile adds fields to the core. An
 
 The organizer returns `accepted_claims/rejected_alternatives/unresolved_dissent/required_validation/confidence` and the outcome `ready | insufficient_evidence`. It is a recommendation outcome, not a memory status or an acceptance VERDICT. In ready, accepted_claims must be non-empty; in insufficient_evidence it may be empty, with an explanation and the needed verification mandatory. The current version's supported write-path validates the stored form; this rule does not change the v2 schema. Accepted_claims are grounds chosen for the recommendation, not accepted decisions. Opinion, recommendation and decision of an authorized participant are different results. Only an accepted decision is passed into `DECISIONS[]` with its source and constraints. A need for verification is not a TASK to run it. Old RESULT profiles and their mandatory slots do not change; wolf-council defines the full organizer procedure.
 
-The default handoff is a message; the requester names exact permitted output files, if needed, and where temporary work outside documentation goes. Responsibility for the plan and coverage stays with the requester.
+A finished RESULT may be a message. Handoff of an unfinished mandate requires wolf-handoff with a durable thread head and confirmation. For ordinary delivery the default handoff is a message; the requester names exact permitted output files, if needed, and where temporary work outside documentation goes. Responsibility for the plan and coverage stays with the requester.
 
 ### Contract vocabulary
 

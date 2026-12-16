@@ -2,7 +2,7 @@
 name: test-driven-development
 description: "Apply before implementing new behavior or fixing a defect; in contract-preserving refactoring and when verifying changes written before tests."
 ---
-<!-- wolf:rendered base=SKILL.md set=4.1.3 -->
+<!-- wolf:rendered base=SKILL.md set=4.2.0 -->
 
 # Test discipline of execution
 

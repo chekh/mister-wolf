@@ -17,6 +17,11 @@ export const LEARNING_SIGNAL_TYPES: ReadonlySet<string> = new Set(['complaint', 
 /** Является ли memory-объект сигналом очереди (см. модульную docstring). */
 export function isLearningSignal(obj: MemoryObject): boolean {
   if (!LEARNING_SIGNAL_TYPES.has(obj.type)) return false;
+  if (
+    obj.type === 'note' &&
+    obj.tags?.some((t) => ['wolf:handoff:v1', 'wolf:result:v1', 'wolf:review:v1', 'wolf:checkpoint:v1'].includes(t))
+  )
+    return false;
   if ((obj.tags ?? []).includes(LEARNING_CHANGE_TAG)) return false;
   return true;
 }

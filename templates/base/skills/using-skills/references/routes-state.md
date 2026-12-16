@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | Prior project work may answer a material question | wolf-knowledge-retrieve, owned by L0 | Verified context for direct work or a TASK |
 | Verified result with a reusable finding or a page to correct | wolf-knowledge-contribute, owned by L0 | Applied edit, queued proposal or a recorded limit |
+| Accepted substantive stage or complaint recorded | L0 inspects current Steward status or recap once | queueReady triggers wolf-learning-cycle, never from a review result |
 | Major milestone, critical conflict, queue buildup or explicit knowledge review | wolf-learning-cycle | One bounded review by wolf-steward when due |
 | Git boundary: start, checkpoint, completion | wolf-git: check baseline, preserved state, rights | A confirmed Git state |
 | Isolating writes | using-git-worktrees: assign an owner and a separate place | A working copy per the rules |

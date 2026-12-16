@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { UserFacingError } from '../../domain/errors.js';
 import { WikiContributionSchema, type DeltaAction } from '../../domain/wiki.js';
@@ -47,10 +48,17 @@ export const stewardSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('worklist'), ...selection }),
   z.strictObject({
     action: z.literal('run'),
+    claim: z.boolean().optional(),
     ...selection,
     trigger: z.enum(['manual', 'milestone', 'queue', 'critical']).default('manual'),
     seconds: z.number().int().min(1).max(600).default(120),
     tokens: z.number().int().min(512).max(16000).default(4000),
+  }),
+  z.strictObject({
+    action: z.literal('finish'),
+    token: z.string().uuid(),
+    outcome: z.enum(['reviewed', 'deferred']),
+    evidence: z.string().trim().min(1).max(512),
   }),
   z.strictObject({ action: z.literal('review'), input: review }),
   z.strictObject({ action: z.literal('history'), limit: z.number().int().min(1).max(50).default(10), offset }),
@@ -62,6 +70,10 @@ interface Dependencies {
   refresh: () => Promise<unknown>;
   learning: LearningQueriesDeps;
   env: NodeJS.ProcessEnv;
+  assignment?: {
+    claim(key: string, seconds: number): Promise<{ token: string; until: number } | { blocked: string }>;
+    finish(token: string, outcome: 'reviewed' | 'deferred', evidence: string): Promise<unknown>;
+  };
 }
 interface Item {
   priority: 'P0' | 'P1' | 'P2' | 'P3' | 'P4';
@@ -155,9 +167,13 @@ export async function steward(deps: Dependencies, raw: unknown) {
   const enabled = env.WOLF_STEWARD !== 'off';
   const nested = env.WOLF_STEWARD_ACTIVE === '1' || env.WOLF_ACTOR === 'agent:wolf-steward';
   if (request.action === 'history') return { events: wiki.index.reviews(request.limit, request.offset) };
-  if (request.action === 'review' || request.action === 'run') {
+  if (request.action === 'finish' || request.action === 'review' || request.action === 'run') {
     if (nested) throw new UserFacingError('Nested Steward runs and reviews are forbidden.');
     if (!enabled) throw new UserFacingError('Steward disabled by WOLF_STEWARD=off.');
+    if (request.action === 'finish') {
+      if (!deps.assignment) throw new UserFacingError('Assignment store unavailable');
+      return deps.assignment.finish(request.token, request.outcome, request.evidence);
+    }
     if (request.action === 'review') return applyReview(deps, request.input);
   }
   if (!enabled && request.action === 'worklist') return { items: [], nextOffset: null };
@@ -214,10 +230,11 @@ export async function steward(deps: Dependencies, raw: unknown) {
   for (const item of items.slice(request.skip)) {
     if (run.trigger === 'critical' && item.priority !== 'P0') break;
     packet.items.push(item);
+    const reserve = run.claim ? 192 : 0;
     // Conservative UTF-8 byte ceiling; the harness enforces generation and wall time.
-    if (Buffer.byteLength(JSON.stringify(packet)) + 1 > run.tokens) {
+    if (Buffer.byteLength(JSON.stringify(packet)) + 1 + reserve > run.tokens) {
       item.hint = '';
-      if (Buffer.byteLength(JSON.stringify(packet)) + 1 > run.tokens) {
+      if (Buffer.byteLength(JSON.stringify(packet)) + 1 + reserve > run.tokens) {
         packet.items.pop();
         break;
       }
@@ -225,5 +242,19 @@ export async function steward(deps: Dependencies, raw: unknown) {
     if (packet.items.length === run.limit) break;
   }
   packet.dispatch = packet.items.length > 0;
+  if (run.claim && packet.dispatch) {
+    if (!deps.assignment) throw new UserFacingError('Assignment store unavailable');
+    // The same selected evidence must not become a fresh batch just because
+    // the host truncated display hints or changed the time budget.
+    const selected = items.slice(request.skip, request.skip + packet.items.length);
+    // Hints are display-only and can be cleared by the token ceiling; the
+    // identity of the selected evidence must not change with the display.
+    const key = createHash('sha256')
+      .update(JSON.stringify(selected.map(({ hint: _hint, ...item }) => item)))
+      .digest('hex');
+    const claim = await deps.assignment.claim(key, run.seconds);
+    if ('blocked' in claim) return { ...packet, items: [], dispatch: false, claim };
+    return { ...packet, claim };
+  }
   return packet;
 }

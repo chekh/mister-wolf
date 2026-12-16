@@ -2,9 +2,15 @@
 name: wolf-brainstorm
 description: "Apply L0 on a new idea, development, a substantial change or a new substantive mandate, including analysis and document preparation, when the understanding of the goal is not yet aligned; before researching the subject, requirements, design and setting up execution. Executors apply the assigned part under an agreed brief without re-interviewing the user."
 ---
-<!-- wolf:rendered base=SKILL.md set=4.1.3 -->
+<!-- wolf:rendered base=SKILL.md set=4.2.0 -->
 
 # User intent → shared understanding → the needed result
+
+When the frame is agreed and requirements are in scope, load wolf-requirements.
+Present the observable outcome before asking for approval. Carry the example ID
+through design, the first working slice, independent replay and acceptance.
+For a bounded urgent fix keep the example in the CR.
+
 
 Apply this to tasks in any domain: development, analysis, organizing work,
 preparing materials and other mandates. Establish the intent from the current

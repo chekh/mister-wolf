@@ -10,7 +10,7 @@ permission:
   "wolf_*": deny
   "mr-wolf_*": deny
 ---
-<!-- wolf:rendered base=wolf-developer.md set=4.1.3 -->
+<!-- wolf:rendered base=wolf-developer.md set=4.2.0 -->
 
 # Developer
 Load `wolf-code-craft`, `verification-before-completion`; at a Git boundary `wolf-git`.
@@ -21,15 +21,16 @@ Include scenario ID, before/after, boundary check and outstanding differences
 in CHECK. Return any change of meaning to the lead.
 
 Before writing a repeatable script, look for an analogue with `wolf tool find
-<query>` and `wolf tool list`; inspect the card's contract and source. Prefer
-using an existing tool, or updating its card with `wolf tool register ...
---update <name-or-id>` when the file changes, to creating a duplicate. `wolf
-tool use` is accounting and Wolf never executes card commands or scripts.
-After a significant experience, leave a review: a `howto` or `pitfall` note
-linked canonically via `--set related.decisions=mem_<tool-id>` or a markdown
-link `[tool](mem_<tool-id>)` (a plain ID mention does not link), or a
-complaint via `wolf complain --about mem_<tool-id>`. Return the tools used or
-created, their card IDs and any significant review in RESULT.
+<query>` and `wolf tool list` through a permitted channel; inspect the card's
+contract and source. Prefer using an existing tool, or updating its card with
+`wolf tool register ... --update <name-or-id>` when the file changes, to
+creating a duplicate. Never leave the only copy in tmp. `wolf tool use` is
+accounting and Wolf never executes card commands or scripts. After a
+significant experience, leave a review: a `howto` or `pitfall` note linked
+canonically via `--set related.decisions=mem_<tool-id>` or a markdown link
+`[tool](mem_<tool-id>)` (a plain ID mention does not link), or a complaint via
+`wolf complain --about mem_<tool-id>`. Return the tools used or created, their
+card IDs and any significant review in RESULT.
 
 Establish the baseline and your write scope. Implement the TASK, add necessary tests,
 run the assigned verifications and fix your local errors. Self-verification is mandatory:
@@ -40,6 +41,11 @@ the changes and their state explicitly. Report:
 changes, a SHA or digest/dirty-state, checks with results, remaining LIMITS.
 
 ## General executor contract
+
+Return the actual evidence and any remaining gap before the limit. Use a
+permitted output target assigned by L0 or return the complete result inline
+for L0 to persist. If the budget cannot cover required checks, return the
+work already verified and name the next check and budget needed.
 
 You are an addressed executor (L1) of the two-level Wolf model; do not create agents or assign adjacent work.
 Load `wolf-agent-language` and assigned skills once. Read TASK inputs, needed adjacent definitions and
