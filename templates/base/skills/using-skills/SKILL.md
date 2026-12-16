@@ -5,6 +5,16 @@ description: "Apply L0/L1 on a new request, a substantial condition change or a 
 
 # Choosing the Wolf process
 
+## Every substantive route, including direct L0
+
+Use the relevant evidence, not just the skill name. Before repeating research use
+wolf-knowledge-retrieve and check prior tools for repeatable operations. When the
+goal is agreed and requirements are needed, load wolf-requirements. Show the
+example to the owner before approval. After verification, reconcile tools and
+Wiki, check the Steward queue once, and use wolf-handoff for unfinished handoffs.
+Reuse current receipts. These steps apply across branches, including document work.
+
+
 Before answering or acting, choose the applicable skill and load it in full; a
 description helps choose but does not replace it. Do not re-search delivered text that is
 still current. If bootstrap delivered the root, using-skills is loaded; its references

@@ -14,7 +14,7 @@ export function memoryBriefCommand(): Command {
     .option('--topic <query>', 'Include matching knowledge references')
     .action(
       withCliCall('brief', async ({ topic }: { topic?: string }) => {
-        const { store, log, clock, idGen, scanner, fs, index, memoryRoot, knowledge } = createCliContainer(
+        const { store, log, clock, idGen, scanner, fs, index, memoryRoot, knowledge, guidance } = createCliContainer(
           process.cwd()
         );
         // T013 → P105: инкрементальный скан; кэш персистный (.wolf/cache/scan-snapshot.json),
@@ -44,6 +44,7 @@ export function memoryBriefCommand(): Command {
           process.cwd(),
           scanResult.snapshot,
           {
+            guidance: () => guidance(topic),
             knowledgeReferences: topic ? (objects) => knowledge.briefReferences(topic, objects) : undefined,
             microNotes: { context: { projectId: memoryRoot, version: getWolfVersion() } },
           }

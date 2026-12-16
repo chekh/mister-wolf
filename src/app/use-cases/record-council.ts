@@ -60,6 +60,7 @@ export interface CouncilOpinionPayload {
   recommendation?: string;
   /** 2.32.2: фактический канал эксперта (аддитивное опциональное поле).
    *  Исторические envelope без него читаются как есть — миграции нет. */
+  isolation_limits?: string[];
   channel?: 'packet-only' | 'tool-enabled' | 'denied';
 }
 
@@ -172,6 +173,7 @@ const OpinionPayloadSchema = z.strictObject({
   recommendation: nonEmpty.optional(),
   // 2.32.2: аддитивное опциональное поле — исторические envelope (v1 до 2.32.2)
   // остаются валидными без миграции; v2-схема и question_revision не меняются.
+  isolation_limits: nonEmptyStrings.optional(),
   channel: z.enum(['packet-only', 'tool-enabled', 'denied']).optional(),
 });
 

@@ -2,9 +2,26 @@
 name: wolf-handoff
 description: "Apply before a session or executor change, near-loss of context, a long stop, or resuming work from saved state."
 ---
-<!-- wolf:rendered base=SKILL.md set=4.1.3 -->
+<!-- wolf:rendered base=SKILL.md set=4.2.0 -->
 
 # State handoff
+
+For the same unfinished task, L0 reads `wolf handoff show <thread>` first.
+The head is the predecessor token, null on first handoff. Use
+`wolf handoff prepare --input -` with JSON containing thread, previous, from
+(session ID) and snapshot. Snapshot fields are nonempty strings: goal,
+acceptance, progress, decisions, evidence, limits (including rights), budget,
+remaining, revision, workspace (dirty state and worktree), restore (verified
+artifact references), next. Stop the old writer before handoff.
+The receiver reopens by thread alone and verifies actual files, revisions,
+permissions and restore references. On mismatch use `wolf handoff clarify
+--input -` with thread, previous and reason. Otherwise use `wolf handoff
+accept --input -` with thread, previous, owner (session ID), independently
+observed revision, workspace, next and restored=true. Confirm the new head.
+MCP wiki action handoff takes input with the same fields plus action.
+This serializes protocol ownership, never grants write access. For older
+hosts use the addressed snapshot below and state the missing operation.
+
 
 ## Mandatory input
 

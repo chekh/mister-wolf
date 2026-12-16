@@ -40,17 +40,34 @@ export function memoryCallCommand(): Command {
         // ensureCliSessionId в cli-entry); null → фильтр выключен (MCP-контур).
         const sessionKey = resolveSessionId();
         const registry = sessionKey ? loadSessionRegistry(baseDir, sessionKey) : null;
-        const { store, index, clock, relations, worktree, memoryRoot } = createCliContainer(baseDir);
+        const { store, index, clock, relations, worktree, memoryRoot, guidance } = createCliContainer(baseDir);
+        let guidanceTopic = options.for;
+        if (!guidanceTopic && options.thread) {
+          try {
+            const target = await store.get(options.thread);
+            if (target?.type === 'thread') guidanceTopic = target.title;
+          } catch {
+            // Unknown thread: no invented relevance.
+          }
+        }
         // 3.3.1 (REQ-331-2): поиск — sqlite-индекс, журнал атрибуции/подавлений —
         // постоянный append-only JSONL вне кэша (переживает rebuild index.sqlite).
         const noteLog = new JsonlMicroNoteDeliveryLog(baseDir);
         const result = await getCallInjections(
           // 3.2.0 T-10 (REQ-09/REQ-11): the delivery log persists micro-note
           // attribution (selected/delivered, channel "call") and S-27 suppressions.
-          { store, index, clock, relations, noteLog },
+          {
+            store,
+            index,
+            clock,
+            relations,
+            noteLog,
+            ...(options.compact ? {} : { guidance: (topic?: string) => guidance(topic) }),
+          },
           {
             topic: options.for,
             thread: options.thread !== undefined ? options.thread : undefined,
+            ...(options.compact ? {} : { guidanceTopic }),
             compact: options.compact,
             deliveredRegistry: registry?.delivered,
             // P212 (2.13 §5.3в): подсветка фасета в блоках (pipe/NO_COLOR → плоско)
@@ -65,6 +82,11 @@ export function memoryCallCommand(): Command {
             microNotes: { projectId: memoryRoot, version: getWolfVersion(), target: options.for },
           }
         );
+        if (!options.compact && !result.deduplicated)
+          console.error(
+            result.guidance ??
+              'L0: wolf brief --topic <goal> for Wiki, tools and Steward. Resume unfinished work with wolf handoff show <thread>.'
+          );
         if (result.blocks.length === 0) {
           if (result.deduplicated > 0) {
             console.log(DEDUP_NOTICE(result.deduplicated));

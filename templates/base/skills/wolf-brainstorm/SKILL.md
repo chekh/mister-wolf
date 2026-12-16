@@ -5,6 +5,12 @@ description: "Apply L0 on a new idea, development, a substantial change or a new
 
 # User intent → shared understanding → the needed result
 
+When the frame is agreed and requirements are in scope, load wolf-requirements.
+Present the observable outcome before asking for approval. Carry the example ID
+through design, the first working slice, independent replay and acceptance.
+For a bounded urgent fix keep the example in the CR.
+
+
 Apply this to tasks in any domain: development, analysis, organizing work,
 preparing materials and other mandates. Establish the intent from the current
 context; do not carry over a goal, sources or a way of working from an earlier

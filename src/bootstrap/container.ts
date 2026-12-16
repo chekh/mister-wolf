@@ -1,4 +1,5 @@
 import { collectiveMemory } from '../app/use-cases/collective-memory.js';
+import { stewardAssignment } from '../adapters/fs/steward-assignment.js';
 import { steward } from '../app/use-cases/steward.js';
 import { MarkdownMemoryStore } from '../adapters/fs/markdown-memory-store.js';
 import { JsonlEventLog } from '../adapters/fs/jsonl-event-log.js';
@@ -37,6 +38,9 @@ import {
 } from '../adapters/embeddings/onnx-embedding-provider.js';
 import { EmbeddingsWorkerLock } from '../app/use-cases/embeddings-worker-lock.js';
 import { DEFAULT_EMBEDDINGS_CONFIG } from '../domain/embeddings.js';
+import { processGuidance, reviewHint } from '../app/use-cases/process-guidance.js';
+import { transfer } from '../app/use-cases/work-transfer.js';
+import { resolveCreatedBy } from '../domain/actor.js';
 import { AgentWiki } from '../app/use-cases/agent-wiki.js';
 import { ProjectKnowledge } from '../app/use-cases/project-knowledge.js';
 
@@ -126,17 +130,33 @@ export function createCliContainer(baseDir: string) {
     },
   };
   const knowledge = new ProjectKnowledge(baseDir, { ...deps, documents, wiki: pages, vectors });
-  const wiki = collectiveMemory(pages, knowledge, (input) =>
-    steward(
-      {
-        wiki: pages,
-        store: deps.store,
-        refresh: () => knowledge.refresh(),
-        learning: { signals: deps.index, config: loadWolfConfigSync(mem.root) },
-        env: process.env,
-      },
-      input
-    )
+  const wiki = collectiveMemory(
+    pages,
+    knowledge,
+    (input) =>
+      steward(
+        {
+          wiki: pages,
+          assignment: stewardAssignment(memoryDir(mem.root), deps.lock),
+          store: deps.store,
+          refresh: () => knowledge.refresh(),
+          learning: { signals: deps.index, config: loadWolfConfigSync(mem.root) },
+          env: process.env,
+        },
+        input
+      ),
+    (input) => transfer(deps, input, resolveCreatedBy(undefined, process.env, 'agent:lead'))
   );
-  return { ...deps, documents, knowledge, wiki, pages, vectors, wikiIndex: pages.index };
+  return {
+    ...deps,
+    documents,
+    knowledge,
+    wiki,
+    pages,
+    vectors,
+    wikiIndex: pages.index,
+    guidance: (topic?: string, thread?: string) =>
+      processGuidance({ ...deps, baseDir, pages, wiki: pages.index, wikiChannel: wiki }, topic, thread),
+    reviewHint: () => reviewHint(wiki),
+  };
 }

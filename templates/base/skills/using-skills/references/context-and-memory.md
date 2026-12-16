@@ -43,6 +43,10 @@ file or tool, not a long note.
 
 - note + context: current mandate, question under research, hypothesis, inputs, next step.
 - note + history: RESULT, checkpoint, verification or review summary, accepted handoff.
+  Use `wolf:result:v1`, `wolf:review:v1` or `wolf:checkpoint:v1` for the
+  corresponding history purpose. A checkpoint requires a captured state.
+  Use `wolf session snapshot <thread>` for a typed comparison snapshot.
+  Use wolf-handoff for changing the owner. Never infer the purpose from a title.
 - note + metric: measurements, when really needed for comparison.
 - thread: multi-step goal; blocked/waiting_answer is a real thread dependency or question, not
   a mandatory status because an executor returned.
@@ -86,3 +90,13 @@ when its grounds exist; the new card references the original evidence, and the o
 not renamed into lesson/complaint. The working archive is not an aggregation queue; recorded
 experience is processed only through an assigned wolf-steward mandate or the `wolf learn due`
 queue (learning mode `suggest`; mode `off` — nothing is assigned or suggested).
+
+## Evidence for a process audit
+
+During a declared audit only, reuse the existing result note tagged
+`wolf:result:v1`. Record the checked IDs and evidence in its body. Tag each
+observed stage once: `wolf:evidence:retrieved` for a match,
+`wolf:evidence:delivered` for a delivered reference, `wolf:evidence:read` for
+a verified read, `wolf:evidence:applied` for a demonstrated effect and
+`wolf:evidence:reused` for application in a later task. Never infer one
+stage from another. No extra record per query. Missing evidence is unknown.

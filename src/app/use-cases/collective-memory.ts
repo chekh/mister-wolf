@@ -5,6 +5,7 @@ import { retrievalSchema } from './adaptive-retrieval.js';
 import { stewardSchema } from './steward.js';
 import type { AgentWiki } from './agent-wiki.js';
 import type { ProjectKnowledge } from './project-knowledge.js';
+import { transferSchema } from './work-transfer.js';
 
 const feedback = z.strictObject({
   id: WikiContributionSchema.shape.id,
@@ -13,6 +14,7 @@ const feedback = z.strictObject({
 });
 export const collectiveSchema = z.discriminatedUnion('action', [
   ...WikiRequestSchema.options,
+  z.strictObject({ action: z.literal('handoff'), input: transferSchema }),
   ...retrievalSchema.options,
   z.strictObject({
     action: z.enum(['map', 'regions', 'dependencies', 'coverage', 'gaps']),
@@ -44,7 +46,8 @@ const requestFamily = (action: unknown): string => {
 export function collectiveMemory(
   pages: AgentWiki,
   knowledge: ProjectKnowledge,
-  review: (input: unknown) => Promise<unknown>
+  review: (input: unknown) => Promise<unknown>,
+  handoff?: (input: unknown) => Promise<unknown>
 ) {
   return {
     async run(raw: unknown) {
@@ -64,6 +67,9 @@ export function collectiveMemory(
           return pages.index.feedback(r.input);
         case 'signals':
           return { signals: pages.index.signals(r.limit) };
+        case 'handoff':
+          if (!handoff) throw new UserFacingError('Handoff unavailable');
+          return handoff(r.input);
         case 'steward':
           return review(r.input);
         case 'context':

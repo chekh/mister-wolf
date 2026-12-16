@@ -4,6 +4,32 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [4.2.0] - 2026-12-17
+
+### Added
+
+- Lead work guidance is now computed in one place and exposed through the existing read-only commands: `wolf brief --topic <goal>` and MCP `brief` include focused Wiki page IDs with revisions and status, matching tool cards with warnings, and the Steward queue state; `wolf call` with a topic or thread uses the same calculation, while topic-less calls only point to `brief`; `wolf recap`, complaint registration and MCP `recap`/`add` show the same queue hint. These queries start no expert, heavy indexing or memory write.
+- Thread history distinguishes purposes with versioned tags (`wolf:result:v1`, `wolf:review:v1`, `wolf:checkpoint:v1`, `wolf:handoff:v1`) and evidence markers. `wolf session snapshot <thread>` stores a deduplicated typed checkpoint; `wolf diff` rejects ordinary reports, wrong threads and malformed states with a clear diagnostic while still reading legacy checkpoints. Council records remain compatible.
+- Unfinished work can be handed off by thread ID: `wolf handoff show|prepare|accept|clarify` and the MCP `wiki` action `handoff` use a compare-and-swap predecessor, serialize concurrent receivers through the memory lock, require independently observed revision, workspace and next step, and return `NEEDS_CONTEXT` on a mismatch. The waiting owner or task is transferred without chat history.
+- The Steward now has a reservation and completion protocol: `wolf steward run --trigger queue --claim` reserves one bounded packet per project for the budget plus 60 seconds, `wolf steward finish --token <token> --outcome reviewed|deferred --evidence <ref>` closes or defers it with a reason, identical completed batches are suppressed, expired reservations recover, and nested runs or reviews are rejected. Queue checks are triggered after accepted stages and complaints without turning every complaint into a critical event.
+- Cross-project documentation indexing: `.wolf/knowledge-projects.json` in the workspace root explicitly enrolls direct child directories; only their `docs/` trees are indexed with each project's own `.gitignore` rules, stable paths distinguish same-name documents, and removing the enrollment or changing a local ignore invalidates the cache.
+- Portable process surface: `wolf process profile <role>` exports host-neutral role instructions, entry skills, granted-rights marker, delegation/load_skill/track_tasks operations, isolation, budget and result channel without requiring an OpenCode plugin; `wolf process skill <name> [reference.md]` reads installed skill text; `wolf process audit [--since <date>]` reports memory-purpose groups, explicit stage evidence (unknown remains `null`) and read-only usage metrics without new raw logs.
+- Agent profiles and skills now carry the corrected process: direct and delegated L0 checkpoints, example-first requirements before approval, artifact refinement and hotfix examples, tool-library search and script disposition, budgeted mandatory reads with an addressed continuation request, explicit wiki guidance before and after substantive work, bounded Steward review and host capability limits.
+- MCP `wiki` now accepts the `handoff` action with nested input, and `council record` accepts `--input -` on stdin; opinion and synthesis envelopes validate `isolation_limits` so a packet-only position carries its stated limits into synthesis.
+
+### Changed
+
+- Agent onboarding no longer claims Wolf memory is the only source of project state: the template now directs substantial work to current Wiki sources and the thread.
+- `wolf steward run` supports `--claim` and `wolf steward finish`; `wolf session snapshot` replaces the removed `checkpoint` command; CLI reference and site command index include the new hidden commands.
+- The project ships `scripts/memory-taxonomy-census.py`, a reproducible taxonomy census for local `.wolf/memory` stores, registered as the `memory-taxonomy-census` tool.
+
+### Fixed
+
+- Nested project documentation hidden by a root `.gitignore` is no longer silently absent from the knowledge graph; enrolled projects' ignores and `.gitignore` changes are respected without touching the global ignore.
+- Steward claim keys are derived from the selected evidence rather than display hints or the current time budget, so hint truncation does not look like a new batch.
+- Malformed or incomplete typed checkpoints produce an explicit checkpoint diagnostic instead of an empty diff.
+- Tool guidance is available to every executor profile that creates scripts, including the developer, and acceptance records script ownership, usage and reviews.
+
 ## [4.1.3] - 2026-12-16
 
 ### Added

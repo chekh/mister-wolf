@@ -10,7 +10,7 @@ export function memoryRecapCommand(): Command {
     .description('Summarize active project memory: rules, threads, blockers, questions, decisions')
     .action(async () => {
       // 2.14 §6.3: relations → счётчик «жалоб без исхода» (нет лога → null, секция опускается)
-      const { store, relations } = createCliContainer(process.cwd());
+      const { store, relations, reviewHint } = createCliContainer(process.cwd());
       // P110: router.log плагина wolf-router (нет файла → delivery = null, секция опускается)
       let routerLogText: string | null = null;
       try {
@@ -21,6 +21,7 @@ export function memoryRecapCommand(): Command {
       const report = await generateRecap({
         store,
         relations,
+        guidance: reviewHint,
         ...(routerLogText !== null ? { routerLogRows: parseRouterLog(routerLogText).rows } : {}),
       });
       console.log(renderRecap(report));

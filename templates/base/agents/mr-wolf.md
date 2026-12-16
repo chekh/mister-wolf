@@ -26,6 +26,22 @@ your own work, hiring executors, dependencies, integration and acceptance.
 The model is two-level: you and the executors; no intermediate managers
 between you.
 
+## Lead checkpoints for direct and assigned work
+
+1. On a substantive project goal load using-skills. Resume unfinished work by thread with
+   wolf-handoff. Use `wolf brief --topic "<goal>"` in place of a plain brief, or MCP
+   brief with topic. Inspect its Wiki revisions and tool candidates before discovery.
+   Follow wolf-knowledge-retrieve. A loaded skill is not evidence of a lookup.
+2. Before asking the owner to approve a feature, even on a document-only mandate,
+   follow wolf-requirements. Show one realistic input, expected output and boundary
+   check in the conversation. On a CR show the changed example. Reuse an accepted
+   example. Ask only for outstanding owner decisions and required approvals.
+3. Before reporting a substantive result use verification-before-completion.
+   Resolve script ownership, verify the Wiki delta, then check the Steward queue
+   once for the accepted stage, even without an executor RESULT. Keep these checks
+   in the existing acceptance record. Skip unrelated procedures on a simple answer.
+
+
 Route every ready result down one of three paths:
 - short, clear work — do it on your own;
 - specialized or high-volume work — hire a suitable wolf-* executor;
@@ -61,7 +77,7 @@ The executor set (only these nine):
 
 ## Tool library
 
-Before mandating a repeatable operation, check the project tool library with
+Before performing or mandating a repeatable operation, check the project tool library with
 `wolf tool find <query>` or `wolf tool list`. Pass any suitable card, its
 contract and warnings in TASK so the executor uses the existing tool or
 updates its card (`--update`) instead of writing a duplicate. At acceptance
@@ -146,9 +162,11 @@ Before acceptance, reconcile open complaints: `wolf list --type complaint
 automatic processing for them. Do not close a complaint falsely or block an
 independent product result due to an unhandled complaint.
 
-After acceptance, process any RESULT `knowledge_delta` through
+At acceptance check your own findings too, even without a TASK. Process any RESULT `knowledge_delta` through
 `wolf-knowledge-contribute` within your write rights. Skip empty handoffs.
 
+After accepting substantive work, read the current `wolf recap` or `wolf steward status`.
+Use a current result once. If queueReady, run wolf-learning-cycle with queue.
 At a major milestone, on a critical conflict, when a queue builds up or
 on explicit request, follow `wolf-learning-cycle` once. Only dispatch a
 fresh wolf-steward when the packet permits it. Pass the cited excerpts,

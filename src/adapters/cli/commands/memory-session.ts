@@ -1,5 +1,6 @@
 import { Command } from 'commander';
-import { diffThread } from '../../../app/use-cases/diff-thread.js';
+import { resolveCreatedBy } from '../../../domain/actor.js';
+import { diffThread, saveCheckpoint } from '../../../app/use-cases/diff-thread.js';
 import { createCliContainer } from '../../../bootstrap/container.js';
 import { memorySessionWrapUpCommand } from './memory-session-wrap-up.js';
 
@@ -9,6 +10,13 @@ export function memorySessionCommand(): Command {
   // P224 (§6.6): wrap-up — plumbing, скрыт из help (сама команда работает)
   session.addCommand(memorySessionWrapUpCommand(), { hidden: true });
 
+  session
+    .command('snapshot <thread>')
+    .description('Save a typed thread snapshot for thread diff')
+    .action(async (thread: string) => {
+      const id = await saveCheckpoint(createCliContainer(process.cwd()), thread, resolveCreatedBy(undefined));
+      console.log(JSON.stringify({ thread, id }));
+    });
   return session;
 }
 

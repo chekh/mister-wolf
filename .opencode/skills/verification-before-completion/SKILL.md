@@ -2,9 +2,27 @@
 name: verification-before-completion
 description: "Apply before asserting readiness, a fix, passing verifications, successful integration or acceptance; also when in doubt about the currency of provided evidence."
 ---
-<!-- wolf:rendered base=SKILL.md set=4.1.3 -->
+<!-- wolf:rendered base=SKILL.md set=4.2.0 -->
 
 # Evidence before the claim
+
+For direct L0 research as well as delegated changes, close the applicable items
+in the existing evidence before the final answer. L1 returns its evidence to L0.
+
+- Replay the agreed example and its boundary for behavior changes.
+- For a script, identify the existing card or explain a one-off probe. Preserve
+  a reusable script outside tmp, verify it, then use `wolf tool register` or
+  `--update` and link the card in the result. Account for each actual use once
+  via `wolf tool use`. Never count discovery as execution.
+- Check accepted evidence for a new finding or correction even without RESULT.
+  Use wolf-knowledge-contribute when warranted. Keep the revision or recorded limit.
+- At substantive stage acceptance L0 checks `wolf recap` or `wolf steward status`
+  once. Follow wolf-learning-cycle on a due queue, major milestone, critical
+  conflict or explicit request. No recursive reviews. A deferred review does
+  not block an independently verified product.
+- When transferring unfinished work, use wolf-handoff. An ordinary reply needs
+  no handoff, empty Wiki edit, new lesson or extra owner approval.
+
 
 Before closing a change the lead reconciles the current contract and durable examples with the accepted revision. Record affected checks, decision links and residual risks in the thread.
 For the relevant steps see [artifact refinement](../using-skills/references/artifact-refinement.md).

@@ -5,6 +5,7 @@
 | A new goal or divergent readings | wolf-brainstorm: the lead checks intent against context and does the addressed reading itself or assigns an executor | A clear goal, boundaries and next step |
 | A clear mandate, sufficient inputs | wolf-brainstorm: state the understanding and continue without ritual questions | Execution within the agreed scope |
 | An answer needs research | the lead assigns wolf-researcher a question with skill, sources and a stop condition | FINDINGS/CONFIDENCE/GAPS |
+| Agreed goal or changed behavior, requirements needed | wolf-requirements then [artifact refinement](artifact-refinement.md) before approval | Owner sees input, expected output and boundary, plus the CR difference |
 | Requirements approved, design needed | wolf-design: contracts and decisions for FULL and new interfaces | A verifiable solution without implementation |
 | Choosing software boundaries, contracts, dependencies | wolf-software-design inside wolf-design; the assigned researcher weighs options and recommends | A justified design for the responsible level to decide |
 

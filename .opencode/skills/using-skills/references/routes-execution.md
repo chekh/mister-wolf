@@ -1,4 +1,4 @@
-<!-- wolf:rendered base=routes-execution.md set=4.1.3 -->
+<!-- wolf:rendered base=routes-execution.md set=4.2.0 -->
 # Planning and execution
 
 Before assigning, the lead (L0) loads the full
@@ -8,6 +8,7 @@ Before assigning, the lead (L0) loads the full
 | When | How to apply | Result |
 | --- | --- | --- |
 | An urgent, bounded defect with a known target | [Hotfix](project-rules.md#hotfix): use one CR and its before/after example before scaffolding | A verified fix with a durable CR outcome |
+| Repeated analysis or script, including direct L0 | [Project tools](project-tools.md) before writing | Checked analogue or verified new card |
 | Implementation or independent behavior verification is ready | [Artifact refinement](artifact-refinement.md): use the same observable example in direct work or pass it in TASK | Evidence that the example and its boundary pass |
 | A shared goal to distribute among executors | the lead assigns wolf-plan and receives ready briefs, dependencies and an integrator, then hires executors | Bounded deliveries, sequential or parallel |
 | Approved inputs, decomposition needed | wolf-plan: the lead or requester identifies the results, dependencies and checks | Executable finite TASKs |

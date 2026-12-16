@@ -7,7 +7,7 @@ import { fileURLToPath } from 'url';
 // ни агентами, ни скиллами; сигналы принимаются без ложного закрытия.
 // 3.2.0 (REQ-02): wolf-steward вернулся в роутинг конечными поручениями
 // (learning mode suggest/apply-approved); гард продолжает запрещать
-// императивы СТАРОГО цикла (recap, aggregate apply, вложенный вызов) и
+// императивы СТАРОГО цикла (aggregate apply, вложенный вызов) и
 // голый legacy-actor `steward`; жалобный контур сохранён (дизъюнктен с base-frames-guard).
 describe('coordinator frame guard (R-14 3.0.0 -> 3.2.0, mr-wolf.md)', () => {
   it('keeps no old-cycle steward imperatives; wolf-steward routed; complaint channel stays', () => {
@@ -15,12 +15,14 @@ describe('coordinator frame guard (R-14 3.0.0 -> 3.2.0, mr-wolf.md)', () => {
       join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'templates', 'base', 'agents', 'mr-wolf.md'),
       'utf-8'
     );
-    // старые маркеры цикла Стюарда отменены — ни recap, ни агрегации, ни вложенного вызова
-    expect(frame).not.toContain('wolf recap');
+    // Queue observation is required, legacy delegation and mutation stay forbidden.
+    expect(frame).toContain('wolf recap');
+    expect(frame).toContain('wolf steward status');
+    expect(frame).toContain('queueReady');
     expect(frame).not.toContain('wolf aggregate apply');
     expect(frame).not.toContain('вложенный вызов');
     // голый legacy-actor `steward` не является целью роутинга; wolf-steward — легален (REQ-02)
-    expect(frame).not.toMatch(/(?<![-\w])steward/i);
+    expect(frame).not.toMatch(/(?:["']steward["']\s*:\s*allow|(?:→|agent:|delegate to |spawn |assign )\s*steward\b)/i);
     // новый состав: wolf-steward разрешён в task-мапе и в ростере
     expect(frame).toContain('"wolf-steward": allow');
     expect(frame).toContain('wolf-steward');

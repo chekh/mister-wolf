@@ -29,6 +29,7 @@ export interface GenerateAgentBriefResult {
 }
 
 export interface GenerateAgentBriefOptions {
+  guidance?: () => Promise<string>;
   /** Контекст micro-notes; не передан — { environment: process.platform }. */
   microNotes?: { context?: MicroNoteContext; budget?: Partial<MicroNoteBudget> };
   knowledgeReferences?: (
@@ -167,13 +168,20 @@ export async function generateAgentBrief(
     }
   }
 
-  const references = await options.knowledgeReferences?.(
-    memoryObjects.filter(
-      (object) => object.review_state === 'accepted' && object.status === 'active' && deliverable(object)
+  let unavailable = false;
+  const references = await options
+    .knowledgeReferences?.(
+      memoryObjects.filter(
+        (object) => object.review_state === 'accepted' && object.status === 'active' && deliverable(object)
+      )
     )
-  );
+    .catch((error) => {
+      if (!options.guidance) throw error;
+      unavailable = true;
+      return [];
+    });
   const description = await buildProjectDescription(deps.fs, root, snapshot);
-  const content = renderBrief(
+  const rendered = renderBrief(
     deps.clock,
     snapshot,
     description,
@@ -185,6 +193,8 @@ export async function generateAgentBrief(
     references
   );
 
+  const notice = unavailable ? '\nKnowledge references unavailable. Check the index and verify primary sources.\n' : '';
+  const content = options.guidance ? rendered + notice + '\n' + (await options.guidance()) + '\n' : rendered;
   const briefPath = join(briefsDir(root), 'agent-brief-latest.md');
   await deps.fs.writeFile(briefPath, content);
 
