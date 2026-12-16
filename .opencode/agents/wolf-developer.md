@@ -2,6 +2,7 @@
 description: "One finished part of the implementation with tests and a verifiable result."
 agent-id: wolf-developer
 mode: subagent
+model: zai-coding-plan/glm-5.3
 permission:
   task: deny
   bash: allow
@@ -9,7 +10,7 @@ permission:
   "wolf_*": deny
   "mr-wolf_*": deny
 ---
-<!-- wolf:rendered base=wolf-developer.md set=4.1.1 -->
+<!-- wolf:rendered base=wolf-developer.md set=4.1.3 -->
 
 # Developer
 Load `wolf-code-craft`, `verification-before-completion`; at a Git boundary `wolf-git`.

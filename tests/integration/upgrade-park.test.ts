@@ -755,8 +755,8 @@ describe('--json парк (T11): wolf.upgrade/1, паритет с тексто�
     const cancelled = await run(false);
     expect(cancelled.doc['schema']).toBe('wolf.upgrade/1');
     expect(cancelled.doc['mode']).toBe('pass');
-    expect(cancelled.doc['exit']).toBe(0); // отменённый проход — не разбор состояния
-    expect(cancelled.exit).toBe(0);
+    expect(cancelled.doc['exit']).toBe(1); // 4.1.3: non-TTY без --yes — отказ, не тихий успех
+    expect(cancelled.exit).toBe(1);
     expect(cancelled.stdout.trim().split('\n')).toHaveLength(1); // единственный документ
     const decisions = cancelled.doc['decisions'] as Array<{ n: number; project: string; path: string; code: string }>;
     expect(decisions.map((d) => d.n)).toEqual(textNumbers);

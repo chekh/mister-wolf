@@ -113,6 +113,27 @@ describe('runDoctor (спека §3: версия бинаря vs схема, в
     expect(report.entries[0].issues).toEqual([]);
   });
 
+  it('4.1.3 (REQ-413-01): baseSetIssues добавляет issue-строки зарегистрированному и cwd-проекту', async () => {
+    const deps = {
+      ...makeDeps([{ path: '/a', schema_version: CURRENT_SCHEMA_VERSION }], ['/a', '/b']),
+      cwd: '/b',
+      baseSetIssues: async (path: string) =>
+        path === '/a' ? ['opencode: base set behind installed map 4.1.3 — run wolf upgrade --yes'] : [],
+    };
+    const report = await runDoctor(deps);
+    expect(report.entries[0]!.issues).toEqual([
+      'opencode: base set behind installed map 4.1.3 — run wolf upgrade --yes',
+    ]);
+    expect(report.entries.some((e) => e.path === '/b')).toBe(false); // чистый cwd без issues не шумит
+
+    const dirtyCwd = await runDoctor({
+      ...makeDeps([{ path: '/a', schema_version: CURRENT_SCHEMA_VERSION }], ['/a', '/b']),
+      cwd: '/b',
+      baseSetIssues: async (path: string) => (path === '/b' ? ['cwd base set issue'] : []),
+    });
+    expect(dirtyCwd.entries.find((e) => e.path === '/b')?.issues).toEqual(['cwd base set issue']);
+  });
+
   it('R04-3 (§4.14): после починки mcp.servers.wolf (writeConfig — тот же вызов, что в init) совет исчезает', async () => {
     const proj = mkdtempSync(join(tmpdir(), 'wolf-doctor-repair-'));
     try {

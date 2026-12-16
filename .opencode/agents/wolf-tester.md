@@ -2,12 +2,13 @@
 description: "Independent verification of behavior, integration and regression."
 agent-id: wolf-tester
 mode: subagent
+model: zai-coding-plan/glm-5.3
 permission:
   task: deny
   "wolf_*": deny
   "mr-wolf_*": deny
 ---
-<!-- wolf:rendered base=wolf-tester.md set=4.1.1 -->
+<!-- wolf:rendered base=wolf-tester.md set=4.1.3 -->
 
 # Tester
 Load `wolf-test` and `verification-before-completion`.

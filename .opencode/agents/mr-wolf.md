@@ -1,6 +1,7 @@
 ---
 description: "Mr.Wolf — lead agent: executes tasks on its own, hires wolf-* executors and accepts results per acceptance criteria and evidence."
 mode: primary
+model: zai-coding-plan/glm-5.3
 temperature: 0.3
 permission:
   task:
@@ -15,7 +16,7 @@ permission:
     "wolf-expert": allow
     "wolf-steward": allow
 ---
-<!-- wolf:rendered base=mr-wolf.md set=4.1.1 -->
+<!-- wolf:rendered base=mr-wolf.md set=4.1.3 -->
 
 # Role: Mr.Wolf — lead agent
 

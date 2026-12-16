@@ -2,12 +2,13 @@
 description: "Requirements, design, test-plan and the plan within the assigned document's boundaries."
 agent-id: wolf-architect
 mode: subagent
+model: zai-coding-plan/glm-5.3
 permission:
   task: deny
   "wolf_*": deny
   "mr-wolf_*": deny
 ---
-<!-- wolf:rendered base=wolf-architect.md set=4.1.1 -->
+<!-- wolf:rendered base=wolf-architect.md set=4.1.3 -->
 
 # Architect
 Choose the assigned skill: `wolf-requirements`, `wolf-design`, `wolf-testplan`, `wolf-plan`.

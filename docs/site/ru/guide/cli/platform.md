@@ -172,7 +172,9 @@ wolf validate --fix
 
 ## `wolf doctor`
 
-Проверить все зарегистрированные проекты: binary vs schema version, платформенные конфиги, чистка мёртвых записей.
+Проверить все зарегистрированные проекты: binary vs schema version, платформенные конфиги, актуальность базового набора, чистка мёртвых записей.
+
+Для проекта с `.opencode` `wolf doctor` сверяет доставленный базовый набор с картой установленного релиза и сообщает `opencode: base set behind installed map <версия> — run wolf upgrade --yes` или `opencode: base set needs a decision — run wolf upgrade --review`; актуальные проекты молчат в этой проверке.
 
 У найденного конфига opencode проверяется и то, что пишет адаптер: `default_agent`, `experimental.subagent_depth` ≥ 2, deprecated верхнеуровневый `subagent_depth` (сообщается как игнорируемый opencode v2), легаси-плоская запись `mcp.wolf` (сообщается как deprecated: наша — «migrate», чужая — не трогается), а также frontmatter managed-агента со смешанными v1/v2-полями. Читаются обе проектные локации конфига — корневой `opencode.json(c)` и `.opencode/opencode.json(c)`, где последний перекрывает первый, как их мержит opencode. `--repair` канонизирует конфиг — пишет нативную MCP-запись и `experimental.subagent_depth` — помимо ремонта хранилища.
 
@@ -296,8 +298,9 @@ Exit-коды: `0` — готово (или делать нечего), `1` — 
 проект требует решения (mutated/conflict — mutated-файлы не перезаписываются,
 решение остаётся за владельцем — либо `diverged`-лицо памяти: это зона
 Стюарда, глаголом `--resolve` не адресуется). Не-TTY запуск без `--yes`
-печатает план и останавливается с `Cancelled: --yes is required` — exit `0`,
-без изменений. Если spawn ре-исполняемого бинарника упал после успешной
+печатает план и останавливается с `Cancelled: --yes is required` — exit `1`,
+без изменений; для применения нужен `--yes`. Интерактивный отказ по-прежнему
+даёт exit `0`. Если spawn ре-исполняемого бинарника упал после успешной
 npm-фазы, wolf печатает `CLI updated; projects not touched — run wolf upgrade
 again for the project pass` и выходит с `1`: npm-фаза идемпотентна — просто
 повторите `wolf upgrade`, продолжение начнётся с проектного прохода.

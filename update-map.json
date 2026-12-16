@@ -1,6 +1,6 @@
 {
-  "version": "4.1.2",
-  "prev": "4.1.1",
+  "version": "4.1.3",
+  "prev": "4.1.2",
   "files": [
     {
       "path": "base/agents/mr-wolf.md",
@@ -305,7 +305,7 @@
     {
       "path": "base/skills/wolf-release/SKILL.md",
       "kind": "skill",
-      "category": "unchanged"
+      "category": "changed"
     },
     {
       "path": "base/skills/wolf-requirements/SKILL.md",

@@ -292,7 +292,9 @@ Options:
 
 ## wolf doctor
 
-Check all registered projects: binary vs schema version, platform configs, prune dead entries.
+Check all registered projects: binary vs schema version, platform configs, base-set freshness, prune dead entries.
+
+For a project with `.opencode`, doctor compares its delivered base set with the installed release map and reports `opencode: base set behind installed map <version> — run wolf upgrade --yes` or `opencode: base set needs a decision — run wolf upgrade --review`; current projects stay silent on this check.
 
 For a detected opencode config it also checks what the adapter writes: `default_agent`, `experimental.subagent_depth` ≥ 2, the deprecated top-level `subagent_depth` (reported as ignored by opencode v2), a legacy flat `mcp.wolf` entry (reported as deprecated: ours as `migrate`, a foreign one as left untouched), and a managed agent file whose frontmatter mixes v1 and v2 fields. Both project config locations are read — the root `opencode.json(c)` and `.opencode/opencode.json(c)`, the latter overriding the former, as opencode merges them. `--repair` canonicalizes the config — it writes the native MCP entry and `experimental.subagent_depth` — besides repairing storage.
 
@@ -398,6 +400,6 @@ updated 1 · up-to-date 0 · worktree 0 · pinned 0 · missing 0 · needs decisi
 warn: Done with attention
 ```
 
-Exit codes: `0` — done (or nothing to do), `1` — failed (npm error, project step error, argument error), `2` — done with attention: at least one project needs a decision (mutated/conflict — the decision stays with the owner — or a `diverged` memory face, which is the Steward's zone and not addressable by `--resolve`). In a non-TTY run without `--yes` the projects pass prints the plan and stops with `Cancelled: --yes is required` — exit `0`, no changes. If the spawn of the re-executed binary fails after a successful npm phase, wolf prints `CLI updated; projects not touched — run wolf upgrade again for the project pass` and exits `1`: the npm phase is idempotent, so simply re-running `wolf upgrade` resumes with the projects pass.
+Exit codes: `0` — done (or nothing to do), `1` — failed (npm error, project step error, argument error), `2` — done with attention: at least one project needs a decision (mutated/conflict — the decision stays with the owner — or a `diverged` memory face, which is the Steward's zone and not addressable by `--resolve`). In a non-TTY run without `--yes` the projects pass prints the plan and stops with `Cancelled: --yes is required` — exit `1`, no changes; pass `--yes` to apply. An interactive refusal still exits `0`. If the spawn of the re-executed binary fails after a successful npm phase, wolf prints `CLI updated; projects not touched — run wolf upgrade again for the project pass` and exits `1`: the npm phase is idempotent, so simply re-running `wolf upgrade` resumes with the projects pass.
 
 What it does **not** guarantee: the update map covers only the files listed for a release — files outside it are not verified; `unknown` projects get no claims; deletions happen only with explicit confirmation; unregistered projects are only reported by the scan hint (top-5 by recency), never written. Memory (`.wolf/`) is never touched by any pass — face mutations go through the complaint loop and the Steward. Dev/linked CLI installs are refused honestly (self-update would break the link). There is no content auto-merge: a decision is whole-file `take` or `keep`.

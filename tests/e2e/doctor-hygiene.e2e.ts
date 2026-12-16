@@ -3,6 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync, realpathSync }
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { ensureBuilt, runCli, repoRoot } from './helpers.js';
+import { OpencodeBaseSetRenderer } from '../../src/adapters/render/opencode/opencode-renderer.js';
+import { templatesRoot, harnessTemplatesRoot } from '../../src/adapters/render/templates-root.js';
 import { ProjectsRegistry } from '../../src/adapters/fs/projects-registry.js';
 
 // P331/2.14 §11.4 (критерии 2–3): песочницы чистятся с пометкой, призрак-детект
@@ -54,6 +56,23 @@ describe('wolf doctor hygiene e2e (P331/2.14 §11.4)', () => {
     const paths = (await sandboxedRegistry(sb).list()).map((p) => p.path);
     expect(paths).not.toContain(sandboxEntry);
     expect(paths).toContain(repoRoot);
+  });
+
+  it('4.1.3: cwd with stale base set → issue with wolf upgrade --yes hint', async () => {
+    const sb = mkdtempSync(join(tmpdir(), 'wolf-doc-base-sb-'));
+    dirs.push(sb);
+    const proj = mkdtempSync(join(tmpdir(), 'wolf-doc-base-proj-'));
+    dirs.push(proj);
+    const renderer = new OpencodeBaseSetRenderer(templatesRoot(), {
+      harnessTemplatesRoot: harnessTemplatesRoot('opencode'),
+    });
+    await renderer.renderBaseSet(proj, { models: 'omit' });
+    rmSync(join(proj, '.opencode', 'agents', 'mr-wolf.md'));
+
+    const res = runCli(['doctor'], proj, { WOLF_SANDBOX: sb });
+    expect(res.status, res.stderr).toBe(0);
+    expect(res.stdout).toContain('opencode: base set behind installed map');
+    expect(res.stdout).toContain('run wolf upgrade --yes');
   });
 
   it('cwd с маркером AGENTS.md без .wolf/memory → issue «памяти нет — wolf init»', () => {

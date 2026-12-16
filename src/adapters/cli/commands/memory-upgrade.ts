@@ -280,7 +280,8 @@ export async function runUpgradeHere(deps: UpgradeHereDeps, opts: UpgradeHereOpt
   if (!proceed) {
     const finalText = declinedByUser ? 'Cancelled — no changes' : 'Cancelled: --yes is required';
     return {
-      exitCode: 0,
+      // 4.1.3: TTY-decline — exit 0; не-TTY без --yes — exit 1 (решение выше).
+      exitCode: declinedByUser ? 0 : 1,
       report: { kind: 'section', title: HERE_TITLE, children: [plan, line('info', finalText, true)] },
       project: {
         name: basename(deps.cwd),
@@ -1190,7 +1191,7 @@ function freshnessDetails(f: ProjectFreshness): string | null {
   return parts.length > 0 ? parts.join(' · ') : null;
 }
 
-const stampNote = (root: string): string => {
+export const stampNote = (root: string): string => {
   const stamps = stampVersions(root);
   const floor = stamps.min !== null && stamps.min !== stamps.max ? ` (stamps from ${stamps.min})` : '';
   return `stamps ${stamps.max ?? 'unknown'}${floor}`;

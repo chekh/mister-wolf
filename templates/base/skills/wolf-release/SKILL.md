@@ -15,3 +15,11 @@ authorized release, verify artifact/operability by the project scenario.
 A failure → addressed diagnostics, not a success declaration.
 Final: revision, what was released, evidence, constraints, status.
 Do not create your own release engine.
+
+When the released artifact delivers a wolf base set, publication alone is not
+delivery to the registered projects: run `wolf upgrade --yes` with the released
+CLI (it installs the npm package, then the projects pass re-renders stamped
+files), then run `wolf upgrade --check` and require every registered project
+to report `current` with the new stamps. If projects are behind or need a
+decision, record them and the command that finishes the delivery instead of
+reporting success.

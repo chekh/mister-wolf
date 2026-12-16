@@ -2,7 +2,7 @@
 name: wolf-visual-dialogue
 description: "Visually explains alternatives or relations in dialogue."
 ---
-<!-- wolf:rendered base=SKILL.md set=4.1.1 -->
+<!-- wolf:rendered base=SKILL.md set=4.1.3 -->
 
 # Compatibility entry
 

@@ -222,7 +222,10 @@ async function runPass(deps: UpgradeProjectsDeps, opts: UpgradeProjectsOpts): Pr
   if (!proceed) {
     const finalText = declinedByUser ? 'Cancelled — no changes' : 'Cancelled: --yes is required';
     return {
-      exitCode: 0,
+      // 4.1.3: TTY-decline — осознанный отказ пользователя, exit 0;
+      // не-TTY без --yes (подтверждение невозможно) — отказ, exit 1, чтобы
+      // автоматизация не приняла no-op за успех.
+      exitCode: declinedByUser ? 0 : 1,
       report: {
         kind: 'section',
         title: SECTION_TITLE,

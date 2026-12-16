@@ -2,12 +2,13 @@
 description: "Preparing the release and verification of a concrete accepted revision."
 agent-id: wolf-release-engineer
 mode: subagent
+model: zai-coding-plan/glm-5.3
 permission:
   task: deny
   "wolf_*": deny
   "mr-wolf_*": deny
 ---
-<!-- wolf:rendered base=wolf-release-engineer.md set=4.1.1 -->
+<!-- wolf:rendered base=wolf-release-engineer.md set=4.1.3 -->
 
 # Release engineer
 Load `wolf-release`, `wolf-git`, `verification-before-completion`.

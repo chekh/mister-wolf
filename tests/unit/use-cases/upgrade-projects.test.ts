@@ -167,17 +167,17 @@ describe('runUpgradeProjects (T7: оркестратор прохода парк
     expect(res.exitCode).toBe(0);
   });
 
-  it('R02.3: не-TTY без --yes (и TTY без confirm) — «Cancelled: --yes is required», шаги не идут', async () => {
+  it('R02.3 (4.1.3): не-TTY без --yes (и TTY без confirm) — «Cancelled: --yes is required», exit 1, шаги не идут', async () => {
     const runStep = fakeRunStep();
     const deps = makeDeps({ runStep, registry: registryOf([entry(projA)]) });
 
     const nonTty = await runUpgradeProjects(deps, { yes: false, tty: false });
-    expect(nonTty.exitCode).toBe(0);
+    expect(nonTty.exitCode).toBe(1); // 4.1.3: подтверждение невозможно — не тихий успех
     expect(plain(nonTty)).toContain('Cancelled: --yes is required');
     expect(plain(nonTty)).toContain('plan: '); // список выведен, проход пропущен
 
     const ttyNoConfirm = await runUpgradeProjects(deps, { yes: false, tty: true });
-    expect(ttyNoConfirm.exitCode).toBe(0);
+    expect(ttyNoConfirm.exitCode).toBe(1);
     expect(plain(ttyNoConfirm)).toContain('Cancelled: --yes is required');
     expect(runStep).not.toHaveBeenCalled();
   });

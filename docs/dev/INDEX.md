@@ -39,6 +39,7 @@
 | tool-reuse | 2026-12-15 | 4.1.0 · Tool Reuse — поиск, переиспользование и отзывы об инструментах | approved | full |
 | tool-reuse-411 | 2026-12-15 | 4.1.1 · Tool Reuse — исправления по ревью | approved | fix |
 | tool-reuse-412 | 2026-12-16 | 4.1.2 · Tool Reuse — патч по ревью 4.1.1 | approved | fix |
+| upgrade-followup | 2026-12-16 | 4.1.3 · Follow-up обновления парка — доставка нового base set и видимость устаревания | approved | fix |
 
 ## Волны
 

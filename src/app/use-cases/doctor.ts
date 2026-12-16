@@ -34,6 +34,8 @@ export interface DoctorDeps {
   detectMismatch?: (path: string) => Promise<string[]>;
   /** 3.15.0 phase B (REQ-B6): статус embeddings как issue-строки; нет — проверка отключена. */
   embeddingsIssues?: (path: string) => Promise<string[]>;
+  /** 4.1.3 (REQ-413-01): устаревший/требующий решения base set как issue-строки; нет — проверка отключена. */
+  baseSetIssues?: (path: string) => Promise<string[]>;
 }
 
 /** Маркер onboarding-блока, который wolf init/sync штампует в AGENTS.md/CLAUDE.md. */
@@ -114,6 +116,7 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
     }
     issues.push(...(await ghostIssues(deps, proj.path)));
     issues.push(...((await deps.embeddingsIssues?.(proj.path)) ?? []));
+    issues.push(...((await deps.baseSetIssues?.(proj.path)) ?? []));
     entries.push({ path: proj.path, status, schemaVersion, issues });
   }
   // призрак-детект cwd (§8.2): незарегистрированный cwd проверяется тоже; запись
@@ -126,6 +129,7 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorReport> {
       ...(await ghostIssues(deps, cwd)),
       ...((await deps.detectMismatch?.(cwd)) ?? []),
       ...((await deps.embeddingsIssues?.(cwd)) ?? []),
+      ...((await deps.baseSetIssues?.(cwd)) ?? []),
     ];
     if (issues.length > 0) {
       const { status, schemaVersion } = classify(await deps.readSchema(cwd));

@@ -2,13 +2,14 @@
 description: "Research into the assigned question or diagnostics of a concrete unknown."
 agent-id: wolf-researcher
 mode: subagent
+model: zai-coding-plan/glm-5.3
 temperature: 0.2
 permission:
   task: deny
   "wolf_*": deny
   "mr-wolf_*": deny
 ---
-<!-- wolf:rendered base=wolf-researcher.md set=4.1.1 -->
+<!-- wolf:rendered base=wolf-researcher.md set=4.1.3 -->
 
 # Researcher
 Primary skill `wolf-debug` for a defect; otherwise research per the TASK.

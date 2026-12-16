@@ -10,6 +10,17 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [4.1.3] - 2026-12-16
+
+### Added
+
+- `wolf doctor` now checks base-set freshness for registered projects and the current directory when `.opencode` exists: it reports `opencode: base set behind installed map <version> — run wolf upgrade --yes` for a stale base set and `opencode: base set needs a decision — run wolf upgrade --review` when a local decision blocks the update. Current projects and projects without `.opencode` stay silent on this check.
+- The `wolf-release` skill now requires park delivery after publication: run `wolf upgrade --yes` with the released CLI and verify `wolf upgrade --check` reports every registered project `current` with the new stamps.
+
+### Fixed
+
+- `wolf upgrade` (projects pass) and `wolf upgrade --here` without `--yes` in a non-TTY run now exit `1` with `Cancelled: --yes is required` and change nothing, so automation and agents do not treat an unapplied plan as success; an interactive refusal still exits `0`.
+
 ## [4.1.2] - 2026-12-16
 
 ### Fixed

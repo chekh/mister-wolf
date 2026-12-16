@@ -203,13 +203,13 @@ describe('T14: парк из 3 проектов — все режимы волн
     expect(review.stdout).toContain('apply a decision:');
     expect(treeSnapshot()).toEqual(before);
 
-    // Паритет нумерации: bare `--json` (non-TTY без --yes — отменённый проход, exit 0)
+    // Паритет нумерации: bare `--json` (non-TTY без --yes — отменённый проход, exit 1 с 4.1.3)
     const pass = run(['upgrade', '--json'], park);
-    expect(pass.status).toBe(0);
+    expect(pass.status).toBe(1);
     const doc = json(pass) as unknown as PassJson;
     expect(doc.schema).toBe('wolf.upgrade/1');
     expect(doc.mode).toBe('pass');
-    expect(doc.exit).toBe(0);
+    expect(doc.exit).toBe(1);
     expect(doc.decisions.map((d) => [d.n, d.project, d.path])).toEqual([
       [1, 'p-decisions', '.opencode/agents/mr-wolf.md'],
       [2, 'p-decisions', '.opencode/command/analyze-doc.md'],
