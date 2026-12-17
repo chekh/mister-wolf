@@ -240,6 +240,15 @@ After integration, the source branch is closed to new tasks. Before deletion, th
 
 ## 11. The integration queue into main
 
+Scope (5.0.1): for an owner-directed operation the default is Standard.
+The host's native merge mechanism, bound to the reviewed source SHA, is
+the authorized handler under §12. Apply the project's required gates,
+verify the merged result and follow post-merge CI on its actual SHA.
+The exact candidate, custom publisher and queue requirements throughout
+this policy (including G5) apply only under explicitly selected Strict
+policy. Never downgrade a project requirement or bypass server controls.
+The remainder of §11 specifies Strict.
+
 ### 11.1. Storage and triggering
 
 The queue is open MRs in `main` with a valid readiness mark for a specific source SHA. The queue is not stored solely in pending CI runs. One integration handler works at a time for one repository.

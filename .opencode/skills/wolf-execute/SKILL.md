@@ -2,7 +2,7 @@
 name: wolf-execute
 description: "Apply as an executor when performing an assigned finite subtask under an approved plan or allowed brief; and when continuing the same result."
 ---
-<!-- wolf:rendered base=SKILL.md set=5.0.0 -->
+<!-- wolf:rendered base=SKILL.md set=5.0.1 -->
 
 # Executing a finite mandate
 
@@ -53,7 +53,9 @@ return to the same executor, the second to a fresh instance.
    finding. Return the evidence in RESULT within the existing TASK budget.
    An executor (L1) does not hire or integrate; the lead keeps its own
    hiring and integration responsibility.
-5. If scripts were created or changed, return purpose, paths, verification,
+5. Count inline shell programs, SQL and heredocs as scripts too. A session
+   analysis query can be reused even if its output was requested only once.
+   Check the example before returning. If scripts were created or changed, return purpose, paths, verification,
    whether to keep them, the card IDs of tools used or created and any
    significant review: a `howto`/`pitfall` note linked canonically via
    `--set related.decisions=mem_<tool-id>` or a markdown link

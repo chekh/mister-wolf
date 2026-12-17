@@ -1,4 +1,4 @@
-<!-- wolf:rendered base=routes-capabilities.md set=5.0.0 -->
+<!-- wolf:rendered base=routes-capabilities.md set=5.0.1 -->
 # Skill development
 
 | When | How to apply | Result |

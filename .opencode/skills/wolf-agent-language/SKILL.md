@@ -2,9 +2,22 @@
 name: wolf-agent-language
 description: "Internal TASK/RESULT/QUESTION/BLOCKED/UPDATE/FINDING and handoff between agents."
 ---
-<!-- wolf:rendered base=SKILL.md set=5.0.0 -->
+<!-- wolf:rendered base=SKILL.md set=5.0.1 -->
 
 # Internal agent language
+
+## Recognize knowledge within this project
+
+You are temporary. Earlier agents may have solved this here. A verified
+method, example, boundary, failure or tool can save the next agent work.
+Use supplied Wiki evidence and tool matches before rediscovery. Search
+within permitted project scope or ask L0 for missing evidence. First use
+in this session does not imply a one-off. A SQL query or Python heredoc
+analyzing sessions is executable knowledge even without a file. Return
+reusable purpose, method, test and source to L0 in RESULT. Skip trivial
+commands such as git status. Never expand rights or cross project boundaries.
+Before implementing observable behavior, state a realistic input, expected
+output and failure case. Check the actual result against them.
 
 The vocabulary is stable; only a skill-owner decision extends it. Answer humans in plain language. Slots are compact;
 the explanation inside is precise plain text. Use a task ID and revision, not "as above".

@@ -10,7 +10,7 @@ permission:
   "wolf_*": deny
   "mr-wolf_*": deny
 ---
-<!-- wolf:rendered base=wolf-developer.md set=5.0.0 -->
+<!-- wolf:rendered base=wolf-developer.md set=5.0.1 -->
 
 # Developer
 On PR/MR creation or update, including hotfix and rework, return host,

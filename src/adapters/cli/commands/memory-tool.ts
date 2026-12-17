@@ -232,7 +232,7 @@ export function memoryToolCommand(): Command {
         { store, fs, baseDir: process.cwd() },
         { status: options.status, tag: options.tag }
       );
-      const nameW = 24;
+      const nameW = tools.reduce((width, tool) => Math.max(width, tool.name.length + 2), 24);
       const statusW = 12;
       const usageW = 14;
       const lastUsedW = 28;

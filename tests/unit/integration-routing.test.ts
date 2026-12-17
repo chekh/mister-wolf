@@ -138,3 +138,25 @@ describe('primary branch handoff', () => {
     }
   });
 });
+
+describe('5.0.1 policy selection', () => {
+  it('keeps post-merge CI and source binding on the native path', () => {
+    const [standard, strict] = base('skills/wolf-integration/SKILL').split('## Strict only');
+    expect(standard).toContain('Standard is the default');
+    expect(standard).toContain('--match-head-commit S');
+    expect(standard).toContain('--raw-field sha=S');
+    expect(standard).toContain('after merging');
+    expect(standard).toContain('changed S needs fresh acceptance');
+    expect(standard).not.toContain('NO_SAFE_PUBLISHER');
+    expect(strict).toContain('NO_SAFE_PUBLISHER');
+    expect(strict).toContain('NO_CANDIDATE_CI');
+  });
+  it('keeps project discovery local and recognizes inline work', () => {
+    const lead = base('agents/mr-wolf');
+    expect(lead).toContain('Never hire an architect');
+    expect(lead).toContain('WOLF_LOOKUP_TIMEOUT_MS');
+    expect(lead).toContain('inline Python heredocs');
+    expect(lead).toContain('input → expected result plus a counterexample');
+    expect(base('skills/wolf-agent-language/SKILL')).toContain('cross project boundaries');
+  });
+});

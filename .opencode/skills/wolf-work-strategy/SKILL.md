@@ -2,7 +2,7 @@
 name: wolf-work-strategy
 description: "Choosing the direct path to the result, stopping the research and a question to the requester."
 ---
-<!-- wolf:rendered base=SKILL.md set=5.0.0 -->
+<!-- wolf:rendered base=SKILL.md set=5.0.1 -->
 
 # Compatibility entry
 
