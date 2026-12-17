@@ -1,4 +1,4 @@
-# wolf:rendered base=gitlab-mr.py set=4.3.0
+# wolf:rendered base=gitlab-mr.py set=5.0.0
 """GitLab inspection and isolated local merge candidate. No remote writes."""
 import argparse
 import json
@@ -12,6 +12,12 @@ from urllib.parse import quote
 
 class Stop(Exception):
     pass
+
+
+class JsonArgumentParser(argparse.ArgumentParser):
+    def error(self, message):
+        print(json.dumps({"outcome": "BLOCKED", "reason": "INVALID_ARGS"}))
+        raise SystemExit(2)
 
 
 def run(*args, cwd=None, env=None):
@@ -35,9 +41,9 @@ def oid(value):
 
 
 def inspect(a, info):
-    def api(path):
-        return json.loads(run('glab', 'api', '--hostname', a.host,
-                              f'projects/{a.project}/{path}'))
+    def api(path=''):
+        endpoint = f'projects/{a.project}' + (f'/{path}' if path else '')
+        return json.loads(run('glab', 'api', '--hostname', a.host, endpoint))
     mr = api(f'merge_requests/{a.iid}')
     require(mr['iid'] == a.iid and mr['project_id'] == a.project and
             mr['target_branch'] == a.target, 'WRONG_MR')
@@ -45,6 +51,10 @@ def inspect(a, info):
     pipe = mr.get('head_pipeline') or {}
     info.update(source=source, state=mr['state'], pipeline={k: pipe.get(k)
                 for k in ('id', 'sha', 'status')}, merge_status=mr.get('detailed_merge_status'))
+    project = api()
+    info['project_rules'] = {k: project.get(k) for k in (
+        'merge_method', 'only_allow_merge_if_pipeline_succeeds',
+        'only_allow_merge_if_all_discussions_are_resolved')}
     if mr['state'] == 'merged':
         info['reported_merge'] = mr.get('merge_commit_sha')
         raise Stop('RECONCILE_MERGED')
@@ -52,8 +62,15 @@ def inspect(a, info):
     require(source == a.source, 'STALE_SOURCE')
     require(mr.get('blocking_discussions_resolved') is True, 'CHECK_DISCUSSIONS')
     require(mr.get('has_conflicts') is False, 'CHECK_CONFLICTS')
+    approvals = api(f'merge_requests/{a.iid}/approvals')
+    info.update(approved=approvals.get('approved'),
+                approvals_required=approvals.get('approvals_required'),
+                approvals_left=approvals.get('approvals_left'))
+    require(info['approved'] is True and info['approvals_left'] == 0, 'CHECK_APPROVALS')
     branch = api('repository/branches/' + quote(a.target, safe=''))
     require(branch['name'] == a.target, 'WRONG_BRANCH')
+    info['protected'] = branch.get('protected')
+    require(info['protected'] is True, 'UNPROTECTED_TARGET')
     tip = oid(branch['commit']['id'])
     info['base'] = tip
     if a.base:
@@ -61,8 +78,22 @@ def inspect(a, info):
     return tip
 
 
+def validate_build_path(path):
+    p = Path(path)
+    require(p.is_absolute(), 'CHECK_BUILD_INPUT')
+    resolved = p.resolve()
+    roots = [Path.cwd().resolve()]
+    try:
+        roots.append(Path(run('git', 'rev-parse', '--show-toplevel')).resolve())
+    except Stop:
+        pass
+    for root in roots:
+        require(resolved != root and root not in resolved.parents, 'CHECK_BUILD_INPUT')
+    return resolved
+
+
 def build(a, tip, info):
-    repo = Path(a.build).resolve()
+    repo = validate_build_path(a.build)
     repo.mkdir(mode=0o700, exist_ok=False)
     env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
     env.update(GIT_TERMINAL_PROMPT='0', GIT_NO_REPLACE_OBJECTS='1')
@@ -87,7 +118,7 @@ def build(a, tip, info):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = JsonArgumentParser(description=__doc__)
     for key in ('host', 'project', 'iid', 'target', 'source'):
         parser.add_argument('--' + key, required=True, type=int if key in ('project','iid') else str)
     for key in ('base', 'build', 'remote', 'task'):
@@ -101,7 +132,10 @@ def main():
         oid(a.source)
         if a.base:
             oid(a.base)
-        run('git', 'check-ref-format', 'refs/heads/' + a.target)
+        try:
+            run('git', 'check-ref-format', 'refs/heads/' + a.target)
+        except Stop:
+            raise Stop('INVALID_TARGET')
         tip = inspect(a, info)
         if a.build:
             require(a.base and a.task and re.fullmatch(r'[A-Za-z0-9_.@-]+', a.task)

@@ -1,4 +1,4 @@
-<!-- wolf:rendered base=techniques.md set=4.3.0 -->
+<!-- wolf:rendered base=techniques.md set=5.0.0 -->
 # Addressed diagnostic techniques
 
 Choose the technique that fits the assigned question. It does not widen

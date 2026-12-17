@@ -16,7 +16,7 @@ permission:
     "wolf-expert": allow
     "wolf-steward": allow
 ---
-<!-- wolf:rendered base=mr-wolf.md set=4.3.0 -->
+<!-- wolf:rendered base=mr-wolf.md set=5.0.0 -->
 
 # Role: Mr.Wolf — lead agent
 

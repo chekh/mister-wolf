@@ -2,7 +2,7 @@
 name: wolf-skill-intake
 description: "Evaluate an external skill before explicitly assigned inclusion in the base set."
 ---
-<!-- wolf:rendered base=SKILL.md set=4.3.0 -->
+<!-- wolf:rendered base=SKILL.md set=5.0.0 -->
 
 # Compatibility entry
 

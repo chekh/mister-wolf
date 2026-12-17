@@ -25,6 +25,16 @@ describe('primary branch handoff', () => {
     ]) {
       expect(role).toContain(rule);
     }
-    expect(base('skills/wolf-integration/SKILL')).toContain('NO_SAFE_PUBLISHER');
+    const skill = base('skills/wolf-integration/SKILL');
+    for (const rule of [
+      'NO_SAFE_PUBLISHER',
+      'Only L0 accepts content',
+      'resolves blocking findings',
+      'helper JSON',
+      'trusted TASK policy',
+      'never invent API calls',
+    ]) {
+      expect(skill).toContain(rule);
+    }
   });
 });

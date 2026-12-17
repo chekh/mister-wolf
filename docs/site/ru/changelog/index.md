@@ -10,17 +10,22 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
-## [4.3.0] - 2026-12-17
+## [5.0.0] - 2026-12-17
+
+### Breaking changes
+
+- The active base-set role `wolf-release-engineer` is replaced by `wolf-integrator`; references to the old agent name in prompts or local files no longer resolve as an active base-set role. This is a major version under SemVer, following the 3.0.0 precedent for removing documented agents.
+- Migration on upgrade: `update-map.json` marks `base/agents/wolf-release-engineer.md` as `removed` and `base/agents/wolf-integrator.md`, `base/skills/wolf-integration/SKILL.md` and `base/skills/wolf-integration/scripts/gitlab-mr.py` as `new`. The removed old role is backed up under `.wolf/backup/upgrade/<date>/` before removal, so locally edited old-role content is preserved in that backup. A local file already occupying `.opencode/agents/wolf-integrator.md` is preserved and reported as `conflict` requiring an explicit `--resolve` decision before the managed role is activated; the old role is removed in the same pass, so two active roles are not left. A repeated upgrade is idempotent and reports the project current.
 
 ### Added
 
 - The `wolf-integrator` role replaces `wolf-release-engineer` with two explicit mandates under TASK `kind=release`: `INPUT mode=integrate` verifies technical PR/MR gates and builds an isolated local integration candidate, while `INPUT mode=release` prepares and publishes a release; a missing mode returns `NEEDS_CONTEXT`. The role stays L1 with task, `wolf_*` and `mr-wolf_*` permissions denied and no memory-write or hiring rights.
-- The `wolf-integration` skill and its local helper `scripts/gitlab-mr.py` inspect GitLab MR facts and build `refs/wolf/candidate` in a fresh bare repository with `git merge-tree` and `git commit-tree`; the helper performs no remote writes, and publication requires an approved serialized server-side mechanism, otherwise the result is `BLOCKED` / `NO_SAFE_PUBLISHER`.
+- The `wolf-integration` skill and its local helper `scripts/gitlab-mr.py` inspect GitLab MR facts and build `refs/wolf/candidate` in a fresh bare repository with `git merge-tree` and `git commit-tree`; the helper checks approvals, target-branch protection and project merge rules through trusted read-only API calls, performs no remote writes, and publication requires an approved serialized server-side mechanism, otherwise the result is `BLOCKED` / `NO_SAFE_PUBLISHER`.
 - The lead routes every accepted primary-branch PR/MR, including hotfixes and release preparation branches, to `wolf-integrator` before closure; the developer returns the MR identifier and published SHA to the lead and never merges into the primary branch.
 
 ### Changed
 
-- `update-map.json` declares `.opencode/agents/wolf-release-engineer.md` as `removed` and `.opencode/agents/wolf-integrator.md` plus the `wolf-integration` skill and script as `new`; modified lead, developer, complain command, AGENTS onboarding and skills are `changed`. Management of locally edited files and backups is unchanged.
+- `update-map.json` declares `base/agents/wolf-release-engineer.md` as `removed`, `base/agents/wolf-integrator.md`, `base/skills/wolf-integration/SKILL.md` and `base/skills/wolf-integration/scripts/gitlab-mr.py` as `new`, and `base/agents/mr-wolf.md`, `base/agents/wolf-developer.md`, `base/commands/complain.md`, `base/skills/wolf-git/SKILL.md` and `base/skills/wolf-release/SKILL.md` as `changed`. `templates/base/AGENTS.md` is not a `files` entry in `update-map.json`: it is tracked separately as the `agents_md` category (`changed`, `append-block`) and updated outside the file-target list. Management of locally edited files and backups is unchanged.
 
 ## [4.2.1] - 2026-12-17
 

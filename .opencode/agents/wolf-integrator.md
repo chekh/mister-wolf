@@ -8,7 +8,7 @@ permission:
   "wolf_*": deny
   "mr-wolf_*": deny
 ---
-<!-- wolf:rendered base=wolf-integrator.md set=4.3.0 -->
+<!-- wolf:rendered base=wolf-integrator.md set=5.0.0 -->
 
 # Integrator
 

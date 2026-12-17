@@ -31,6 +31,7 @@ const BANNED = [
   'worker-expert',
   'wolf-router',
   'wolf-session-start',
+  'wolf-release-engineer',
 ];
 
 function* walk(dir: string): Generator<string> {
@@ -56,6 +57,10 @@ describe('состав набора (S-DELIVERY 3.0.0)', () => {
       .filter((f) => f.endsWith('.md'))
       .sort();
     expect(files).toEqual([...AGENTS].sort().map((a) => `${a}.md`));
+  });
+
+  it('старая роль wolf-release-engineer отсутствует в активном наборе', () => {
+    expect(existsSync(join(base, 'agents', 'wolf-release-engineer.md'))).toBe(false);
   });
 
   it('ровно 39 каталогов скиллов, в каждом SKILL.md', () => {
