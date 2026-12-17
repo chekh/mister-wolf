@@ -39,7 +39,7 @@ const BASE_AGENTS = [
   'wolf-developer',
   'wolf-editor',
   'wolf-expert',
-  'wolf-release-engineer',
+  'wolf-integrator',
   'wolf-researcher',
   'wolf-reviewer',
   'wolf-steward',

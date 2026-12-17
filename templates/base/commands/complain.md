@@ -14,7 +14,7 @@ permitted way — `wolf complain --about <target> --rule <rule> --evidence <fact
 shell without safe escaping. ID and recording result must be factual.
 
 --about targets: agents of the base set (mr-wolf, wolf-researcher, wolf-architect,
-wolf-developer, wolf-reviewer, wolf-tester, wolf-editor, wolf-release-engineer,
+wolf-developer, wolf-reviewer, wolf-tester, wolf-editor, wolf-integrator,
 wolf-expert), project user agents (no wolf- prefix required), skill:<name>,
 existing memory objects (mem-id).
 

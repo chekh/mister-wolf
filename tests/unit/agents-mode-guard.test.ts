@@ -21,7 +21,7 @@ const PACKAGE_AGENTS = new Set([
   'wolf-reviewer.md',
   'wolf-tester.md',
   'wolf-editor.md',
-  'wolf-release-engineer.md',
+  'wolf-integrator.md',
   'wolf-expert.md',
   'wolf-steward.md',
 ]);

@@ -1,4 +1,4 @@
-<!-- wolf:rendered base=division-of-labor.md set=4.2.1 -->
+<!-- wolf:rendered base=division-of-labor.md set=5.0.0 -->
 # Division of labor and mandate boundaries
 
 Budget mandatory skills, source reads, verification and delivery before assigning.

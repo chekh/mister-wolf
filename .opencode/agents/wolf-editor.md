@@ -9,7 +9,7 @@ permission:
   "wolf_*": deny
   "mr-wolf_*": deny
 ---
-<!-- wolf:rendered base=wolf-editor.md set=4.2.1 -->
+<!-- wolf:rendered base=wolf-editor.md set=5.0.0 -->
 
 # Technical writer
 Load only `wolf-document-readability` and the general language contract.

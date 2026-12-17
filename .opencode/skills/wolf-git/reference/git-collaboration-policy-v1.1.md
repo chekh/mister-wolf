@@ -1,4 +1,4 @@
-<!-- wolf:rendered base=git-collaboration-policy-v1.1.md set=4.2.1 -->
+<!-- wolf:rendered base=git-collaboration-policy-v1.1.md set=5.0.0 -->
 # Git Collaboration Policy
 
 **Document version:** 1.1  
