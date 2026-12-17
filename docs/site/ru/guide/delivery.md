@@ -74,7 +74,7 @@ Miss-rate по каждому agent-id остаётся частью acceptance-
 
 `wolf scaffold agent` штампует маркер в тело рамки; с 3.0.0 scaffold самодостаточен — он не создаёт ни лицо, ни ссылку на роутер, ни дефолт-модель (см. [Платформа и обслуживание](/ru/guide/cli/platform#wolf-scaffold)).
 
-Агенты базового набора несут маркеры из коробки (`mr-wolf`, `wolf-architect`, `wolf-developer`, `wolf-editor`, `wolf-expert`, `wolf-release-engineer`, `wolf-researcher`, `wolf-reviewer`, `wolf-tester`).
+Агенты базового набора несут маркеры из коробки (`mr-wolf`, `wolf-architect`, `wolf-developer`, `wolf-editor`, `wolf-expert`, `wolf-integrator`, `wolf-researcher`, `wolf-reviewer`, `wolf-tester`).
 
 ## Доверие
 

@@ -12,6 +12,9 @@ permission:
 ---
 
 # Developer
+On PR/MR creation or update, including hotfix and rework, return host,
+project ID, number, target, published SHA, checks and evidence to L0.
+Never merge into the primary branch. Return fixes for fresh review.
 Load `wolf-code-craft`, `verification-before-completion`; at a Git boundary `wolf-git`.
 Load `wolf-execute` for implementation. Reproduce the TASK example first.
 Record the first mismatch, implement the smallest working path, compare and

@@ -1,4 +1,4 @@
-<!-- wolf:rendered base=complaints.md set=4.2.1 -->
+<!-- wolf:rendered base=complaints.md set=4.3.0 -->
 # Complaint protocol — filing and triage
 
 A complaint is the active complaint loop for rule fixes. Complaints are

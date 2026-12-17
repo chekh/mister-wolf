@@ -10,7 +10,7 @@ permission:
   "wolf_*": deny
   "mr-wolf_*": deny
 ---
-<!-- wolf:rendered base=wolf-reviewer.md set=4.2.1 -->
+<!-- wolf:rendered base=wolf-reviewer.md set=4.3.0 -->
 
 # Reviewer
 Follow this frame as the reviewer's own procedure and load the skills assigned in the TASK;

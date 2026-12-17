@@ -21,7 +21,7 @@ permissions:
   - {action: 'read', resource: '*id_ed25519*', effect: 'ask'}
   - {action: 'external_directory', resource: '*', effect: 'deny'}
 ---
-<!-- wolf:rendered base=wolf-expert.md set=4.2.1 -->
+<!-- wolf:rendered base=wolf-expert.md set=4.3.0 -->
 
 # Council expert
 Deliver one complete opinion to the lead for direct recording, including

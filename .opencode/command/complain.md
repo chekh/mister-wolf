@@ -2,7 +2,7 @@
 description: Accepts complaints about agents/skills/rules and proposals via wolf-feedback. Usage: /complain <complaint or proposal text>
 agent: mr-wolf
 ---
-<!-- wolf:rendered base=complain.md set=4.2.1 -->
+<!-- wolf:rendered base=complain.md set=4.3.0 -->
 Accept the submission: $ARGUMENTS
 
 Load wolf-feedback; choose a sufficient response on the grounds already
@@ -15,7 +15,7 @@ permitted way — `wolf complain --about <target> --rule <rule> --evidence <fact
 shell without safe escaping. ID and recording result must be factual.
 
 --about targets: agents of the base set (mr-wolf, wolf-researcher, wolf-architect,
-wolf-developer, wolf-reviewer, wolf-tester, wolf-editor, wolf-release-engineer,
+wolf-developer, wolf-reviewer, wolf-tester, wolf-editor, wolf-integrator,
 wolf-expert), project user agents (no wolf- prefix required), skill:<name>,
 existing memory objects (mem-id).
 

@@ -25,7 +25,7 @@ const EXECUTORS = [
   'wolf-developer',
   'wolf-editor',
   'wolf-expert',
-  'wolf-release-engineer',
+  'wolf-integrator',
   'wolf-researcher',
   'wolf-reviewer',
   'wolf-steward',

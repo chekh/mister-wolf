@@ -1,4 +1,4 @@
-<!-- wolf:rendered base=technical-helpers.md set=4.2.1 -->
+<!-- wolf:rendered base=technical-helpers.md set=4.3.0 -->
 # Technical operations of a finite mandate
 
 A helper agent is an executor with a finite TASK and assigned skills. The Python 3 helper below serves

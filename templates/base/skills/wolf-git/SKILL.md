@@ -39,11 +39,11 @@ No shared stash across parallel executors.
 
 ## Acceptance, integration, and release
 
-§10, §16, §22: the standard is a `--no-ff` merge; squash only by explicit exception. Wolf does not automate this.
+§10, §16, §22: the standard is a `--no-ff` merge; squash only by explicit exception. For primary-branch PR/MR handling route to wolf-integrator in integrate mode per §11. The local GitLab helper inspects and prepares candidates only.
 
 ## What is not delivered
 
-No MR statuses, hosting adapter, CI checks, integration queue (§11), tags/registry/release, portable git mutations B1 (structural read-only `git inspect` and JSON verdict are delivered in B0.5 as `wolf git-inspect`), scheduler, or permanent controller. Gates G3–G8 are not automated and not a delivered gate: people run them manually when needed. Do not call what is missing an available command.
+No built-in MR statuses, publication adapter, candidate CI execution, integration queue (§11), tags/registry/release, portable git mutations B1 (structural read-only `git inspect` and JSON verdict are delivered in B0.5 as `wolf git-inspect`), scheduler, or permanent controller. Gates G3–G8 are not automated and not a delivered gate: people run them manually when needed. Do not call what is missing an available command.
 
 ## Transition gate
 

@@ -8,6 +8,18 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [4.3.0] - 2026-12-17
+
+### Added
+
+- The `wolf-integrator` role replaces `wolf-release-engineer` with two explicit mandates under TASK `kind=release`: `INPUT mode=integrate` verifies technical PR/MR gates and builds an isolated local integration candidate, while `INPUT mode=release` prepares and publishes a release; a missing mode returns `NEEDS_CONTEXT`. The role stays L1 with task, `wolf_*` and `mr-wolf_*` permissions denied and no memory-write or hiring rights.
+- The `wolf-integration` skill and its local helper `scripts/gitlab-mr.py` inspect GitLab MR facts and build `refs/wolf/candidate` in a fresh bare repository with `git merge-tree` and `git commit-tree`; the helper performs no remote writes, and publication requires an approved serialized server-side mechanism, otherwise the result is `BLOCKED` / `NO_SAFE_PUBLISHER`.
+- The lead routes every accepted primary-branch PR/MR, including hotfixes and release preparation branches, to `wolf-integrator` before closure; the developer returns the MR identifier and published SHA to the lead and never merges into the primary branch.
+
+### Changed
+
+- `update-map.json` declares `.opencode/agents/wolf-release-engineer.md` as `removed` and `.opencode/agents/wolf-integrator.md` plus the `wolf-integration` skill and script as `new`; modified lead, developer, complain command, AGENTS onboarding and skills are `changed`. Management of locally edited files and backups is unchanged.
+
 ## [4.2.1] - 2026-12-17
 
 ### Fixed

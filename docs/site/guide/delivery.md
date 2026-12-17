@@ -74,7 +74,7 @@ The log's place in telemetry is covered in [Telemetry](/guide/telemetry), the me
 
 `wolf scaffold agent` stamps the marker into the frame body; since 3.0.0 the scaffold is self-sufficient — it creates no face, no router reference and no default model (see [Platform & Maintenance](/guide/cli/platform#wolf-scaffold)).
 
-The base-set agents carry their markers out of the box (`mr-wolf`, `wolf-architect`, `wolf-developer`, `wolf-editor`, `wolf-expert`, `wolf-release-engineer`, `wolf-researcher`, `wolf-reviewer`, `wolf-tester`).
+The base-set agents carry their markers out of the box (`mr-wolf`, `wolf-architect`, `wolf-developer`, `wolf-editor`, `wolf-expert`, `wolf-integrator`, `wolf-researcher`, `wolf-reviewer`, `wolf-tester`).
 
 ## Trust
 
