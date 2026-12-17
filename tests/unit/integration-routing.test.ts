@@ -13,6 +13,21 @@ describe('primary branch handoff', () => {
     expect(lead).not.toContain('wolf-release-engineer');
     expect(base('agents/wolf-developer')).toContain('Never merge into the primary branch');
   });
+  it('delegates every MR inspection including check-only and open MR by address', () => {
+    const lead = base('agents/mr-wolf');
+    for (const rule of [
+      'Any PR/MR',
+      'check-only',
+      'merge-readiness',
+      'already-open',
+      'supplied by address (host/project/number)',
+      'never run the integration helper or inspect the MR',
+      'Missing acceptance also delegates inspection to the integrator',
+      'wolf-agent-language',
+    ]) {
+      expect(lead).toContain(rule);
+    }
+  });
   it('keeps the integrator at L1 with no delegation or memory channel', () => {
     const role = base('agents/wolf-integrator');
     for (const rule of [

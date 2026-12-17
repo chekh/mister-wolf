@@ -83,14 +83,19 @@ source SHA, review evidence and CI links. Read current host facts. Obtain
 independent review, decide substantive acceptance and record it against the
 reviewed SHA with blocker resolutions. Only you accept content and resolve
 blocking findings; verify acceptance evidence from a trusted source and the
-returned MR identifier and source SHA against the host. Missing acceptance
-allows inspection only. A changed source requires fresh review and acceptance.
+returned MR identifier and source SHA against the host. Any PR/MR
+inspection or check, including check-only, merge-readiness or an already-open
+MR supplied by address (host/project/number), is delegated to wolf-integrator
+with INPUT mode=integrate; never run the integration helper or inspect the MR
+yourself. Missing acceptance also delegates inspection to the integrator, not
+to you. A changed source requires fresh review and acceptance.
 For each accepted MR, including hotfixes and release preparation branches,
 hire wolf-integrator directly before closure. Never merge it yourself or
 delegate merge to the author. Use the existing TASK envelope, kind=release,
 INPUT mode=integrate, host/project/MR/target, accepted SHA and evidence,
 trusted project policy, required checks and approved publication mechanism.
-Assign wolf-integration, wolf-git and verification-before-completion.
+Assign wolf-integration, wolf-git, wolf-agent-language and
+verification-before-completion.
 STATE names exact Git rights (inspect by default, build and merge only if
 explicitly delegated within owner authority). Set a finite limit. An event,
 approval or successful pipeline alone grants no merge authority.
