@@ -24,7 +24,10 @@ cat >glab <<'STUB'
 #!/bin/sh
 case "$4" in
 projects/1) echo '{"merge_method":"merge","only_allow_merge_if_pipeline_succeeds":true,"only_allow_merge_if_all_discussions_are_resolved":true}';;
-projects/1/merge_requests/7/approvals) echo "{\"approved\":${APPROVED:-true},\"approvals_required\":1,\"approvals_left\":${APPROVALS_LEFT:-0}}";;
+projects/1/merge_requests/7/approvals)
+  if [ -n "${APPROVALS_JSON:-}" ]; then printf '%s\n' "$APPROVALS_JSON"
+  else echo '{"user_has_approved":false,"user_can_approve":true,"approved":false,"approved_by":[]}'
+  fi;;
 projects/1/merge_requests/7)
   sha="$S"
   if [ -n "${DRIFT_SOURCE:-}" ]; then
@@ -60,14 +63,20 @@ build() {
   check "$1" "$2" --source "$S" --base "$T" --build "$3" --remote https://example.invalid/repo --task t1
 }
 inspected=$(check INSPECTED 0 --source "$S")
-[[ $inspected == *'"approved": true'* && $inspected == *'"approvals_left": 0'* ]]
+[[ $inspected == *'"approvals_rule": "unavailable"'* && $inspected == *'"approved": false'* ]]
+[[ $inspected == *'"approved_by_count": 0'* && $inspected == *'"approvals_left": null'* ]]
 [[ $inspected == *'"protected": true'* && $inspected == *'"project_rules"'* ]]
+ee_ok=$(APPROVALS_JSON='{"approved":true,"approvals_required":1,"approvals_left":0,"approved_by":[{"user":{"id":1}}]}' \
+  check INSPECTED 0 --source "$S")
+[[ $ee_ok == *'"approvals_rule": "reported"'* && $ee_ok == *'"approved_by_count": 1'* ]]
+APPROVALS_JSON='{"approved":false,"approvals_required":1,"approvals_left":1,"approved_by":[]}' check CHECK_APPROVALS 2 --source "$S"
+APPROVALS_JSON='{"approved":true,"approvals_required":1,"approvals_left":1,"approved_by":[{"user":{"id":1}}]}' check CHECK_APPROVALS 2 --source "$S"
+APPROVALS_JSON='{"approved":false,"approvals_required":1,"approvals_left":0,"approved_by":[]}' check CHECK_APPROVALS 2 --source "$S"
 check STALE_SOURCE 2 --source "$T"
 check STALE_TARGET 2 --source "$S" --base "$S"
 STATE=merged check RECONCILE_MERGED 2 --source "$S"
-APPROVED=false check CHECK_APPROVALS 2 --source "$S"
-APPROVALS_LEFT=1 check CHECK_APPROVALS 2 --source "$S"
 PROTECTED=false check UNPROTECTED_TARGET 2 --source "$S"
+check INVALID_SHA 2 --source feature
 arg_error --host example.invalid --project 1 --iid 7 --target main
 arg_error --host example.invalid --project x --iid 7 --target main --source "$S"
 check INVALID_TARGET 2 --source "$S" --target 'bad..name'

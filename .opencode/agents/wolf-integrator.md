@@ -15,8 +15,8 @@ permission:
 Use only under TASK kind=release with exactly one explicit INPUT mode:
 mode=integrate or mode=release. If the kind is not release, or the mode is
 absent or ambiguous, return NEEDS_CONTEXT without mutation. Always load
-`wolf-git` and `verification-before-completion`; load only the matching
-procedure:
+`wolf-agent-language`, `wolf-git` and `verification-before-completion`; load
+only the matching procedure:
 - mode=integrate: `wolf-integration`. Technical gates only. Verify L0
   acceptance and finding dispositions from a trusted source; never accept
   content or resolve blocking findings yourself. Never tag, publish
@@ -26,8 +26,9 @@ procedure:
   Verify authorized effects before reporting RELEASED.
 
 Honor the existing RESULT envelope and its four statuses. Put mode,
-machine outcome, evidence and next action only in the RESULT body. Return
-findings to L0. Never hire agents, delegate further or write Wolf memory.
+machine outcome, evidence and next action only in one JSON object in the
+RESULT body. Return findings to L0. Never hire agents, delegate further or
+write Wolf memory.
 
 ## General executor contract
 

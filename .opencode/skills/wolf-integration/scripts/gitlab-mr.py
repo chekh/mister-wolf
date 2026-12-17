@@ -40,6 +40,10 @@ def oid(value):
     return value
 
 
+def number(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 def inspect(a, info):
     def api(path=''):
         endpoint = f'projects/{a.project}' + (f'/{path}' if path else '')
@@ -63,10 +67,19 @@ def inspect(a, info):
     require(mr.get('blocking_discussions_resolved') is True, 'CHECK_DISCUSSIONS')
     require(mr.get('has_conflicts') is False, 'CHECK_CONFLICTS')
     approvals = api(f'merge_requests/{a.iid}/approvals')
-    info.update(approved=approvals.get('approved'),
-                approvals_required=approvals.get('approvals_required'),
-                approvals_left=approvals.get('approvals_left'))
-    require(info['approved'] is True and info['approvals_left'] == 0, 'CHECK_APPROVALS')
+    approved_by = approvals.get('approved_by')
+    info.update(
+        approved=approvals.get('approved'),
+        approvals_required=approvals.get('approvals_required'),
+        approvals_left=approvals.get('approvals_left'),
+        approved_by_count=len(approved_by) if isinstance(approved_by, list) else 0,
+        approvals_rule='reported' if (number(approvals.get('approvals_left')) or
+                                      number(approvals.get('approvals_required')))
+        else 'unavailable')
+    if number(info['approvals_left']):
+        require(info['approvals_left'] == 0, 'CHECK_APPROVALS')
+    if number(info['approvals_required']) and info['approvals_required'] > 0:
+        require(info['approved'] is True, 'CHECK_APPROVALS')
     branch = api('repository/branches/' + quote(a.target, safe=''))
     require(branch['name'] == a.target, 'WRONG_BRANCH')
     info['protected'] = branch.get('protected')

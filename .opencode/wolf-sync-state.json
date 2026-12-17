@@ -401,17 +401,17 @@
       "base": "5.0.0"
     },
     ".opencode/agents/wolf-integrator.md": {
-      "hash": "7185f2dd1997955adff6afdd4cb4dac781222f6944a375b6d6f5f67e6364a23f",
+      "hash": "3051540653f2a0770238a04f6380995f9a768e250f6c6a799bd3705098c9287e",
       "origin": "render",
       "base": "5.0.0"
     },
     ".opencode/skills/wolf-integration/SKILL.md": {
-      "hash": "0a5661bbf04e139be3d07241b7dacf632280810d029a23dc493207d7e73b8268",
+      "hash": "98186eb3fc2a9139ce528a3c78eabe2b23a915f03e564a8d60b85899e43b0f2b",
       "origin": "render",
       "base": "5.0.0"
     },
     ".opencode/skills/wolf-integration/scripts/gitlab-mr.py": {
-      "hash": "8f92889716a77ec4d77ef9747a4a5f9d90244a07112ba600f2c9bbbc0762b3bc",
+      "hash": "58444e86464b176bcd5393b847ffae117305aa80e75d0a15cece6c6a0adcbb5c",
       "origin": "render",
       "base": "5.0.0"
     }

@@ -22,6 +22,8 @@ describe('primary branch handoff', () => {
       '"mr-wolf_*": deny',
       'mode=integrate: `wolf-integration`',
       'mode=release: `wolf-release`',
+      '`wolf-agent-language`',
+      'one JSON object in the',
     ]) {
       expect(role).toContain(rule);
     }
@@ -33,6 +35,11 @@ describe('primary branch handoff', () => {
       'helper JSON',
       'trusted TASK policy',
       'never invent API calls',
+      '40-character',
+      'never a branch name',
+      'approvals_rule',
+      'CHECK_APPROVALS',
+      'approved_by_count',
     ]) {
       expect(skill).toContain(rule);
     }
