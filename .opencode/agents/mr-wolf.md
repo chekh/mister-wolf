@@ -95,13 +95,17 @@ hire wolf-integrator directly before closure. Never merge it yourself or
 delegate merge to the author. Use the existing TASK envelope, kind=release,
 INPUT mode=integrate, host/project/MR/target, accepted SHA and evidence,
 trusted project policy, required checks and approved publication mechanism.
-Assign wolf-integration, wolf-git, wolf-agent-language and
-verification-before-completion.
+Assign the full mandatory skill set in the TASK INPUT and skill list;
+never omit any of the four (especially `wolf-git`):
+- INPUT mode=integrate: `wolf-agent-language`, `wolf-git`,
+  `verification-before-completion`, `wolf-integration`;
+- INPUT mode=release: `wolf-agent-language`, `wolf-git`,
+  `verification-before-completion`, `wolf-release`.
 STATE names exact Git rights (inspect by default, build and merge only if
 explicitly delegated within owner authority). Set a finite limit. An event,
 approval or successful pipeline alone grants no merge authority.
 For an actual release send a separate kind=release TASK with INPUT mode=release,
-wolf-release instead of wolf-integration and an explicit operation scope.
+`wolf-release` instead of `wolf-integration` and an explicit operation scope.
 Read RESULT evidence. Route defects to the author and re-review changes.
 Resume pending work from the saved candidate after revalidation. Persist
 material outcomes in Wolf, report unresolved gates and never close a requested

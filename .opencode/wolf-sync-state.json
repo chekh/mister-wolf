@@ -81,7 +81,7 @@
       "base": "2.32.2"
     },
     ".opencode/agents/mr-wolf.md": {
-      "hash": "b4b71ac17ff7f044d4f57e85735c64861e9cb816bb944ddf54f12f429d0e923e",
+      "hash": "342cffd64bba183d1ae5f02555072c34bb08427e2981bf4c72fd54bedd9f2805",
       "origin": "render",
       "base": "5.0.0"
     },
@@ -361,7 +361,7 @@
       "base": "5.0.0"
     },
     ".opencode/skills/wolf-release/SKILL.md": {
-      "hash": "e9a54caadd697b34b0a1adc056cc2ec4443b6bb40573af510854ca964ee8e130",
+      "hash": "878f983ed74f41677c82cc72a83142c49c5290f1a89aef6a6a7dda0a5b096cc1",
       "origin": "render",
       "base": "5.0.0"
     },
@@ -401,17 +401,17 @@
       "base": "5.0.0"
     },
     ".opencode/agents/wolf-integrator.md": {
-      "hash": "3051540653f2a0770238a04f6380995f9a768e250f6c6a799bd3705098c9287e",
+      "hash": "092124b915ea07eb4390d950f35db7000a78edefcaa4624da873f0cfada61f93",
       "origin": "render",
       "base": "5.0.0"
     },
     ".opencode/skills/wolf-integration/SKILL.md": {
-      "hash": "98186eb3fc2a9139ce528a3c78eabe2b23a915f03e564a8d60b85899e43b0f2b",
+      "hash": "3819bbf8d27cd138b72e35e368590393256b3e3d2c5b228f8a3bc9da60ae0283",
       "origin": "render",
       "base": "5.0.0"
     },
     ".opencode/skills/wolf-integration/scripts/gitlab-mr.py": {
-      "hash": "58444e86464b176bcd5393b847ffae117305aa80e75d0a15cece6c6a0adcbb5c",
+      "hash": "82020025d4f85252df30bdda9004700e0ccf33b554e7f484ccebf66f44baeab5",
       "origin": "render",
       "base": "5.0.0"
     }

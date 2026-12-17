@@ -6,6 +6,11 @@ description: "Preparing the release of a verified revision, publication within t
 
 # Release the result
 
+Before any technical work load `wolf-agent-language`, `wolf-git`,
+`verification-before-completion` and this profile skill `wolf-release`; if
+any of the four is unavailable or not loaded, return BLOCKED naming it. List
+the actual loaded skill IDs (all four) in RESULT evidence.
+
 Record target SHA, release scope, full version, required checks, open
 constraints. This procedure does not merge an MR into the primary branch;
 route integration to mode=integrate with wolf-integration. Verify the

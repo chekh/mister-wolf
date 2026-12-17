@@ -51,13 +51,16 @@ check() {
   shift 2
   result=$(python3 "$helper" --host example.invalid --project 1 --iid 7 --target main "$@") || rc=$?
   echo "$result"
+  [[ "$result" != *'"outcome": "READY_TO_MERGE"'* && "$result" != *'"outcome": "MERGED"'* ]]
   [[ $rc == "$status" && "$result" == *"\"$expected\""* ]]
 }
 arg_error() {
   local rc=0 result
   result=$(python3 "$helper" "$@") || rc=$?
   echo "$result"
-  [[ $rc == 2 && "$result" == *'"INVALID_ARGS"'* ]]
+  [[ "$result" != *'"outcome": "READY_TO_MERGE"'* && "$result" != *'"outcome": "MERGED"'* ]]
+  [[ $rc == 2 && "$result" == *'"INVALID_ARGS"'* && "$result" == *'"merge_ready": false'* ]]
+  [[ "$result" == *'"blockers": ["NO_CANDIDATE_CI", "NO_SAFE_PUBLISHER"]'* && "$result" == *'"unknowns": []'* ]]
 }
 build() {
   check "$1" "$2" --source "$S" --base "$T" --build "$3" --remote https://example.invalid/repo --task t1
@@ -66,21 +69,33 @@ inspected=$(check INSPECTED 0 --source "$S")
 [[ $inspected == *'"approvals_rule": "unavailable"'* && $inspected == *'"approved": false'* ]]
 [[ $inspected == *'"approved_by_count": 0'* && $inspected == *'"approvals_left": null'* ]]
 [[ $inspected == *'"protected": true'* && $inspected == *'"project_rules"'* ]]
+[[ $inspected == *'"merge_ready": false'* ]]
+[[ $inspected == *'"blockers": ["NO_CANDIDATE_CI", "NO_SAFE_PUBLISHER"]'* ]]
+[[ $inspected == *'"unknowns": ["APPROVALS_RULE"]'* ]]
 ee_ok=$(APPROVALS_JSON='{"approved":true,"approvals_required":1,"approvals_left":0,"approved_by":[{"user":{"id":1}}]}' \
   check INSPECTED 0 --source "$S")
 [[ $ee_ok == *'"approvals_rule": "reported"'* && $ee_ok == *'"approved_by_count": 1'* ]]
+[[ $ee_ok == *'"merge_ready": false'* && $ee_ok == *'"unknowns": []'* ]]
+[[ $ee_ok == *'"blockers": ["NO_CANDIDATE_CI", "NO_SAFE_PUBLISHER"]'* ]]
 APPROVALS_JSON='{"approved":false,"approvals_required":1,"approvals_left":1,"approved_by":[]}' check CHECK_APPROVALS 2 --source "$S"
 APPROVALS_JSON='{"approved":true,"approvals_required":1,"approvals_left":1,"approved_by":[{"user":{"id":1}}]}' check CHECK_APPROVALS 2 --source "$S"
 APPROVALS_JSON='{"approved":false,"approvals_required":1,"approvals_left":0,"approved_by":[]}' check CHECK_APPROVALS 2 --source "$S"
-check STALE_SOURCE 2 --source "$T"
+blocked=$(check STALE_SOURCE 2 --source "$T")
+[[ $blocked == *'"outcome": "BLOCKED"'* && $blocked == *'"merge_ready": false'* ]]
+[[ $blocked == *'"blockers": ["NO_CANDIDATE_CI", "NO_SAFE_PUBLISHER"]'* ]]
 check STALE_TARGET 2 --source "$S" --base "$S"
 STATE=merged check RECONCILE_MERGED 2 --source "$S"
-PROTECTED=false check UNPROTECTED_TARGET 2 --source "$S"
+blocked_protected=$(PROTECTED=false check UNPROTECTED_TARGET 2 --source "$S")
+[[ $blocked_protected == *'"outcome": "BLOCKED"'* && $blocked_protected == *'"merge_ready": false'* ]]
+[[ $blocked_protected == *'"unknowns": ["APPROVALS_RULE"]'* ]]
 check INVALID_SHA 2 --source feature
 arg_error --host example.invalid --project 1 --iid 7 --target main
 arg_error --host example.invalid --project x --iid 7 --target main --source "$S"
 check INVALID_TARGET 2 --source "$S" --target 'bad..name'
-build CANDIDATE_BUILT 0 "$b/out"
+built=$(build CANDIDATE_BUILT 0 "$b/out")
+[[ $built == *'"outcome": "CANDIDATE_BUILT"'* && $built == *'"merge_ready": false'* ]]
+[[ $built == *'"blockers": ["NO_CANDIDATE_CI", "NO_SAFE_PUBLISHER"]'* ]]
+[[ $built == *'"unknowns": ["APPROVALS_RULE"]'* ]]
 [[ $(git -C "$b/out" show -s --format=%P refs/wolf/candidate) == "$T $S" ]]
 [[ $(git -C "$b/out" rev-parse refs/wolf/candidate^{tree}) == $(git rev-parse "$S^{tree}") ]]
 [[ $(git rev-parse main) == "$T" ]]

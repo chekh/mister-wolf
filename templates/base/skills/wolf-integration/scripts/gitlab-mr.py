@@ -15,7 +15,10 @@ class Stop(Exception):
 
 class JsonArgumentParser(argparse.ArgumentParser):
     def error(self, message):
-        print(json.dumps({"outcome": "BLOCKED", "reason": "INVALID_ARGS"}))
+        print(json.dumps({"outcome": "BLOCKED", "reason": "INVALID_ARGS",
+                          "merge_ready": False,
+                          "blockers": ["NO_CANDIDATE_CI", "NO_SAFE_PUBLISHER"],
+                          "unknowns": []}))
         raise SystemExit(2)
 
 
@@ -75,6 +78,7 @@ def inspect(a, info):
         approvals_rule='reported' if (number(approvals.get('approvals_left')) or
                                       number(approvals.get('approvals_required')))
         else 'unavailable')
+    info['unknowns'] = ['APPROVALS_RULE'] if info['approvals_rule'] == 'unavailable' else []
     if number(info['approvals_left']):
         require(info['approvals_left'] == 0, 'CHECK_APPROVALS')
     if number(info['approvals_required']) and info['approvals_required'] > 0:
@@ -137,7 +141,10 @@ def main():
         parser.add_argument('--' + key)
     a = parser.parse_args()
     info = dict(host=a.host, project=a.project, iid=a.iid, target=a.target,
-                expected_source=a.source, expected_base=a.base)
+                expected_source=a.source, expected_base=a.base,
+                merge_ready=False,
+                blockers=['NO_CANDIDATE_CI', 'NO_SAFE_PUBLISHER'],
+                unknowns=[])
     try:
         require(a.project > 0 and a.iid > 0 and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.-]*', a.host),
                 'INVALID_ADDRESS')
