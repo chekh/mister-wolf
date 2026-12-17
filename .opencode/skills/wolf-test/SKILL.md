@@ -2,7 +2,7 @@
 name: wolf-test
 description: "Execution of independent behavioral, integration and regression verifications."
 ---
-<!-- wolf:rendered base=SKILL.md set=4.2.0 -->
+<!-- wolf:rendered base=SKILL.md set=4.2.1 -->
 
 # Verify behavior
 

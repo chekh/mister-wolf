@@ -4,6 +4,8 @@ import type { MemoryLock } from '../../ports/memory-lock.port.js';
 import { UserFacingError } from '../../domain/errors.js';
 import { MemoryStore } from '../../ports/memory-store.port.js';
 import { RelationLog } from '../../ports/relation-log.port.js';
+import { isCheckpointArtifact, threadAssociation } from '../../domain/thread-association.js';
+import { readHandoffState, type HandoffState } from './work-transfer.js';
 
 export interface ThreadDiff {
   threadId: string;
@@ -15,7 +17,20 @@ export interface ThreadDiff {
   added: string[];
   removed: string[];
   relations: string[];
+  handoff: {
+    before: HandoffState | null;
+    after: HandoffState;
+    changed: boolean;
+  };
 }
+
+const capturedHandoffShape = z.object({
+  head: z.string().nullable(),
+  action: z.enum(['prepare', 'accept', 'clarify']).nullable(),
+  owner: z.string().nullable(),
+  from: z.string().nullable(),
+  pending: z.boolean(),
+});
 
 export async function diffThread(
   deps: { store: MemoryStore; relations?: RelationLog },
@@ -26,10 +41,8 @@ export async function diffThread(
   if (!checkpoint) throw new Error(`Checkpoint not found: ${checkpointId}`);
   // wave13-a: session-checkpoint → note+facet history (captured_state — passthrough)
   const isCheckpoint =
-    checkpoint.type === 'session-checkpoint' ||
-    (checkpoint.type === 'note' &&
-      ((checkpoint as { facet?: string }).facet === 'history' ||
-        (checkpoint as { alias_origin?: string }).alias_origin === 'session-checkpoint'));
+    isCheckpointArtifact(checkpoint) ||
+    (checkpoint.type === 'note' && (checkpoint as { facet?: string }).facet === 'history');
   if (!isCheckpoint) throw new Error(`Memory object is not a checkpoint: ${checkpointId}`);
 
   const envelope = checkpoint.tags?.includes(checkpointTag)
@@ -37,7 +50,15 @@ export async function diffThread(
     : undefined;
   const captured =
     envelope?.captured_state ??
-    (checkpoint as { captured_state?: { thread_current_state?: string; related_ids?: string[] } }).captured_state;
+    (
+      checkpoint as {
+        captured_state?: {
+          thread_current_state?: string;
+          related_ids?: string[];
+          handoff?: HandoffState;
+        };
+      }
+    ).captured_state;
   const owner = envelope?.thread ?? (checkpoint as { thread?: string }).thread;
   if (
     (owner && owner !== threadId) ||
@@ -49,6 +70,13 @@ export async function diffThread(
   )
     throw new Error('Invalid checkpoint state or thread: ' + checkpointId);
 
+  let beforeHandoff: HandoffState | null;
+  try {
+    beforeHandoff = captured.handoff ? capturedHandoffShape.parse(captured.handoff) : null;
+  } catch {
+    throw new Error('Invalid checkpoint handoff state: ' + checkpointId);
+  }
+
   const thread = await deps.store.get(threadId);
   if (thread?.type !== 'thread') throw new Error(`Thread not found: ${threadId}`);
 
@@ -57,6 +85,12 @@ export async function diffThread(
   const after = new Set(currentRelatedIds);
   const added = [...after].filter((id) => !before.has(id));
   const removed = [...before].filter((id) => !after.has(id));
+  const afterHandoff = await readHandoffState(deps.store, threadId);
+  const handoffChanged =
+    (beforeHandoff?.head ?? null) !== afterHandoff.head ||
+    (beforeHandoff?.action ?? null) !== afterHandoff.action ||
+    (beforeHandoff?.owner ?? null) !== afterHandoff.owner ||
+    (beforeHandoff?.pending ?? false) !== afterHandoff.pending;
 
   const relationLines: string[] = [];
   if (deps.relations) {
@@ -76,13 +110,18 @@ export async function diffThread(
     added,
     removed,
     relations: relationLines,
+    handoff: { before: beforeHandoff, after: afterHandoff, changed: handoffChanged },
   };
 }
 
 const checkpointTag = 'wolf:checkpoint:v1';
 const shape = z.object({
   thread: z.string().min(1),
-  captured_state: z.object({ thread_current_state: z.string(), related_ids: z.array(z.string()) }),
+  captured_state: z.object({
+    thread_current_state: z.string(),
+    related_ids: z.array(z.string()),
+    handoff: capturedHandoffShape.optional(),
+  }),
 });
 function readCheckpointEnvelope(body: string, checkpointId: string) {
   try {
@@ -97,13 +136,10 @@ function readCheckpointEnvelope(body: string, checkpointId: string) {
 }
 async function relatedIds(store: MemoryStore, threadId: string) {
   const currentRelated = await store.list();
-  // wave13-a: info-request/article/blocker/session-checkpoint → note; старые
-  // файлы читаются как note (alias) — фильтр по note+thread покрывает и их
+  // A single association rule (thread field or thread:<id> tag) covers notes,
+  // decisions and checkpoints. Checkpoints themselves are excluded from work diffs.
   return currentRelated
-    .filter(
-      (obj) =>
-        ((obj.type === 'note' || obj.type === 'decision') && (obj as { thread?: string }).thread === threadId) || false
-    )
+    .filter((obj) => !isCheckpointArtifact(obj) && threadAssociation(obj) === threadId)
     .map((obj) => obj.id);
 }
 
@@ -118,6 +154,7 @@ export async function saveCheckpoint(
     const captured_state = {
       thread_current_state: (target as { current_state?: string }).current_state ?? '',
       related_ids: (await relatedIds(deps.store, thread)).sort(),
+      handoff: await readHandoffState(deps.store, thread),
     };
     const body = JSON.stringify({ thread, captured_state });
     const tags = [checkpointTag, 'thread:' + thread];

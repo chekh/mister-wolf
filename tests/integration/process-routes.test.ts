@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createCliContainer } from '../../src/bootstrap/container.js';
+import { addMemoryObject } from '../../src/app/use-cases/add-memory-object.js';
 import { diffThread } from '../../src/app/use-cases/diff-thread.js';
 import { stewardAssignment } from '../../src/adapters/fs/steward-assignment.js';
 import { reviewHint } from '../../src/app/use-cases/process-guidance.js';
@@ -97,6 +98,8 @@ it('checks nested enrollment, local ignore changes and removal of enrollment', a
 
 it('reserves a bounded batch, recovers a deferral and distinguishes review from acknowledgment', () => {
   const { run } = fixture();
+  run(['brief']);
+  run(['learn', 'ack']);
   for (let i = 0; i < 5; i++) run(['add', '--type', 'lesson', '--title', 'lesson' + i, '--body', 'observation' + i]);
   expect(run(['brief', '--topic', 'lesson'])).toContain('wolf steward run --trigger queue --claim');
   const claim = () => JSON.parse(run(['steward', 'run', '--trigger', 'queue', '--claim']));
@@ -110,7 +113,241 @@ it('reserves a bounded batch, recovers a deferral and distinguishes review from 
   expect(second.dispatch).toBe(true);
   finish(second.claim.token, 'reviewed');
   expect(claim()).toMatchObject({ dispatch: false, claim: { blocked: 'reviewed' } });
-  expect(JSON.parse(run(['steward', 'status'])).queueReady).toBe(true);
+  const status = JSON.parse(run(['steward', 'status']));
+  expect(status.signals).toBe(5);
+  expect(status.availableSignals).toBe(0);
+  expect(status.queueReady).toBe(false);
+}, 30000);
+
+it('F01: cycles through queues of 5, 6, 12 and 50 reviewed signals without repeating earlier batches', async () => {
+  for (const total of [5, 6, 12, 50]) {
+    const { root, run } = fixture();
+    run(['brief']);
+    run(['learn', 'ack']);
+    const deps = createCliContainer(root);
+    const addDeps = {
+      store: deps.store,
+      log: deps.log,
+      clock: deps.clock,
+      idGen: deps.idGen,
+      index: deps.index,
+      declarations: deps.declarations,
+      lock: deps.lock,
+      fs: deps.fs,
+      baseDir: root,
+    };
+    for (let i = 1; i <= total; i++)
+      await addMemoryObject(addDeps, {
+        type: 'lesson',
+        title: `queue-${total}-${i}`,
+        body: `signal ${total}-${i}`,
+        createdBy: 'user:test',
+      });
+    const stew = (input: unknown) => deps.wiki.run({ action: 'steward', input });
+    const seen: string[] = [];
+    const batchSizes: number[] = [];
+    for (let cycle = 0; cycle < 20; cycle++) {
+      const packet = (await stew({ action: 'run', trigger: 'queue', claim: true })) as {
+        dispatch: boolean;
+        items: { id: string }[];
+        claim?: { token: string };
+      };
+      if (!packet.dispatch) break;
+      const ids = packet.items.map((item) => item.id);
+      expect(ids.length).toBeGreaterThan(0);
+      expect(ids.length).toBeLessThanOrEqual(5);
+      for (const id of ids) expect(seen).not.toContain(id);
+      seen.push(...ids);
+      batchSizes.push(ids.length);
+      await stew({
+        action: 'finish',
+        token: packet.claim!.token,
+        outcome: 'reviewed',
+        evidence: `result-${total}-${cycle}`,
+      });
+    }
+    expect(seen).toHaveLength(total);
+    expect(new Set(seen).size).toBe(total);
+    expect(batchSizes[0]).toBe(5);
+    expect(batchSizes.reduce((a, b) => a + b, 0)).toBe(total);
+    const status = (await stew({ action: 'status' })) as {
+      signals: number;
+      availableSignals: number;
+      queueReady: boolean;
+    };
+    expect(status.signals).toBe(total);
+    expect(status.availableSignals).toBe(0);
+    expect(status.queueReady).toBe(false);
+    expect(JSON.parse(run(['steward', 'run', '--trigger', 'queue', '--claim']))).toMatchObject({
+      dispatch: false,
+      claim: { blocked: 'reviewed' },
+    });
+  }
+}, 60000);
+
+it('F02: a new negative Wiki feedback changes signal identity and makes it reviewable again', () => {
+  const { root, run } = fixture();
+  mkdirSync(join(root, 'docs'), { recursive: true });
+  writeFileSync(join(root, 'docs/f02.md'), '# F02 source\nEvidence.');
+  const { id, revision } = JSON.parse(run(['graph', 'search', 'F02 source'])).results.find(
+    (r: { node: { path?: string } }) => r.node.path === 'docs/f02.md'
+  ).node;
+  const page = {
+    id: 'wiki:f02',
+    type: 'topic',
+    title: 'F02',
+    summary: 'Feedback fixture.',
+    author: 'agent:lead',
+    sources: [{ id, revision }],
+  };
+  const { page: contributed } = JSON.parse(run(['wiki', 'contribute', '--input', '-'], page));
+  const rev = contributed.revision;
+  run(['wiki', 'feedback', '--input', '-'], { id: contributed.id, revision: rev, signal: 'outdated' });
+  const first = JSON.parse(run(['steward', 'run', '--claim']));
+  const feedback = first.items.find((item: { kind: string }) => item.kind === 'feedback');
+  expect(feedback).toMatchObject({
+    id: 'wiki:f02',
+    revision: rev,
+    kind: 'feedback',
+    feedback: { incorrect: 0, outdated: 1, insufficient: 0, irrelevant: 0 },
+  });
+  run(['steward', 'finish', '--token', first.claim.token, '--outcome', 'reviewed', '--evidence', 'f02-1']);
+  expect(JSON.parse(run(['steward', 'run', '--claim']))).toMatchObject({
+    dispatch: false,
+    claim: { blocked: 'reviewed' },
+  });
+  run(['wiki', 'feedback', '--input', '-'], { id: contributed.id, revision: rev, signal: 'incorrect' });
+  const next = JSON.parse(run(['steward', 'run', '--claim']));
+  expect(next.dispatch).toBe(true);
+  expect(next.items.find((item: { kind: string }) => item.kind === 'feedback')).toMatchObject({
+    feedback: { incorrect: 1, outdated: 1, insufficient: 0, irrelevant: 0 },
+  });
+  run(['steward', 'finish', '--token', next.claim.token, '--outcome', 'reviewed', '--evidence', 'f02-2']);
+  expect(JSON.parse(run(['steward', 'run', '--claim']))).toMatchObject({
+    dispatch: false,
+    claim: { blocked: 'reviewed' },
+  });
+}, 30000);
+
+it('F03: checkpoint state includes handoff, diff shows ownership and checkpoints stay out of changes', async () => {
+  const { root, run } = fixture();
+  const thread = run(['thread', 'add', '--title', 'F03', '--goal', 'handoff diff']).match(/mem_[a-z0-9_-]+/)![0];
+  const snap0 = JSON.parse(run(['session', 'snapshot', thread]));
+  expect(snap0.handoff).toMatchObject({ head: null, action: null, owner: null, pending: false });
+  const snapshotPayload = {
+    revision: 'rev-1',
+    workspace: 'clean',
+    next: 'check',
+    goal: 'handoff diff',
+    acceptance: 'ok',
+    progress: 'started',
+    evidence: 'fixture',
+    limits: 'readonly',
+    restore: 'git',
+    remaining: 'accept',
+    decisions: 'none',
+    budget: '1h',
+  };
+  const p1 = JSON.parse(
+    run(['handoff', 'prepare', '--input', '-'], {
+      thread,
+      from: 'old',
+      previous: null,
+      snapshot: snapshotPayload,
+    })
+  );
+  const a1 = JSON.parse(
+    run(['handoff', 'accept', '--input', '-'], {
+      thread,
+      previous: p1.head,
+      owner: 'new',
+      revision: 'rev-1',
+      workspace: 'clean',
+      next: 'check',
+      restored: true,
+    })
+  );
+  const deps = createCliContainer(root);
+  const diff1 = await diffThread(deps, thread, snap0.id);
+  expect(diff1.handoff).toMatchObject({
+    before: { head: null, action: null, owner: null, pending: false },
+    after: { head: a1.head, action: 'accept', owner: 'new', pending: false },
+    changed: true,
+  });
+  expect(diff1.added).toEqual(expect.arrayContaining([p1.head, a1.head]));
+  expect(diff1.added).not.toContain(snap0.id);
+  const cliDiff = run(['diff', thread, '--since', snap0.id]);
+  expect(cliDiff).toContain('Handoff:');
+  expect(cliDiff).toContain('owner: none -> new');
+  expect(cliDiff).toContain('status: none -> accept');
+  const snap1 = JSON.parse(run(['session', 'snapshot', thread]));
+  expect(snap1.id).not.toBe(snap0.id);
+  expect(snap1.handoff).toMatchObject({ head: a1.head, action: 'accept', owner: 'new', pending: false });
+  const steady = await diffThread(deps, thread, snap1.id);
+  expect(steady).toMatchObject({ added: [], removed: [], handoff: { changed: false } });
+  const p2 = JSON.parse(
+    run(['handoff', 'prepare', '--input', '-'], {
+      thread,
+      from: 'new',
+      previous: a1.head,
+      snapshot: { ...snapshotPayload, progress: 'second transfer' },
+    })
+  );
+  const a2 = JSON.parse(
+    run(['handoff', 'accept', '--input', '-'], {
+      thread,
+      previous: p2.head,
+      owner: 'second',
+      revision: 'rev-1',
+      workspace: 'clean',
+      next: 'check',
+      restored: true,
+    })
+  );
+  const diff2 = await diffThread(deps, thread, snap1.id);
+  expect(diff2.handoff.before).toMatchObject({ owner: 'new', action: 'accept' });
+  expect(diff2.handoff.after).toMatchObject({ head: a2.head, owner: 'second', action: 'accept' });
+  expect(diff2.added).toEqual(expect.arrayContaining([p2.head, a2.head]));
+  expect(diff2.added).not.toContain(snap1.id);
+  const snap2 = JSON.parse(run(['session', 'snapshot', thread]));
+  expect(snap2.id).not.toBe(snap1.id);
+  expect(snap2.handoff).toMatchObject({ head: a2.head, owner: 'second', action: 'accept' });
+  expect(await diffThread(deps, thread, snap2.id)).toMatchObject({
+    added: [],
+    removed: [],
+    handoff: { changed: false },
+  });
+}, 30000);
+
+it('F04: a Wiki document source excluded from the indexed scope is out_of_scope and the page stays stale', () => {
+  const { root, run } = fixture();
+  mkdirSync(join(root, 'hub/docs'), { recursive: true });
+  writeFileSync(join(root, 'hub/docs/f04.md'), '# F04Unique\n\nScoped document.');
+  writeFileSync(join(root, '.gitignore'), 'hub/\n');
+  writeFileSync(join(root, '.wolf/knowledge-projects.json'), '["hub"]');
+  const { id, revision } = JSON.parse(run(['graph', 'search', 'F04Unique'])).results.find(
+    (r: { node: { path?: string } }) => r.node.path === 'hub/docs/f04.md'
+  ).node;
+  JSON.parse(
+    run(['wiki', 'contribute', '--input', '-'], {
+      id: 'wiki:f04',
+      type: 'topic',
+      title: 'F04 page',
+      summary: 'Scoped document summary.',
+      author: 'agent:lead',
+      sources: [{ id, revision }],
+    })
+  );
+  expect(JSON.parse(run(['wiki', 'open', 'wiki:f04'])).sources[0].state).toBe('matching');
+  rmSync(join(root, '.wolf/knowledge-projects.json'));
+  const opened = JSON.parse(run(['wiki', 'open', 'wiki:f04']));
+  expect(opened.status).toBe('stale');
+  expect(opened.sources[0].state).toBe('out_of_scope');
+  const sources = JSON.parse(run(['wiki', 'sources', 'wiki:f04']));
+  expect(sources.status).toBe('stale');
+  expect(sources.sources[0].state).toBe('out_of_scope');
+  expect(JSON.parse(run(['wiki', 'search', 'F04 page'])).results[0].status).toBe('stale');
+  expect(JSON.parse(run(['wiki', 'status'])).pages).toBe(1);
 }, 30000);
 
 it('recovers abandoned reservations without allowing a stale completion', async () => {

@@ -1,6 +1,7 @@
 import { Command } from 'commander';
 import { resolveCreatedBy } from '../../../domain/actor.js';
 import { diffThread, saveCheckpoint } from '../../../app/use-cases/diff-thread.js';
+import { readHandoffState } from '../../../app/use-cases/work-transfer.js';
 import { createCliContainer } from '../../../bootstrap/container.js';
 import { memorySessionWrapUpCommand } from './memory-session-wrap-up.js';
 
@@ -14,8 +15,10 @@ export function memorySessionCommand(): Command {
     .command('snapshot <thread>')
     .description('Save a typed thread snapshot for thread diff')
     .action(async (thread: string) => {
-      const id = await saveCheckpoint(createCliContainer(process.cwd()), thread, resolveCreatedBy(undefined));
-      console.log(JSON.stringify({ thread, id }));
+      const container = createCliContainer(process.cwd());
+      const id = await saveCheckpoint(container, thread, resolveCreatedBy(undefined));
+      const handoff = await readHandoffState(container.store, thread);
+      console.log(JSON.stringify({ thread, id, handoff }));
     });
   return session;
 }
@@ -31,6 +34,14 @@ export function memoryThreadDiffCommand(): Command {
       console.log(`Thread: ${diff.threadId}`);
       console.log(`Since checkpoint: ${diff.sinceCheckpointId}`);
       console.log(`Current state: "${diff.currentState.before}" -> "${diff.currentState.after}"`);
+      if (diff.handoff.before || diff.handoff.after.head || diff.handoff.changed) {
+        console.log('Handoff:');
+        console.log(`  - owner: ${diff.handoff.before?.owner ?? 'none'} -> ${diff.handoff.after.owner ?? 'none'}`);
+        console.log(
+          `  - status: ${diff.handoff.before?.action ?? 'none'} -> ${diff.handoff.after.action ?? 'none'}${diff.handoff.after.pending ? ' (pending acceptance)' : ''}`
+        );
+        console.log(`  - head: ${diff.handoff.before?.head ?? 'none'} -> ${diff.handoff.after.head ?? 'none'}`);
+      }
       if (diff.added.length > 0) {
         console.log('Added:');
         for (const id of diff.added) console.log(`  - ${id}`);
