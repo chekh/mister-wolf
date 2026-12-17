@@ -11,7 +11,7 @@ import type { MemoryStore } from '../../ports/memory-store.port.js';
 
 type Citation = WikiPage['sources'][number];
 type SourceCheck = Citation & {
-  state: 'matching' | 'changed' | 'missing';
+  state: 'matching' | 'changed' | 'missing' | 'out_of_scope';
   currentRevision: string | null;
   path?: string;
   // 4.1.0 (REQ-08): имя/статус инструмента среди источников страницы.
@@ -42,11 +42,32 @@ export class AgentWiki {
     private readonly store: MemoryStore
   ) {}
 
-  // A read checks only the cited files. The graph admits canonical IDs at write time.
+  /** Current indexed document paths; null when no document inventory is available. */
+  private documentScope(): Set<string> | null {
+    const documents = this.documents as unknown as {
+      hasInventory?: () => boolean;
+      state?: () => { inventory?: { paths?: unknown }; stamps?: Map<string, string> };
+    };
+    if (typeof documents?.hasInventory !== 'function' || typeof documents?.state !== 'function') return null;
+    try {
+      if (!documents.hasInventory()) return null;
+      const state = documents.state();
+      if (!state?.inventory || !Array.isArray(state.inventory.paths)) return null;
+      return new Set([
+        ...state.inventory.paths.filter((p): p is string => typeof p === 'string'),
+        ...(state.stamps?.keys() ?? []),
+      ]);
+    } catch {
+      return null;
+    }
+  }
+
+  // A read checks the cited files and, for documents, the current indexed scope.
   // Never reuse a previous request's freshness verdict in a long-lived MCP server.
   private async checkSources(citations: Citation[], resolveRevision?: RevisionResolver) {
     const files = new Map<string, string | null>();
     const checks = new Map<Citation, SourceCheck>();
+    const scope = this.documentScope();
     for (const citation of citations) {
       const { id, revision } = citation;
       let currentRevision: string | null;
@@ -54,10 +75,18 @@ export class AgentWiki {
       let title: string | undefined;
       let name: string | undefined;
       let status: string | undefined;
+      let state: SourceCheck['state'];
       if (id.startsWith('doc:')) {
         path = decodeURIComponent(id.slice(4).split('#')[0]);
         if (!files.has(path)) files.set(path, (await readKnowledgeDocument(this.root, path))?.revision ?? null);
         currentRevision = files.get(path)!;
+        state = !currentRevision
+          ? 'missing'
+          : scope !== null && !scope.has(path)
+            ? 'out_of_scope'
+            : currentRevision === revision
+              ? 'matching'
+              : 'changed';
       } else {
         // 3.15.0 phase A: the caller's revision resolver (index-backed) or a
         // single point read replaces the previous full memory traversal here.
@@ -69,12 +98,13 @@ export class AgentWiki {
           const toolName = (object as { name?: unknown }).name;
           name = typeof toolName === 'string' && toolName.length > 0 ? toolName : object.title.replace(/^Tool:\s*/, '');
         }
+        state = !currentRevision ? 'missing' : currentRevision === revision ? 'matching' : 'changed';
       }
       checks.set(citation, {
         ...citation,
         path,
         currentRevision,
-        state: !currentRevision ? 'missing' : currentRevision === revision ? 'matching' : 'changed',
+        state,
         ...(title !== undefined ? { title } : {}),
         ...(name !== undefined ? { name } : {}),
         ...(status !== undefined ? { status } : {}),
@@ -136,7 +166,7 @@ export class AgentWiki {
     if (new Set(citations.map((s) => s.id)).size !== citations.length)
       throw new UserFacingError('Duplicate Wiki reference.');
     const documents = citations.filter(({ id }) => id.startsWith('doc:'));
-    if (documents.some(({ id, revision }) => this.documents.get(id)?.revision !== revision)) await refresh();
+    if (documents.length > 0) await refresh();
     // Keep the ranges of the cited revision even after cache removal or a later edit.
     const sources = citations.map(({ id, revision }) => {
       if (!id.startsWith('doc:')) return { id, revision };
@@ -147,6 +177,11 @@ export class AgentWiki {
       return { id, revision, startLine: node.startLine, endLine: node.endLine };
     });
     const checks = await this.checkSources(sources);
+    const outOfScope = [...checks.values()].find((s) => s.state === 'out_of_scope');
+    if (outOfScope)
+      throw new UserFacingError(
+        `Wiki source is outside the current indexed scope (out_of_scope): ${outOfScope.id}. Run wolf graph search again.`
+      );
     if ([...checks.values()].some((s) => s.state !== 'matching'))
       throw new UserFacingError('Missing or changed Wiki source. Run wolf graph search again.');
     return { sources, checks };
@@ -159,6 +194,7 @@ export class AgentWiki {
       throw new UserFacingError(`Invalid Wiki request at ${issue.path.join('.')}: ${issue.message}`);
     }
     const request = parsed.data;
+    if (['apply', 'contribute', 'search', 'open', 'sources'].includes(request.action)) await refresh();
     switch (request.action) {
       case 'apply':
         return applyKnowledgeDelta(

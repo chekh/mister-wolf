@@ -10,6 +10,19 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [4.2.1] - 2026-12-17
+
+### Fixed
+
+- Steward review outcomes are tracked per reviewed signal (id/key, revision, kind and structured feedback counts) instead of only by the last packet. Reviewed signals are excluded from later batches until their data changes, the packet selection continues past already reviewed items, and status separates accumulated signals from `available`/`availableSignals` for new assignments. A queue threshold remains based on accumulated work while requiring available work to report `queueReady`; `learn ack` cursor stays independent.
+- Negative Wiki feedback identity now includes the structured counts (`incorrect`, `outdated`, `insufficient`, `irrelevant`), so a new feedback report on the same page revision makes the signal reviewable again while an unchanged repeat remains blocked.
+- Handoff, checkpoints and thread diffs share one thread association rule (`thread` field or `thread:<id>` tag). Checkpoints capture the current handoff head, owner and status; `wolf diff` reports owner/status/head changes and excludes checkpoints themselves from work changes; `wolf session snapshot` exposes the current handoff state and repeated snapshots after a transfer are distinct.
+- Wiki source checks report `out_of_scope` for document sources excluded by the current indexed project scope while preserving the page and marking it `stale`; `wolf wiki open`/`sources` refresh the current scope before checking.
+
+### Tests
+
+- Added sequential Steward cycle coverage for queues of 5, 6, 12 and 50 signals, structured feedback identity, chained handoffs with typed checkpoints, and newly excluded nested Wiki sources.
+
 ## [4.2.0] - 2026-12-17
 
 ### Added

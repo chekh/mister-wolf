@@ -4,10 +4,15 @@ import { UserFacingError } from '../../domain/errors.js';
 import { WikiContributionSchema, type DeltaAction } from '../../domain/wiki.js';
 import type { MemoryStore } from '../../ports/memory-store.port.js';
 import type { AgentWiki } from './agent-wiki.js';
-import { getLearningDue, type LearningQueriesDeps } from './learning-queries.js';
+import { getLearningDue, MAX_SIGNAL_PAGE_LIMIT, type LearningQueriesDeps } from './learning-queries.js';
+import type { LearningSignal } from '../../ports/learning-signal-index.port.js';
+import type { StewardSignalRecord } from '../../domain/steward-signal.js';
 
 const windowSize = 20;
 const threshold = 5;
+const scanLimit = MAX_SIGNAL_PAGE_LIMIT;
+const pendingPageLimit = 200;
+const feedbackPageLimit = 200;
 const offset = z
   .number()
   .int()
@@ -64,16 +69,29 @@ export const stewardSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('history'), limit: z.number().int().min(1).max(50).default(10), offset }),
 ]);
 
+interface AssignmentStore {
+  claim(
+    key: string,
+    seconds: number,
+    signals?: StewardSignalRecord[]
+  ): Promise<{ token: string; key?: string; until: number } | { blocked: string; until?: number; evidence?: string }>;
+  finish(token: string, outcome: 'reviewed' | 'deferred', evidence: string): Promise<unknown>;
+  reviewed?(): Promise<Set<string>>;
+  last?(): Promise<{ key: string; until: number; outcome?: 'deferred' | 'reviewed'; evidence?: string } | undefined>;
+}
 interface Dependencies {
   wiki: AgentWiki;
   store: MemoryStore;
   refresh: () => Promise<unknown>;
   learning: LearningQueriesDeps;
   env: NodeJS.ProcessEnv;
-  assignment?: {
-    claim(key: string, seconds: number): Promise<{ token: string; until: number } | { blocked: string }>;
-    finish(token: string, outcome: 'reviewed' | 'deferred', evidence: string): Promise<unknown>;
-  };
+  assignment?: AssignmentStore;
+}
+interface FeedbackCounts {
+  incorrect: number;
+  outdated: number;
+  insufficient: number;
+  irrelevant: number;
 }
 interface Item {
   priority: 'P0' | 'P1' | 'P2' | 'P3' | 'P4';
@@ -82,8 +100,86 @@ interface Item {
   revision?: string;
   key?: string;
   target?: string;
+  feedback?: FeedbackCounts;
   hint: string;
   seq?: number;
+}
+type ProposalInput = Extract<DeltaAction, { action: 'dispute' | 'correct' | 'gap' }>;
+
+function proposalItem(key: string, p: ProposalInput, binding: ReadonlySet<string>): Item {
+  return {
+    key,
+    kind: p.action,
+    hint: p.reason.slice(0, 180),
+    ...('id' in p ? { id: p.id, revision: p.baseRevision } : {}),
+    priority:
+      p.action === 'gap' ? 'P3' : p.action === 'dispute' && p.sources.some((s) => binding.has(s.id)) ? 'P0' : 'P2',
+  };
+}
+
+function feedbackItem(signal: {
+  id: string;
+  revision: string;
+  problems: number;
+  incorrect: number;
+  outdated: number;
+  insufficient: number;
+  irrelevant: number;
+}): Item {
+  return {
+    id: signal.id,
+    revision: signal.revision,
+    kind: 'feedback',
+    priority: 'P2',
+    feedback: {
+      incorrect: signal.incorrect ?? 0,
+      outdated: signal.outdated ?? 0,
+      insufficient: signal.insufficient ?? 0,
+      irrelevant: signal.irrelevant ?? 0,
+    },
+    hint: signal.problems + ' negative feedback report(s). Verify independently.',
+  };
+}
+
+function itemIdentity(item: Item): string {
+  return JSON.stringify({
+    kind: item.kind,
+    id: item.id ?? null,
+    key: item.key ?? null,
+    revision: item.revision ?? null,
+    target: item.target ?? null,
+    feedback: item.feedback
+      ? {
+          incorrect: item.feedback.incorrect,
+          outdated: item.feedback.outdated,
+          insufficient: item.feedback.insufficient,
+          irrelevant: item.feedback.irrelevant,
+        }
+      : null,
+  });
+}
+
+function signalRecord(item: Item): StewardSignalRecord {
+  return {
+    identity: itemIdentity(item),
+    kind: item.kind,
+    ...(item.id !== undefined ? { id: item.id } : {}),
+    ...(item.key !== undefined ? { key: item.key } : {}),
+    ...(item.revision !== undefined ? { revision: item.revision } : {}),
+    ...(item.target !== undefined ? { target: item.target } : {}),
+    ...(item.feedback ? { feedback: item.feedback } : {}),
+  };
+}
+
+function signalItem(signal: LearningSignal): Item {
+  return {
+    priority: signal.type === 'complaint' ? 'P2' : 'P3',
+    kind: signal.type,
+    id: signal.memory_id,
+    revision: signal.revision,
+    seq: signal.seq,
+    hint: signal.title.slice(0, 180),
+  };
 }
 
 async function wikiItems({ wiki, store }: Dependencies, offset: number) {
@@ -94,7 +190,7 @@ async function wikiItems({ wiki, store }: Dependencies, offset: number) {
   pages.length = Math.min(windowSize, pages.length);
   const queue = proposals.slice(0, windowSize).map(({ key, input }) => ({
     key,
-    proposal: input as Extract<DeltaAction, { action: 'dispute' | 'correct' | 'gap' }>,
+    proposal: input as ProposalInput,
   }));
   // Share one memory snapshot across all checks, and skip it for document-only windows.
   const cited = [...pages, ...queue.map((q) => q.proposal)].some((row) =>
@@ -107,23 +203,8 @@ async function wikiItems({ wiki, store }: Dependencies, offset: number) {
       .filter((m) => ['rule', 'decision'].includes(m.type) && ['active', 'accepted'].includes(m.status))
       .map((m) => m.id)
   );
-  const items: Item[] = queue.map(({ key, proposal: p }) => ({
-    key,
-    kind: p.action,
-    hint: p.reason.slice(0, 180),
-    ...('id' in p ? { id: p.id, revision: p.baseRevision } : {}),
-    priority:
-      p.action === 'gap' ? 'P3' : p.action === 'dispute' && p.sources.some((s) => binding.has(s.id)) ? 'P0' : 'P2',
-  }));
-  for (const signal of feedback.slice(0, windowSize)) {
-    items.push({
-      id: signal.id,
-      revision: signal.revision,
-      kind: 'feedback',
-      priority: 'P2',
-      hint: signal.problems + ' negative feedback report(s). Verify independently.',
-    });
-  }
+  const items: Item[] = queue.map(({ key, proposal: p }) => proposalItem(key, p, binding));
+  for (const signal of feedback.slice(0, windowSize)) items.push(feedbackItem(signal));
   const titles = new Map<string, string>();
   for (const { page, status } of await wiki.inspect(pages, (id) => Promise.resolve(knownMemory.get(id) ?? null))) {
     const { id, revision, title } = page;
@@ -141,6 +222,85 @@ async function wikiItems({ wiki, store }: Dependencies, offset: number) {
     titles.set(folded, id);
   }
   return { items, nextOffset: more ? offset + windowSize : null };
+}
+
+async function reviewedIdentities(deps: Dependencies): Promise<Set<string>> {
+  try {
+    return (await deps.assignment?.reviewed?.()) ?? new Set<string>();
+  } catch {
+    return new Set<string>();
+  }
+}
+
+async function collectWikiItems(deps: Dependencies, reviewed: ReadonlySet<string>, startOffset: number) {
+  let offset = startOffset;
+  let nextOffset: number | null = null;
+  // Keep a bounded window for normal paging; only advance past a window when
+  // every item in it was already reviewed.
+  for (let round = 0; round < 20; round++) {
+    const page = await wikiItems(deps, offset);
+    const available = page.items.filter((item) => !reviewed.has(itemIdentity(item)));
+    nextOffset = page.nextOffset;
+    if (available.length > 0 || !nextOffset) return { items: available, nextOffset };
+    offset = nextOffset;
+  }
+  return { items: [] as Item[], nextOffset };
+}
+
+async function collectDueSignals(deps: Dependencies, enabled: boolean, reviewed: ReadonlySet<string>) {
+  const first = enabled ? getLearningDue(deps.learning, { limit: scanLimit }) : null;
+  if (!first || first.mode === 'off' || first.pending_count === 0) return { due: first, items: [] as Item[] };
+  const items: Item[] = [];
+  const push = (signal: LearningSignal) => {
+    const item = signalItem(signal);
+    if (!reviewed.has(itemIdentity(item))) items.push(item);
+  };
+  for (const signal of first.items) push(signal);
+  let offset = first.items.length;
+  for (let round = 0; offset < first.pending_count && first.items.length > 0 && round < 100; round++) {
+    const page = getLearningDue(deps.learning, { limit: scanLimit, offset });
+    if (page.items.length === 0) break;
+    for (const signal of page.items) push(signal);
+    offset += page.items.length;
+    if (page.items.length < scanLimit) break;
+  }
+  return { due: first, items };
+}
+
+async function countAvailablePending(deps: Dependencies, reviewed: ReadonlySet<string>) {
+  let offset = 0;
+  let available = 0;
+  for (let round = 0; round < 100; round++) {
+    const page = deps.wiki.index.pending(pendingPageLimit, offset);
+    if (page.length === 0) break;
+    for (const { key, input } of page) {
+      const p = input as ProposalInput;
+      const item = proposalItem(key, p, new Set());
+      if (!reviewed.has(itemIdentity(item))) available++;
+    }
+    offset += page.length;
+    if (page.length < pendingPageLimit) break;
+  }
+  return available;
+}
+
+async function countAvailableFeedback(deps: Dependencies, reviewed: ReadonlySet<string>) {
+  let offset = 0;
+  let total = 0;
+  let available = 0;
+  for (let round = 0; round < 100; round++) {
+    const raw = deps.wiki.index.signals?.(feedbackPageLimit, offset) ?? [];
+    if (raw.length === 0) break;
+    for (const signal of raw) {
+      if (signal.problems <= 0) continue;
+      total++;
+      const item = feedbackItem(signal);
+      if (!reviewed.has(itemIdentity(item))) available++;
+    }
+    offset += raw.length;
+    if (raw.length < feedbackPageLimit) break;
+  }
+  return { total, available };
 }
 
 async function applyReview({ wiki, refresh }: Dependencies, input: z.infer<typeof review>) {
@@ -177,40 +337,55 @@ export async function steward(deps: Dependencies, raw: unknown) {
     if (request.action === 'review') return applyReview(deps, request.input);
   }
   if (!enabled && request.action === 'worklist') return { items: [], nextOffset: null };
-  const due = enabled ? getLearningDue(deps.learning, { limit: windowSize }) : null;
-  const pending = wiki.index.pendingCount();
-  const signals = due?.pending_count ?? 0;
-  const flagged = enabled ? (wiki.index.signals?.(threshold) ?? []).filter((s) => s.problems > 0).length : 0;
-  const queueReady = pending + signals + flagged >= threshold;
+
+  const reviewed = await reviewedIdentities(deps);
+  const dueResult = await collectDueSignals(deps, enabled, reviewed);
+  const due = dueResult.due;
+  const pendingTotal = wiki.index.pendingCount();
+  const pendingAvailable = await countAvailablePending(deps, reviewed);
+  const feedbackTotals = await countAvailableFeedback(deps, reviewed);
+  const signalsTotal = due?.pending_count ?? 0;
+  const availablePending = pendingAvailable;
+  const availableSignals = enabled ? dueResult.items.length : 0;
+  const availableFlagged = enabled ? feedbackTotals.available : 0;
+  const availableTotal = availablePending + availableSignals + availableFlagged;
+  const accumulatedTotal = pendingTotal + signalsTotal + (enabled ? feedbackTotals.total : 0);
+  // The threshold stays on accumulated work, but once every item has been reviewed
+  // the queue is not ready again until new or changed evidence appears.
+  const queueReady = enabled && accumulatedTotal >= threshold && availableTotal > 0;
   if (request.action === 'status')
     return {
       enabled,
       nested,
-      pending,
-      signals,
-      flaggedAtThreshold: flagged,
+      pending: pendingTotal,
+      signals: signalsTotal,
+      flaggedAtThreshold: enabled ? feedbackTotals.total : 0,
       threshold,
-      queueReady: enabled && queueReady,
+      queueReady,
       learning: due?.mode ?? null,
+      reviewed: reviewed.size,
+      available: {
+        pending: availablePending,
+        signals: availableSignals,
+        flagged: availableFlagged,
+        total: availableTotal,
+      },
+      availablePending,
+      availableSignals,
+      availableFlagged,
+      availableTotal,
     };
+
   const run = request.action === 'run' ? request : null;
-  const skip = run?.trigger === 'queue' && !queueReady;
-  const { items, nextOffset } = skip
-    ? { items: [] as Item[], nextOffset: null }
-    : await wikiItems(deps, request.offset);
-  // Signals use the governed learning cursor. Never acknowledge through this path.
-  if (!skip)
-    for (const signal of due?.items ?? []) {
-      items.push({
-        priority: signal.type === 'complaint' ? 'P2' : 'P3',
-        kind: signal.type,
-        id: signal.memory_id,
-        revision: signal.revision,
-        seq: signal.seq,
-        hint: signal.title.slice(0, 180),
-      });
-    }
-  items.sort((a, b) => a.priority.localeCompare(b.priority));
+  const queueSkip = run?.trigger === 'queue' && !queueReady;
+  let items: Item[] = [];
+  let nextOffset: number | null = null;
+  if (!queueSkip) {
+    const collected = await collectWikiItems(deps, reviewed, request.offset);
+    items = [...collected.items, ...dueResult.items];
+    nextOffset = collected.nextOffset;
+    items.sort((a, b) => a.priority.localeCompare(b.priority));
+  }
   if (!run)
     return {
       items: items.slice(request.skip, request.skip + request.limit),
@@ -227,32 +402,35 @@ export async function steward(deps: Dependencies, raw: unknown) {
     dispatch: false,
     nextOffset,
   };
-  for (const item of items.slice(request.skip)) {
-    if (run.trigger === 'critical' && item.priority !== 'P0') break;
-    packet.items.push(item);
-    const reserve = run.claim ? 192 : 0;
-    // Conservative UTF-8 byte ceiling; the harness enforces generation and wall time.
-    if (Buffer.byteLength(JSON.stringify(packet)) + 1 + reserve > run.tokens) {
-      item.hint = '';
+  if (!queueSkip) {
+    for (const item of items.slice(request.skip)) {
+      if (run.trigger === 'critical' && item.priority !== 'P0') break;
+      packet.items.push(item);
+      const reserve = run.claim ? 192 : 0;
+      // Conservative UTF-8 byte ceiling; the harness enforces generation and wall time.
       if (Buffer.byteLength(JSON.stringify(packet)) + 1 + reserve > run.tokens) {
-        packet.items.pop();
-        break;
+        item.hint = '';
+        if (Buffer.byteLength(JSON.stringify(packet)) + 1 + reserve > run.tokens) {
+          packet.items.pop();
+          break;
+        }
       }
+      if (packet.items.length === run.limit) break;
     }
-    if (packet.items.length === run.limit) break;
   }
   packet.dispatch = packet.items.length > 0;
+  if (run.claim && !packet.dispatch && availableTotal === 0) {
+    const last = await deps.assignment?.last?.();
+    if (last?.outcome === 'reviewed')
+      return { ...packet, items: [], dispatch: false, claim: { blocked: 'reviewed', evidence: last.evidence } };
+  }
   if (run.claim && packet.dispatch) {
     if (!deps.assignment) throw new UserFacingError('Assignment store unavailable');
-    // The same selected evidence must not become a fresh batch just because
-    // the host truncated display hints or changed the time budget.
     const selected = items.slice(request.skip, request.skip + packet.items.length);
-    // Hints are display-only and can be cleared by the token ceiling; the
-    // identity of the selected evidence must not change with the display.
     const key = createHash('sha256')
       .update(JSON.stringify(selected.map(({ hint: _hint, ...item }) => item)))
       .digest('hex');
-    const claim = await deps.assignment.claim(key, run.seconds);
+    const claim = await deps.assignment.claim(key, run.seconds, selected.map(signalRecord));
     if ('blocked' in claim) return { ...packet, items: [], dispatch: false, claim };
     return { ...packet, claim };
   }

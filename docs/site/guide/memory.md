@@ -58,7 +58,7 @@ wolf wiki status
 
 Use `--input -` to read JSON from stdin. Each `fragment`, `topic`, `region` or `overview` needs at least one Markdown document, section or `mem_…` record. Put other Wiki IDs in `related`. Citations support the whole summary. Split independent claims with different evidence into separate pages.
 
-Search covers the title, questions, aliases, keywords and summary. Check the original with `wolf graph open <id> --revision <revision>`. An `unreviewed` page has matching sources but still needs a content review; a Steward review marks the produced revision `reviewed`, and newer revisions return to `unreviewed`. Authors can flag gaps with `partial` and contradictions with `conflicted`. A changed or unavailable source produces `stale`. Line numbers refer to the cited revision.
+Search covers the title, questions, aliases, keywords and summary. Check the original with `wolf graph open <id> --revision <revision>`. An `unreviewed` page has matching sources but still needs a content review; a Steward review marks the produced revision `reviewed`, and newer revisions return to `unreviewed`. Authors can flag gaps with `partial` and contradictions with `conflicted`. A changed or unavailable source produces `stale`. A source excluded from the current indexed scope is reported as `out_of_scope`; the page is preserved and also becomes `stale` until its source returns or the page is revised. Line numbers refer to the cited revision.
 
 To edit, copy the `page` object, remove `createdAt`, rename `revision` to `baseRevision` and submit the full replacement. If another agent updated the page, reopen it and merge your changes. Use `wiki open <id> --revision <revision>` to read an earlier text.
 

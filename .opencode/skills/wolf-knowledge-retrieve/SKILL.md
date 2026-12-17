@@ -2,7 +2,7 @@
 name: wolf-knowledge-retrieve
 description: "Recover verified project knowledge before the lead repeats research, diagnoses a defect, plans a change or assigns a TASK."
 ---
-<!-- wolf:rendered base=SKILL.md set=4.2.0 -->
+<!-- wolf:rendered base=SKILL.md set=4.2.1 -->
 
 For cross-source work use one bounded `wolf wiki context` or MCP
 `mr-wolf_wiki` action `context` with query and budget. If the subsystem is

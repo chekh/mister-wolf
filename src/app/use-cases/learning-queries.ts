@@ -42,14 +42,18 @@ export interface LearningDueResult {
   limit: number;
 }
 
-export function getLearningDue(deps: LearningQueriesDeps, input: { limit?: number } = {}): LearningDueResult {
+export function getLearningDue(
+  deps: LearningQueriesDeps,
+  input: { limit?: number; offset?: number } = {}
+): LearningDueResult {
   const mode = deps.mode ?? resolveLearningMode(deps.env ?? process.env, deps.config);
   const limit = clampSignalPageLimit(input.limit);
   if (mode === 'off') {
     // REQ-12/S-23: off — нет due/dispatch и не создаётся работа; очередь не читается.
     return { mode, has_work: false, cursor: deps.signals.getCursor(), pending_count: 0, items: [], limit };
   }
-  const items = deps.signals.duePage(limit);
+  const offset = clampSignalOffset(input.offset);
+  const items = deps.signals.duePage(limit, offset);
   return {
     mode,
     has_work: items.length > 0,
@@ -58,6 +62,11 @@ export function getLearningDue(deps: LearningQueriesDeps, input: { limit?: numbe
     items,
     limit,
   };
+}
+
+function clampSignalOffset(raw: number | undefined): number {
+  if (raw === undefined || !Number.isFinite(raw)) return 0;
+  return Math.max(Math.trunc(raw), 0);
 }
 
 export interface SignalPageResult {

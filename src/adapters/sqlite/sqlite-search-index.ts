@@ -163,7 +163,7 @@ const DUE_SQL = `SELECT memory_id, type, status, title, revision, seq, changed_a
   FROM learning_signals
   WHERE seq > ? AND disposition = 'pending' AND ${LIVE_SIGNAL_STATUSES}
   ORDER BY seq ASC
-  LIMIT ?`;
+  LIMIT ? OFFSET ?`;
 
 const LIST_SQL = `SELECT memory_id, type, status, title, revision, seq, changed_at, disposition
   FROM learning_signals
@@ -726,8 +726,8 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
     ).n;
   }
 
-  duePage(limit: number): LearningSignal[] {
-    return (this.getDb().prepare(DUE_SQL).all(this.getCursor(), limit) as any[]).map(rowToSignal);
+  duePage(limit: number, offset = 0): LearningSignal[] {
+    return (this.getDb().prepare(DUE_SQL).all(this.getCursor(), limit, Math.max(0, offset)) as any[]).map(rowToSignal);
   }
 
   listSignalPage(limit: number, afterSeq: number): LearningSignal[] {
@@ -760,9 +760,11 @@ export class SQLiteSearchIndex implements SearchIndex, LearningSignalIndex {
    * idx_learning_signals_seq вместо SCAN (инструментирование отсутствия full-scan). */
   signalQueryPlan(kind: 'due' | 'list'): string[] {
     const sql = kind === 'due' ? DUE_SQL : LIST_SQL;
-    return (this.getDb().prepare(`EXPLAIN QUERY PLAN ${sql}`).all(this.getCursor(), 20) as any[]).map((r) =>
-      String(r.detail)
-    );
+    return (
+      this.getDb()
+        .prepare(`EXPLAIN QUERY PLAN ${sql}`)
+        .all(...(kind === 'due' ? [this.getCursor(), 20, 0] : [0, 20])) as any[]
+    ).map((r) => String(r.detail));
   }
 
   // --- T-09 (3.2.0) удалено в 3.3.1 (REQ-331-2, design §3): таблицы и методы

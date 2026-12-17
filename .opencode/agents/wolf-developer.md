@@ -10,7 +10,7 @@ permission:
   "wolf_*": deny
   "mr-wolf_*": deny
 ---
-<!-- wolf:rendered base=wolf-developer.md set=4.2.0 -->
+<!-- wolf:rendered base=wolf-developer.md set=4.2.1 -->
 
 # Developer
 Load `wolf-code-craft`, `verification-before-completion`; at a Git boundary `wolf-git`.

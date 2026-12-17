@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { addMemoryObject } from './add-memory-object.js';
 import { UserFacingError } from '../../domain/errors.js';
 import type { MemoryLock } from '../../ports/memory-lock.port.js';
+import type { MemoryStore } from '../../ports/memory-store.port.js';
 
 const text = z.string().trim().min(1).max(4096);
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,160}$/);
@@ -35,6 +36,62 @@ export const transferSchema = z.discriminatedUnion('action', [
 ]);
 type Dependencies = Parameters<typeof addMemoryObject>[0] & { lock: MemoryLock };
 type Entry = { id: string; event: Exclude<z.infer<typeof transferSchema>, { action: 'show' }> };
+export type HandoffEvent = Entry['event'];
+export interface HandoffState {
+  head: string | null;
+  action: HandoffEvent['action'] | null;
+  owner: string | null;
+  from: string | null;
+  pending: boolean;
+}
+
+async function handoffHistory(store: MemoryStore, thread: string) {
+  const address = 'thread:' + thread;
+  const records = (await store.list({ type: 'note', facet: 'history' })).filter(
+    (row) => row.tags?.includes(tag) && row.tags?.includes(address)
+  );
+  const entries = new Map<string | null, Entry>();
+  for (const row of records) {
+    const event = transferSchema.parse(JSON.parse(row.body));
+    if (event.action === 'show' || event.thread !== thread || entries.has(event.previous))
+      throw new UserFacingError('Ambiguous handoff history. Reconcile before resuming.');
+    entries.set(event.previous, { id: row.id, event });
+  }
+  let head: string | null = null;
+  let prepared: Extract<HandoffEvent, { action: 'prepare' }> | undefined;
+  let latest: HandoffEvent | undefined;
+  let owner: string | null = null;
+  let pending = false;
+  while (entries.has(head)) {
+    const entry: Entry = entries.get(head)!;
+    entries.delete(head);
+    head = entry.id;
+    latest = entry.event;
+    if (latest.action === 'prepare') {
+      prepared = latest;
+      owner = latest.from;
+      pending = true;
+    } else if (latest.action === 'accept') {
+      owner = latest.owner;
+      pending = false;
+    } else if (latest.action === 'clarify') {
+      pending = false;
+    }
+  }
+  if (entries.size) throw new UserFacingError('Incomplete handoff history');
+  return { head, latest, prepared, owner, pending };
+}
+
+export async function readHandoffState(store: MemoryStore, thread: string): Promise<HandoffState> {
+  const history = await handoffHistory(store, thread);
+  return {
+    head: history.head,
+    action: history.latest?.action ?? null,
+    owner: history.owner,
+    from: history.prepared?.from ?? null,
+    pending: history.pending,
+  };
+}
 
 // Immutable history. A predecessor ID is a compare-and-swap token, never authorization.
 export async function transfer({ lock, ...deps }: Dependencies, input: unknown, actor: string) {
@@ -45,28 +102,7 @@ export async function transfer({ lock, ...deps }: Dependencies, input: unknown, 
     if (target?.type !== 'thread') throw new UserFacingError('A known thread is required');
     if (request.action !== 'show' && ['archived', 'completed'].includes(target.status))
       throw new UserFacingError('Reopen the thread before changing its handoff');
-    const address = 'thread:' + thread;
-    const records = (await deps.store.list({ type: 'note', facet: 'history' })).filter(
-      (row) => row.tags.includes(tag) && row.tags.includes(address)
-    );
-    const entries = new Map<string | null, Entry>();
-    for (const row of records) {
-      const event = transferSchema.parse(JSON.parse(row.body));
-      if (event.action === 'show' || event.thread !== thread || entries.has(event.previous))
-        throw new UserFacingError('Ambiguous handoff history. Reconcile before resuming.');
-      entries.set(event.previous, { id: row.id, event });
-    }
-    let head: string | null = null;
-    let prepared: Extract<Entry['event'], { action: 'prepare' }> | undefined;
-    let latest: Entry['event'] | undefined;
-    while (entries.has(head)) {
-      const entry: Entry = entries.get(head)!;
-      entries.delete(head);
-      head = entry.id;
-      latest = entry.event;
-      if (latest.action === 'prepare') prepared = latest;
-    }
-    if (entries.size) throw new UserFacingError('Incomplete handoff history');
+    const { head, latest, prepared } = await handoffHistory(deps.store, thread);
     if (request.action === 'show') return { thread, head, latest, snapshot: prepared?.snapshot };
     if (request.previous !== head) throw new UserFacingError('Handoff changed. Read the current head.');
     if (request.action === 'prepare') {
@@ -92,7 +128,7 @@ export async function transfer({ lock, ...deps }: Dependencies, input: unknown, 
       title: 'Handoff ' + request.action + ' ' + thread,
       body,
       idFingerprint: body,
-      tags: [tag, address],
+      tags: [tag, 'thread:' + thread],
     });
     return {
       thread,

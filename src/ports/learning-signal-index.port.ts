@@ -34,7 +34,7 @@ export interface LearningSignalIndex {
   dueCount(): number;
   /** Bounded страница due: pending после курсора, порядок по seq, ровно ≤ limit.
    * Только для read-only подсказки: курсор НЕ двигается (S-23). */
-  duePage(limit: number): LearningSignal[];
+  duePage(limit: number, offset?: number): LearningSignal[];
   /** Bounded страница аудита всего индекса: seq > afterSeq, порядок по seq.
    * Работает независимо от due-курсора (в т.ч. по уже обработанным). */
   listSignalPage(limit: number, afterSeq: number): LearningSignal[];

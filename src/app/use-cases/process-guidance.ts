@@ -12,21 +12,27 @@ export async function reviewHint(wiki: Channel): Promise<string> {
       signals: number;
       flaggedAtThreshold: number;
       threshold: number;
+      available?: { pending?: number; signals?: number; flagged?: number; total?: number };
     };
     if (
       typeof s?.enabled !== 'boolean' ||
       typeof s.queueReady !== 'boolean' ||
-      ![s.pending, s.signals, s.flaggedAtThreshold, s.threshold].every(Number.isFinite)
+      ![s.pending, s.signals, s.flaggedAtThreshold, s.threshold].every(Number.isFinite) ||
+      (s.available !== undefined && typeof s.available.total !== 'number')
     )
       throw new Error('Invalid Steward status');
     if (!s.enabled || s.nested) return 'Steward: ' + (!s.enabled ? 'disabled' : 'nested review suppressed');
-    const count = s.pending + s.signals + s.flaggedAtThreshold;
+    const accumulated = s.pending + s.signals + s.flaggedAtThreshold;
+    const count = typeof s.available?.total === 'number' ? s.available.total : accumulated;
+    const separate = count !== accumulated ? ' (' + accumulated + ' accumulated)' : '';
     return (
       'Steward: ' +
       count +
       '/' +
       s.threshold +
-      ' queue. ' +
+      ' queue' +
+      separate +
+      '. ' +
       (s.queueReady
         ? 'L0: wolf steward run --trigger queue --claim. Assign one wolf-steward only on dispatch=true.'
         : 'At a major milestone check milestone separately. Critical conflicts use critical.')
