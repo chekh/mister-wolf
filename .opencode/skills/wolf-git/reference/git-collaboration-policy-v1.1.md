@@ -1,4 +1,4 @@
-<!-- wolf:rendered base=git-collaboration-policy-v1.1.md set=5.0.0 -->
+<!-- wolf:rendered base=git-collaboration-policy-v1.1.md set=5.0.1 -->
 # Git Collaboration Policy
 
 **Document version:** 1.1  
@@ -240,6 +240,15 @@ After integration, the source branch is closed to new tasks. Before deletion, th
 **Change origin.** Each MR contains a task ID, a parent task when present, source/target refs, the presented source SHA, and references to the evidence and acceptance. The integration commit must contain stable references to the task and the MR (for example, `Task:` and `MR:`), and the integration log — the source SHA, the target SHA before the merge, the result SHA, and the verification results. Changes can be investigated via `git log --first-parent`, the full graph, and `git blame`, without reading the agents' correspondence. Metadata does not replace verifications and must not include secrets or private traces.
 
 ## 11. The integration queue into main
+
+Scope (5.0.1): for an owner-directed operation the default is Standard.
+The host's native merge mechanism, bound to the reviewed source SHA, is
+the authorized handler under §12. Apply the project's required gates,
+verify the merged result and follow post-merge CI on its actual SHA.
+The exact candidate, custom publisher and queue requirements throughout
+this policy (including G5) apply only under explicitly selected Strict
+policy. Never downgrade a project requirement or bypass server controls.
+The remainder of §11 specifies Strict.
 
 ### 11.1. Storage and triggering
 

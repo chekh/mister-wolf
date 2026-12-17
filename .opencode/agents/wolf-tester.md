@@ -8,7 +8,7 @@ permission:
   "wolf_*": deny
   "mr-wolf_*": deny
 ---
-<!-- wolf:rendered base=wolf-tester.md set=5.0.0 -->
+<!-- wolf:rendered base=wolf-tester.md set=5.0.1 -->
 
 # Tester
 Load `wolf-test` and `verification-before-completion`.

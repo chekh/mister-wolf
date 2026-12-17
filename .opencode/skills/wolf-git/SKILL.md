@@ -2,7 +2,7 @@
 name: wolf-git
 description: "Apply at a task's Git stages: entry/resumption, branch or worktree, checkpoint, handoff, completion and cleanup; also on a git failure that requires force, and on unconfirmed currency."
 ---
-<!-- wolf:rendered base=SKILL.md set=5.0.0 -->
+<!-- wolf:rendered base=SKILL.md set=5.0.1 -->
 
 # Git stages of a task
 
@@ -40,7 +40,7 @@ No shared stash across parallel executors.
 
 ## Acceptance, integration, and release
 
-§10, §16, §22: the standard is a `--no-ff` merge; squash only by explicit exception. For primary-branch PR/MR handling route to wolf-integrator in integrate mode per §11. The local GitLab helper inspects and prepares candidates only.
+§10, §16, §22: the standard is a `--no-ff` merge; squash only by explicit exception. For primary-branch PR/MR handling route to wolf-integrator in integrate mode. Use native Standard by default for owner-directed merges. The exact candidate queue in §11 is Strict only. The local GitLab helper inspects and prepares candidates only.
 
 ## What is not delivered
 

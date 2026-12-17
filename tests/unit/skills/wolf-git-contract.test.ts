@@ -15,7 +15,7 @@ const SKILL_NAME = 'wolf-git';
 const POLICY_FILE = 'git-collaboration-policy-v1.1.md';
 // Канон: bytes/sha256 закреплены (ADR-1); поставляемая копия обязана совпадать байт-в-байт
 // 794679a7… — правка §3 прав коммитов (явное разрешение в TASK) по ревью владельца 2026-11-16, 3.1.1
-const CANON_SHA256 = '794679a76e8385d7d8323564921d0eeb3c55fd5ca1bb916203fcf1ca270d0127';
+const CANON_SHA256 = '919471441d253791bf90ccad0c189d34c56723213def25164453c972395239c0';
 
 const canonPath = join(repoRoot, 'docs/reference', POLICY_FILE);
 const skillDir = join(repoRoot, 'templates/base/skills', SKILL_NAME);

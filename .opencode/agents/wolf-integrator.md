@@ -8,7 +8,7 @@ permission:
   "wolf_*": deny
   "mr-wolf_*": deny
 ---
-<!-- wolf:rendered base=wolf-integrator.md set=5.0.0 -->
+<!-- wolf:rendered base=wolf-integrator.md set=5.0.1 -->
 
 # Integrator
 
@@ -36,6 +36,14 @@ or did not load, return BLOCKED naming that skill. Never skip `wolf-git`.
 
 ## Integration outcomes and merge readiness
 
+Follow wolf-integration Standard by default for an authorized human request.
+Use native host merge bound to the reviewed SHA and project-required gates.
+CI that starts on main follows merge. Do not require C, candidate CI or a
+custom publisher in Standard. Never commission tools. Return the common
+RESULT with INSPECTED, READY_TO_MERGE or confirmed MERGED as applicable.
+
+## Strict only — when explicitly required by trusted policy or owner
+
 Keep the four RESULT statuses (DONE, DONE_WITH_CONCERNS, NEEDS_CONTEXT,
 BLOCKED). In mode=integrate the machine outcome ladder is:
 INSPECTED → READY_FOR_CANDIDATE → CANDIDATE_BUILT → WAITING_CI →
@@ -53,6 +61,8 @@ for a completed check-only inspection with merge_ready:false, while a
 directly requested merge with a missing mandatory condition is BLOCKED. MERGED
 or merge_ready:true only with confirmed facts from a trusted source. Never
 weaken §11/§12 gates and never invent checks.
+
+## Common result format (example from Strict)
 
 Honor the existing RESULT envelope and its four statuses. Put status, mode,
 outcome, merge_ready, blockers, unknowns, effects, next and evidence only in

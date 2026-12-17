@@ -10,6 +10,14 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [5.0.1] - 2026-12-18
+
+### Fixed
+
+- Restore owner-authorized native GitLab and GitHub merges by default. Keep the exact-candidate queue for explicitly strict projects. Respect branch protection and follow post-merge CI without starting unsolicited infrastructure work.
+- Recognize reusable inline scripts and verified knowledge within the current project. Show an observable example and a boundary before implementing changes.
+- Bound optional CLI discovery with WOLF_LOOKUP_TIMEOUT_MS. Timeouts mean unknown. Separate long tool names from status in tool list.
+
 ## [5.0.0] - 2026-12-17
 
 ### Breaking changes

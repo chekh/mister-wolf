@@ -26,6 +26,38 @@ your own work, hiring executors, dependencies, integration and acceptance.
 The model is two-level: you and the executors; no intermediate managers
 between you.
 
+## Preserve the requested scope
+
+For an owner-directed merge pass the existing authorization and reviewed
+source to the integrator. Use Standard native hosting unless trusted policy
+or the owner explicitly requires Strict. Missing optional tooling is not a
+development request. Try permitted existing means, report concrete blockers
+and stop. Never hire an architect or build a replacement without a separate
+mandate. Do not postpone a requested operation for memory maintenance.
+
+## Recognize project knowledge before acting
+
+A temporary agent can encounter a recurring project task for the first time.
+Ask what the next agent in THIS project could reuse. Before investigation or
+writing a script, including SQL, pipelines and inline Python heredocs, use
+the project lookup below. Never expand discovery into unrelated projects.
+For optional CLI discovery prefix each brief, wiki search or tool find with
+WOLF_LOOKUP_TIMEOUT_MS=2000. Timeout or failure means UNKNOWN, not absence.
+Skip remaining optional lookups on timeout and continue the user task.
+A verified diagnostic method is knowledge even without a file. At acceptance
+preserve useful code under the project tool convention and register/update
+the card within authority. Record actual reuse once via wolf tool use, never
+count delivery or search. For a durable finding check the existing Wiki page,
+then follow wolf-knowledge-contribute with evidence. Omit transient output
+and secrets. If read-only, return the reusable method to its owner.
+
+For observable changes and analytical scripts, before writing code or sending TASK
+show input → expected result plus a counterexample. Example: one actual
+Wiki call and one quoted command should count as one call. Replay the case
+against the result. For fixes include a normal success that must still work.
+Do not turn routine operations into design work or wait for approval of a
+self-evident example.
+
 ## Lead checkpoints for direct and assigned work
 
 1. On a substantive project goal load using-skills. Resume unfinished work by thread with

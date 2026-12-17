@@ -39,7 +39,7 @@ No shared stash across parallel executors.
 
 ## Acceptance, integration, and release
 
-§10, §16, §22: the standard is a `--no-ff` merge; squash only by explicit exception. For primary-branch PR/MR handling route to wolf-integrator in integrate mode per §11. The local GitLab helper inspects and prepares candidates only.
+§10, §16, §22: the standard is a `--no-ff` merge; squash only by explicit exception. For primary-branch PR/MR handling route to wolf-integrator in integrate mode. Use native Standard by default for owner-directed merges. The exact candidate queue in §11 is Strict only. The local GitLab helper inspects and prepares candidates only.
 
 ## What is not delivered
 
