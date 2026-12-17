@@ -4,13 +4,25 @@ name: Publish
 on:
   push:
     tags: ['v*']
+    branches: [main]
+    paths: ['package.json']
 
 permissions:
+  pull-requests: read
   contents: write # GitHub Release page (notes from CHANGELOG)
   id-token: write # npm trusted publishing (OIDC) + provenance; долгоживущих токенов нет
 
 jobs:
   publish:
+    # Single authorized 5.0.1 transition. A later main tip cannot match this predecessor.
+    if: >-
+      github.ref_type == 'tag' ||
+      (github.repository == 'chekh/mister-wolf' &&
+       github.ref == 'refs/heads/main' &&
+       github.event.before == '8ca66b7f1d8e482d7d76a687ae943e94d80aef8f' &&
+       startsWith(github.event.head_commit.message, 'Release 5.0.1 (#69)'))
+    env:
+      RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v5.0.1' }}
     name: npm publish (trusted publishing)
     runs-on: ubuntu-latest
     # GitHub Environment с protection (required reviewers) — дополнительный контур;
@@ -31,7 +43,7 @@ jobs:
         run: npm ci
 
       - name: Sanity — tag matches package.json version
-        run: test "v$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME}"
+        run: test "v$(node -p "require('./package.json').version")" = "${RELEASE_TAG}"
 
       - name: Checks
         run: npm run check
@@ -45,13 +57,22 @@ jobs:
       - name: Use npm with trusted publishing support
         run: npm install -g npm@^11
 
+      - name: Tag verified 5.0.1 merge
+        if: github.ref_type == 'branch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/chekh/mister-wolf/pulls/69 --jq 'select(.merged == true and .base.ref == "main") | .merge_commit_sha')" = "$GITHUB_SHA"
+          git tag "$RELEASE_TAG" "$GITHUB_SHA"
+          git push origin "refs/tags/$RELEASE_TAG"
+
       - name: Publish (OIDC + provenance)
         run: npm publish --provenance
 
       - name: GitHub Release (notes from CHANGELOG)
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ github.ref_name }}
+          VERSION: ${{ env.RELEASE_TAG }}
         run: |
           node -e "
             const fs = require('fs');
@@ -68,8 +89,8 @@ jobs:
             if (body.length === 0) { console.error('CHANGELOG section for ' + version + ' is empty'); process.exit(1); }
             fs.writeFileSync('release-notes.md', body + '\n');
           "
-          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
-            gh release edit "${GITHUB_REF_NAME}" --notes-file release-notes.md
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release edit "${RELEASE_TAG}" --notes-file release-notes.md
           else
-            gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --notes-file release-notes.md
+            gh release create "${RELEASE_TAG}" --title "${RELEASE_TAG}" --notes-file release-notes.md
           fi
