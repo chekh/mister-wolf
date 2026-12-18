@@ -70,6 +70,7 @@ export async function runAddAction(baseDir: string, options: AddActionOptions): 
       lock,
       defaultScope: worktree ? `worktree:${worktree}` : undefined,
       projectRoot: memoryRoot,
+      sharedRoot: worktree ? memoryRoot : undefined,
       fs,
       baseDir,
     },

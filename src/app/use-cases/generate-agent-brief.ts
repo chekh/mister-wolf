@@ -12,7 +12,11 @@ import {
   type MicroNoteContext,
   type MicroNoteDeliveryResult,
 } from './micro-note-delivery.js';
-import { createDeliveryAdmission, createWorktreeVisibility } from './memory-delivery-admission.js';
+import {
+  type DeliveryAdmission,
+  createDeliveryAdmission,
+  createWorktreeVisibility,
+} from './memory-delivery-admission.js';
 import {
   JournalStateUnknownError,
   JournalMigrationIncompleteError,
@@ -29,7 +33,7 @@ export interface GenerateAgentBriefResult {
 }
 
 export interface GenerateAgentBriefOptions {
-  guidance?: () => Promise<string>;
+  guidance?: (admission: DeliveryAdmission) => Promise<string>;
   /** Контекст micro-notes; не передан — { environment: process.platform }. */
   microNotes?: { context?: MicroNoteContext; budget?: Partial<MicroNoteBudget> };
   knowledgeReferences?: (
@@ -194,7 +198,7 @@ export async function generateAgentBrief(
   );
 
   const notice = unavailable ? '\nKnowledge references unavailable. Check the index and verify primary sources.\n' : '';
-  const content = options.guidance ? rendered + notice + '\n' + (await options.guidance()) + '\n' : rendered;
+  const content = options.guidance ? rendered + notice + '\n' + (await options.guidance(admission)) + '\n' : rendered;
   const briefPath = join(briefsDir(root), 'agent-brief-latest.md');
   await deps.fs.writeFile(briefPath, content);
 

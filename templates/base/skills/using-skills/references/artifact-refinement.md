@@ -4,6 +4,34 @@ Use the smallest observable example that could disprove the proposed solution.
 The lead owns the example for both direct and delegated implementation. A
 discussion, document or plan mandate never authorizes product edits.
 
+## Resolve a question
+
+L0 starts with the decision affected. Drop questions whose answers cannot
+change the result. Group dependencies under the first unresolved choice.
+Reuse a current answer and its scope. Reopen only when evidence or intent
+changes. Choose the applicable branch below and stop once it suffices.
+
+| What is missing | What to do in the current stage |
+| --- | --- |
+| A project fact | Check the agreed decision, Wiki citation and primary source at the relevant revision. An empty search is inconclusive. Use a safe, bounded check when evidence is missing or conflicts. State the observation and its limit. |
+| A way to distinguish interpretations | Predict both results for the same input. Try a nearby control. If they agree, change the input or discard the test. Label a simulation or proposed example. Do this before drafting the rule or asking for approval. |
+| Intent is still open | Use wolf-brainstorm. Show a concrete reading in the owner's terms, who would see what and where it might be wrong. Ask for the smallest correction. Revise the case until the goal is clear. |
+| A real trade-off remains | State the goal, relevant constraint and consequence of each viable option on that case. Recommend one with its cost. Make a delegated technical choice within authority. Ask the owner only for the remaining preference or risk decision. |
+| Only the owner can provide a fact, access or consent | Ask directly and explain what depends on it. Do not simulate consent or request secrets in chat. Continue independent work. |
+
+If a check exceeds scope or budget, state what is known, what remains uncertain
+and the smallest missing input. Never turn a preference into a measured fact.
+Record the chosen rule, rejected alternative and decisive case in the existing
+artifact. Carry it into design, TASK, review, handoff and acceptance. A new
+contradiction reopens only the affected decision and dependent checks.
+
+Example for a CR about removing a date limit. Two stored rows after the limit
+give the same output under either rule. Use one stored row before the limit and
+one after, then request both. The limited reader returns one. The proposed full
+reader returns two. Also request a range starting after the limit to check that
+the later row survives. A read cannot decide whether older data may be exposed.
+If policy is unsettled, explain the effect on that reader before asking.
+
 ## The example through delivery
 
 1. As soon as the behavior is clear, show one real or proposed input and its

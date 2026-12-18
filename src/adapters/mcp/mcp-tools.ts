@@ -297,7 +297,7 @@ export function registerMemoryTools(
         createdBy: string;
       } & Record<string, unknown>;
       const result = await addMemoryObject(
-        { ...deps, baseDir },
+        { ...deps, baseDir, sharedRoot: deps.worktree ? deps.memoryRoot : undefined },
         {
           type: type as never,
           title,
@@ -484,7 +484,7 @@ export function registerMemoryTools(
       // persistent JSONL log supplies S-27 suppressions and records attribution
       // (channel "brief").
       const brief = await generateAgentBrief({ ...deps, noteLog }, baseDir, scanResult.snapshot, {
-        guidance: () => deps.guidance(topic),
+        guidance: (admission) => deps.guidance(topic, undefined, admission),
         knowledgeReferences: topic ? (objects) => deps.knowledge.briefReferences(topic, objects) : undefined,
         microNotes: { context: { projectId: deps.memoryRoot, version: getWolfVersion() } },
       });

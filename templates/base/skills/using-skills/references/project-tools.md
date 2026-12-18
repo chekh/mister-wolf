@@ -3,6 +3,23 @@
 Loaded by the lead or an executor creating, saving or updating a tool: relevant rules and the
 exact contract, not the whole catalog.
 
+## Before repeating a procedure
+
+For direct work and TASKs, include inline scripts, shell pipelines and SQL.
+Check the card and the project's existing sources before writing. Reuse an
+applicable method. Update an existing tool when its contract still fits. Keep
+a one-off observation in the task. Save a repeatable diagnostic with a known
+input, expected result and boundary. A reusable method may need only a cited
+Wiki note. Avoid registering throwaway code, private data or secrets.
+
+In a linked worktree, registration checks the shared checkout too. If the
+entry point, resources or working directory are unavailable there, preserve
+the paths, revision and check in the handoff. Register after integration and
+verify from a fresh process. Keep a single owner of usage accounting. After
+a real reuse run `wolf tool use <id> --run-id <opaque-id>`. Reuse that key on
+retry, including after handoff. The last 32 keyed uses per card are protected.
+Without the option each call counts. Search and registration never count.
+
 ## Placement and registration
 
 Use the project's established permanent directory for auxiliary tools. If there is none, the
@@ -39,7 +56,7 @@ first.
    reason. A missing path or stale card is a constraint, not a reason to make another copy;
    refresh the card with `--update` (until then `use`/`expose` refuse with a hint to
    `wolf tool register --update <name>`). Keep the source when registration fails.
-3. **Use and review.** `wolf tool use <name-or-id>` is accounting: it increments `usage_count`
+3. **Use and review.** `wolf tool use <name-or-id>` without a key increments `usage_count`
    and `last_used_at` and prints the contract reminder. It does not execute the script and
    creates no review. A real run by a permitted means returns its own outcome and evidence.
    After a significant experience, leave a review in existing memory: a `note` with facet
@@ -66,12 +83,14 @@ first.
 ## What to save
 
 tmp is acceptable for one-off trials. A script needed for reuse, reproducing a result or
-continuation is saved and registered before the task ends. The name "temporary" cancels no
+continuation is saved before the task ends. Register it when the shared files are ready.
+The name "temporary" cancels no
 dependency, and one reference to tmp is not enough. A one-off command with no further value
 needs no packaging or card.
 
 If scripts were created, the executor briefly returns purpose, path, verification and need.
-The lead ensures preservation and registration before acceptance; Git diff does not see every tool
+The lead checks the registration receipt or hands off the pending registration and paths
+when integration or permissions block it. Git diff does not see every tool
 created in tmp. Filling in an already permitted tool is part of completion, not a new
 agreement. A substantial expansion of automation is the owner's decision.
 

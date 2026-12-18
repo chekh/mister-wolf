@@ -147,6 +147,16 @@ describe('wolf init: базовый набор (S-DELIVERY 3.0.0)', () => {
     const lead = readFileSync(join(dir, '.opencode/agents/mr-wolf.md'), 'utf-8');
     expect(lead).toContain('"wolf-steward": allow');
     expect(lead).toContain('wolf-learning-cycle');
+    expect(lead).toContain('Before a consequential assumption or question');
+    const readSkill = (path: string) => readFileSync(join(dir, '.opencode/skills', path), 'utf8');
+    for (const name of ['using-skills', 'wolf-requirements', 'wolf-brainstorm']) {
+      expect(readSkill(name + '/SKILL.md')).toContain('artifact-refinement.md#resolve-a-question');
+    }
+    const example = readSkill('using-skills/references/artifact-refinement.md');
+    expect(example).toContain('## Resolve a question');
+    expect(example).toContain('Two stored rows after the limit');
+    expect(readSkill('using-skills/references/project-tools.md')).toContain('--run-id');
+    expect(readFileSync(join(dir, 'AGENTS.md'), 'utf8')).not.toContain('if the first two give nothing');
     expect(lead).toContain('Observable example loop');
     expect(lead).toContain('before the first product edit or implementation');
     expect(lead).toContain('with `wolf-execute` for development');

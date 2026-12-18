@@ -1,3 +1,4 @@
+import { fitBudget } from './retrieval-policy.js';
 import { wikiNode, type AgentWiki } from './agent-wiki.js';
 import { basename, posix } from 'node:path';
 import { enrolledProjects, directoriesCurrent, directorySignature } from '../../adapters/fs/knowledge-inventory.js';
@@ -117,12 +118,17 @@ export class ProjectKnowledge {
 
   async retrieve(raw: unknown) {
     const { retrieve } = await import('./adaptive-retrieval.js');
-    return retrieve(
+    const result = await retrieve(
       this.deps,
       raw,
       () => this.refresh(),
       async (id, revision, paths) => this.open({ action: 'open', id, revision, lines: 12 }, paths)
     );
+    if (!('results' in result)) return result;
+    for (const row of result.results) {
+      if (row.kind === 'tool') row.source_changed = await this.deps.wiki.checkoutState(row.id, row.revision);
+    }
+    return fitBudget(result);
   }
 
   async atlas(indexed: boolean, query?: string) {

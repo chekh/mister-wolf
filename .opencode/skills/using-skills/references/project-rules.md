@@ -1,4 +1,4 @@
-<!-- wolf:rendered base=project-rules.md set=5.0.1 -->
+<!-- wolf:rendered base=project-rules.md set=5.1.0 -->
 # Project documents and work structure
 
 Loaded by the lead or an executor when choosing the work location, mode and document profile.

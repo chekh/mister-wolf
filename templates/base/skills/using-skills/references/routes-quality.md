@@ -1,5 +1,7 @@
 # Verification, diagnosis and feedback
 
+For a disputed finding or executor QUESTION, L0 [resolves the question](artifact-refinement.md#resolve-a-question) against evidence before escalation. Replay the case that separates the alternatives.
+
 | When | How to apply | Result |
 | --- | --- | --- |
 | An assigned bug or unexpected behavior | wolf-debug: localize the cause by addressed experiments | Evidence of the cause or inference limit |

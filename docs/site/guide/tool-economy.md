@@ -20,6 +20,7 @@ For an existing, tested script at `scripts/check-links.sh`:
 
 ```bash
 wolf tool register scripts/check-links.sh --name check-links --language bash \
+  --notes "Checks documentation links in the current project." \
   --tags docs,links \
   --run-command "bash scripts/check-links.sh" \
   --cwd . \
@@ -32,11 +33,31 @@ The script path must exist in the project. This example defines the intended con
 
 Registration stores a reference; it does not copy source into `.wolf/tools/`. When source changes, the card shows a `source_changed` warning and stays active; update the same card explicitly with `--update <name-or-id>` and the current path/options (the ID and `usage_count` are preserved). If the entrypoint path changes and `--run-command` is omitted, the old command is cleared with a warning — pass the new command explicitly when one is needed. The `cwd` is a directory inside the project, `.` means the project root. Older cards pointing into `.wolf/tools/` remain supported. Source digests check the listed files, not the entire environment or side effects.
 
+## Find a tool by the original question
+
+In 5.1.0 a checked answer can help a later session find an English card from a question in another language. After verifying the example above, get the card ID from `wolf tool find check-links`. Run `wolf graph open <id>` and copy `node.revision`. Replace both placeholders below. Confirm only a question the tool answered, with project write permission and no sensitive data.
+
+```bash
+wolf wiki confirm --input - <<'JSON'
+{"query":"Как проверить ссылки?","id":"<id>","revision":"<revision>","author":"agent:lead","reason":"Verified the checker on a valid link and a broken link."}
+JSON
+wolf brief --topic "Как проверить ссылки?"
+wolf tool find "Как проверить ссылки?"
+```
+
+If you see `Empty evidence`, check the card description. If it is empty, repeat the registration command with `--update check-links` and meaningful `--notes`. Read the new revision before confirming.
+
+Look for the same ID and a `confirmed` match. An exact question, title, keyword or alias on a current eligible Wiki page citing the active card can also yield a `citation` match. This does not translate arbitrary questions. A missing ID gives no substitute. Inspect the contract, permissions and files before use.
+
+If the script changes, the Wiki citation may still say `matching` for the card while `source_changed` is true in `wiki open` or on a tool row in `wiki context`. Verify the file, update the card, then recheck the question against the new revision. For linked worktrees, registration also checks the files and working directory in the shared project. If the tool lives only on a branch, keep the paths and test in the handoff and register after integration.
+
 ## Use, review and retire
 
 ```bash
 wolf tool use check-links
 ```
+
+If a handoff might repeat the accounting step, use `wolf tool use check-links --run-id job-42-1` **instead of** the unkeyed command above. Keep one opaque ID per actual use. Retrying that key leaves the count unchanged while it is among the last 32 distinct keyed uses of this card. Each unkeyed call increments the count.
 
 `tool use` records usage and prints the contract. **It does not execute the script.** Run the actual entrypoint only under the task's permissions and environment.
 

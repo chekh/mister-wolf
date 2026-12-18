@@ -1,5 +1,7 @@
 # Understanding and choosing a solution
 
+Before a material assumption or question, including a CR, [resolve a question](artifact-refinement.md#resolve-a-question) within the current stage.
+
 | When | How to apply | Result |
 | --- | --- | --- |
 | A new goal or divergent readings | wolf-brainstorm: the lead checks intent against context and does the addressed reading itself or assigns an executor | A clear goal, boundaries and next step |

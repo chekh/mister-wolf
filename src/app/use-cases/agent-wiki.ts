@@ -1,3 +1,5 @@
+import type { FileSystem } from '../../ports/file-system.port.js';
+import { toolSourceChanged, type ToolObject } from './tool-librarian.js';
 import { isLiveMemoryObject } from '../../domain/knowledge-edges.js';
 import { applyKnowledgeDelta } from './knowledge-delta.js';
 import { readKnowledgeDocument } from '../../adapters/fs/knowledge-markdown.js';
@@ -13,6 +15,7 @@ type Citation = WikiPage['sources'][number];
 type SourceCheck = Citation & {
   state: 'matching' | 'changed' | 'missing' | 'out_of_scope';
   currentRevision: string | null;
+  source_changed?: boolean;
   path?: string;
   // 4.1.0 (REQ-08): имя/статус инструмента среди источников страницы.
   title?: string;
@@ -39,8 +42,17 @@ export class AgentWiki {
     private readonly root: string,
     readonly index: WikiIndex,
     private readonly documents: DocumentKnowledgeIndex,
-    private readonly store: MemoryStore
+    private readonly store: MemoryStore,
+    private readonly fs?: FileSystem
   ) {}
+
+  // Inspect files only for the final context rows or an explicitly opened page.
+  async checkoutState(id: string, revision: string) {
+    if (!this.fs) return undefined;
+    const card = await this.store.get(id);
+    if (card?.type !== 'tool' || learningSignalRevision(card) !== revision) return true;
+    return toolSourceChanged({ fs: this.fs, baseDir: this.root }, card as ToolObject);
+  }
 
   /** Current indexed document paths; null when no document inventory is available. */
   private documentScope(): Set<string> | null {
@@ -121,12 +133,18 @@ export class AgentWiki {
     return pages.map((page) => this.view(page, checks));
   }
 
-  async eligible(pages: WikiPage[], resolve?: RevisionResolver) {
+  async inspectLive(pages: WikiPage[], resolve?: RevisionResolver) {
     const lookup: RevisionResolver = async (id) => {
       const object = await (resolve ? resolve(id) : this.store.get(id));
       return object && isLiveMemoryObject(object) ? object : null;
     };
-    return (await this.inspect(pages, lookup)).filter(({ status }) => status === 'reviewed' || status === 'unreviewed');
+    return this.inspect(pages, lookup);
+  }
+
+  async eligible(pages: WikiPage[], resolve?: RevisionResolver) {
+    return (await this.inspectLive(pages, resolve)).filter(
+      ({ status }) => status === 'reviewed' || status === 'unreviewed'
+    );
   }
 
   private view(page: WikiPage, checks: Map<Citation, SourceCheck>) {
@@ -238,6 +256,10 @@ export class AgentWiki {
         const page = this.index.get(request.id, request.revision);
         if (!page) throw new UserFacingError(`Wiki page or revision not found: ${request.id}`);
         const [view] = await this.inspect([page]);
+        for (const source of view.sources) {
+          if (source.name && source.currentRevision)
+            source.source_changed = await this.checkoutState(source.id, source.currentRevision);
+        }
         return request.action === 'open'
           ? view
           : { id: page.id, revision: page.revision, status: view.status, sources: view.sources };

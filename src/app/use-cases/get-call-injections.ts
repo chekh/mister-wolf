@@ -8,7 +8,11 @@ import { finalScore } from '../../domain/solve/relevance.js';
 import { highlightFacet } from '../../domain/facet-colors.js';
 import { checksumBlock } from '../../adapters/fs/session-delivery-registry.js';
 import { brokenWorktreeHint, type WorktreeIdentity } from '../../adapters/fs/memory-root.js';
-import { createDeliveryAdmission, createWorktreeVisibility } from './memory-delivery-admission.js';
+import {
+  type DeliveryAdmission,
+  createDeliveryAdmission,
+  createWorktreeVisibility,
+} from './memory-delivery-admission.js';
 import { detectUnaggregatedLessons } from './detect-unaggregated-lessons.js';
 import {
   JournalStateUnknownError,
@@ -79,7 +83,7 @@ export async function getCallInjections(
      * suppressions); не передан — доставка работает, атрибуция не пишется. */
     noteLog?: MicroNoteDeliveryLog;
     /** Shared applicable-action guidance, same source as brief/recap. */
-    guidance?: (topic?: string) => Promise<string>;
+    guidance?: (topic: string, admission: DeliveryAdmission) => Promise<string>;
   },
   input: {
     topic?: string;
@@ -388,7 +392,7 @@ export async function getCallInjections(
   const guidanceQuery = input.guidanceTopic?.trim() || input.topic?.trim();
   if (deps.guidance && guidanceQuery) {
     try {
-      guidance = await deps.guidance(guidanceQuery);
+      guidance = await deps.guidance(guidanceQuery, admission);
     } catch {
       guidance = 'Guidance unavailable; use wolf brief --topic <goal> and verify primary sources.';
     }

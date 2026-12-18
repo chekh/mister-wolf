@@ -1,4 +1,4 @@
-# wolf:rendered base=gitlab-mr.py set=5.0.1
+# wolf:rendered base=gitlab-mr.py set=5.1.0
 """GitLab inspection and isolated local merge candidate. No remote writes."""
 import argparse
 import json

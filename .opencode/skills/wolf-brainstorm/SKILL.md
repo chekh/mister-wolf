@@ -2,7 +2,7 @@
 name: wolf-brainstorm
 description: "Apply L0 on a new idea, development, a substantial change or a new substantive mandate, including analysis and document preparation, when the understanding of the goal is not yet aligned; before researching the subject, requirements, design and setting up execution. Executors apply the assigned part under an agreed brief without re-interviewing the user."
 ---
-<!-- wolf:rendered base=SKILL.md set=5.0.1 -->
+<!-- wolf:rendered base=SKILL.md set=5.1.0 -->
 
 # User intent → shared understanding → the needed result
 
@@ -66,6 +66,11 @@ Help the user express what they want to achieve and why. The number of
 questions, filled-in fields and a confident tone do not prove understanding.
 Do not ask a mandatory two, three or five questions or run a universal
 questionnaire.
+
+Before asking, [resolve a question](../using-skills/references/artifact-refinement.md#resolve-a-question)
+within the mandate. Narrow an open goal through an outcome the owner can correct.
+When several answers remain viable, show how each changes that same outcome.
+Remove options excluded by evidence. Revisit dependent questions after the answer.
 
 Build on the context and the latest answer. Choose a useful move: test an
 assumption, show a scenario/consequence, propose an approach, expose a

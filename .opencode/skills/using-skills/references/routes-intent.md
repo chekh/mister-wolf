@@ -1,5 +1,7 @@
-<!-- wolf:rendered base=routes-intent.md set=5.0.1 -->
+<!-- wolf:rendered base=routes-intent.md set=5.1.0 -->
 # Understanding and choosing a solution
+
+Before a material assumption or question, including a CR, [resolve a question](artifact-refinement.md#resolve-a-question) within the current stage.
 
 | When | How to apply | Result |
 | --- | --- | --- |

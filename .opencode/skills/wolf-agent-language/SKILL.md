@@ -2,7 +2,7 @@
 name: wolf-agent-language
 description: "Internal TASK/RESULT/QUESTION/BLOCKED/UPDATE/FINDING and handoff between agents."
 ---
-<!-- wolf:rendered base=SKILL.md set=5.0.1 -->
+<!-- wolf:rendered base=SKILL.md set=5.1.0 -->
 
 # Internal agent language
 
@@ -62,6 +62,11 @@ For a detailed report, link to working memory, not a message copy.
 DONE means readiness for review; ACCEPTED comes from the designated acceptance owner.
 
 `QUESTION <id>: NEED / WHY / BLOCKS` — ask before costly intent reconstruction.
+Within these slots give the attempted check or missing access and the consequence
+on one case when known. Stay within TASK. L0 resolves facts, supplies evidence
+or narrows the owner choice before replying. Never forward a raw QUESTION.
+Pass the decisive case, tool paths, revision and any usage receipt in the
+existing evidence or checkpoint. One operator accounts for an actual reuse.
 `BLOCKED <id>: CAUSE / OUT / UNBLOCK` — preserve what is achieved.
 `UPDATE <id>@vN: CHANGE / AFFECTS / EFFECTIVE_REV` — a change for dependent tasks;
 not permission to change accepted requirements.

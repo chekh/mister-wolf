@@ -115,6 +115,7 @@ export async function addMemoryObject(
     /** 4.1.1: контекст проверки карточки tool (пути, исходник, digest, секреты). */
     fs?: FileSystem;
     baseDir?: string;
+    sharedRoot?: string;
   },
   input: AddMemoryObjectInput
 ): Promise<AddMemoryObjectResult> {

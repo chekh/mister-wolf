@@ -2,7 +2,7 @@
 name: wolf-knowledge-retrieve
 description: "Recover verified project knowledge before the lead repeats research, diagnoses a defect, plans a change or assigns a TASK."
 ---
-<!-- wolf:rendered base=SKILL.md set=5.0.1 -->
+<!-- wolf:rendered base=SKILL.md set=5.1.0 -->
 
 For cross-source work use one bounded `wolf wiki context` or MCP
 `mr-wolf_wiki` action `context` with query and budget. If the subsystem is
@@ -12,6 +12,11 @@ packet when sufficient. A restricted executor asks the lead for missing
 evidence. Never replay both transports just to check agreement.
 
 # Reuse a prior investigation
+
+Start before a consequential assumption or owner question. Check the original
+task wording, then one precise identifier if needed. A confirmed match or
+citation nominates a candidate. Inspect its contract and local files. A matching
+card revision can coexist with source_changed. Treat failed lookups as unknown.
 
 The lead starts with the unresolved question that affects the work. Look for an
 earlier decision, local invariant, diagnostic or accepted example that could

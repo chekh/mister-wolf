@@ -1,3 +1,4 @@
+import { toolEvidence, type ToolReference } from '../../../app/use-cases/tool-evidence.js';
 import { Command, Option } from 'commander';
 import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
@@ -46,6 +47,7 @@ function formatFindResult(result: ToolFindResult): string[] {
   const warnings = result.warnings.length > 0 ? result.warnings.join('; ') : '—';
   const lines = [
     `Tool: ${tool.name} (${tool.id}) [${tool.status}] usage=${tool.usage_count ?? 0} last_used=${tool.last_used_at ?? '—'}`,
+    `Matched by: ${result.via}`,
     `Purpose: ${toolPurpose(tool)}`,
     `Contract: in=${tool.contract_input ?? '—'} | out=${tool.contract_output ?? '—'} | env=${tool.contract_environment ?? '—'}`,
     runLine,
@@ -118,9 +120,22 @@ function buildRegisterSubcommand(parent: Command, name: 'register' | 'add'): voi
           clearResources?: boolean;
         }
       ) => {
-        const { store, log, clock, idGen, index, lock, declarations, fs } = createCliContainer(process.cwd());
+        const { store, log, clock, idGen, index, lock, declarations, fs, memoryRoot, worktree } = createCliContainer(
+          process.cwd()
+        );
         const result = await registerTool(
-          { store, log, clock, idGen, index, lock, declarations, fs, baseDir: process.cwd() },
+          {
+            store,
+            log,
+            clock,
+            idGen,
+            index,
+            lock,
+            declarations,
+            fs,
+            baseDir: process.cwd(),
+            sharedRoot: worktree ? memoryRoot : undefined,
+          },
           {
             scriptPath,
             update: options.update,
@@ -185,9 +200,15 @@ export function memoryToolCommand(): Command {
         if (!Number.isInteger(options.limit) || options.limit < 1 || options.limit > 5) {
           throw new UserFacingError('Option --limit must be an integer between 1 and 5');
         }
-        const { store, log, clock, idGen, index, lock, declarations, fs, wikiIndex } = createCliContainer(
+        const { store, log, clock, idGen, index, lock, declarations, fs, wikiIndex, pages } = createCliContainer(
           process.cwd()
         );
+        let references: ToolReference[] = [];
+        try {
+          if (!/^mem_\d+[_-]/i.test(query.trim())) references = (await toolEvidence(pages, query)).refs;
+        } catch {
+          console.error('Wiki unavailable. Showing direct tool search only.');
+        }
         const results = await findTools(
           {
             store,
@@ -203,6 +224,7 @@ export function memoryToolCommand(): Command {
           },
           {
             query,
+            references,
             tag: options.tag,
             status: options.status,
             includeDeprecated: options.includeDeprecated,
@@ -253,11 +275,12 @@ export function memoryToolCommand(): Command {
   cmd
     .command('use <name-or-id>')
     .description('Mark tool as used (increments usage_count, prints contract reminder)')
-    .action(async (nameOrId: string) => {
+    .option('--run-id <id>', 'Deduplicate the last 32 keyed uses of this tool')
+    .action(async (nameOrId: string, options: { runId?: string }) => {
       const { store, log, clock, idGen, index, lock, declarations, fs } = createCliContainer(process.cwd());
       const tool = await useTool(
         { store, log, clock, idGen, index, lock, declarations, fs, baseDir: process.cwd() },
-        { nameOrId, actor: resolveCreatedBy(undefined) }
+        { nameOrId, actor: resolveCreatedBy(undefined), runId: options.runId }
       );
       printContractReminder(tool);
       console.log(`usage_count: ${tool.usage_count ?? 0}`);

@@ -1,5 +1,7 @@
-<!-- wolf:rendered base=routes-quality.md set=5.0.1 -->
+<!-- wolf:rendered base=routes-quality.md set=5.1.0 -->
 # Verification, diagnosis and feedback
+
+For a disputed finding or executor QUESTION, L0 [resolves the question](artifact-refinement.md#resolve-a-question) against evidence before escalation. Replay the case that separates the alternatives.
 
 | When | How to apply | Result |
 | --- | --- | --- |
