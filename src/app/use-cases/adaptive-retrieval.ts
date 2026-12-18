@@ -1,3 +1,4 @@
+import { normalizeWikiQuery } from '../../domain/wiki.js';
 import { fitBudget } from './retrieval-policy.js';
 import { z } from 'zod';
 import { UserFacingError } from '../../domain/errors.js';
@@ -12,21 +13,7 @@ const text = (max: number) =>
     .min(1)
     .max(max)
     .regex(/^[^\0]+$/);
-const query = text(512)
-  .transform((q) =>
-    q
-      .normalize('NFKC')
-      .toLowerCase()
-      .replace(/\s+/gu, ' ')
-      .replace(/[?!.:;,]+$/u, '')
-  )
-  .pipe(text(512));
-const loose = (t: string) =>
-  t
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/\s+/gu, ' ')
-    .replace(/[?!.:;,]+$/u, '');
+const query = text(512).transform(normalizeWikiQuery).pipe(text(512));
 export const retrievalSchema = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('confirm'),
@@ -105,6 +92,14 @@ export async function retrieve(
               : `Choose a current memory source: ${id} is ${object.status}.`
           );
         throw new UserFacingError('Choose the current revision of the memory source.');
+      }
+      if (object.type === 'tool') {
+        if (await wiki.checkoutState(id, revision))
+          throw new UserFacingError('Tool source changed. Verify the files and update the card before confirming.');
+        if (!evidence.text.trim())
+          throw new UserFacingError(
+            'Empty evidence. Add verified notes with wolf tool register --update and confirm the new revision.'
+          );
       }
     }
     if (!evidence.text.trim()) throw new UserFacingError('Empty evidence.');
@@ -210,7 +205,7 @@ export async function retrieve(
   if (mode === 'adaptive') for (const c of confirmed) await cite(c.id, c.revision, 120, 'confirmed');
   for (const [i, { page, status }] of (await wiki.eligible(pages, resolveRevision)).entries()) {
     const exact = [...page.aliases, ...page.keywords, ...(mode === 'wiki' ? [] : page.questions)].some(
-      (t) => loose(t) === q
+      (t) => normalizeWikiQuery(t) === q
     );
     // a Steward-reviewed page is verified content: it keeps its rank and edges
     // out an equally matching unreviewed page

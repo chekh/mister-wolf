@@ -111,3 +111,13 @@ export type WikiPage = Omit<WikiContribution, 'baseRevision'> & {
   createdAt: string;
   mergedInto?: string;
 };
+
+export function normalizeWikiQuery(value: string): string {
+  return value
+    .trim()
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/\s+/gu, ' ')
+    .replace(/[?!.:;,]+$/u, '')
+    .trim();
+}

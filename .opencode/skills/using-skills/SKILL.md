@@ -2,11 +2,17 @@
 name: using-skills
 description: "Apply L0/L1 on a new request, a substantial condition change or a stage transition to choose applicable skills; an executor gets assigned skills without walking the catalog."
 ---
-<!-- wolf:rendered base=SKILL.md set=5.0.1 -->
+<!-- wolf:rendered base=SKILL.md set=5.1.0 -->
 
 # Choosing the Wolf process
 
 ## Every substantive route, including direct L0
+
+At any stage, before a material assumption, a question to the owner or passing
+on a worker QUESTION, use [Resolve a question](references/artifact-refinement.md#resolve-a-question).
+This includes discussion, requirements and a CR. Choose the first sufficient
+method and return to the same stage. A routine answer or an explicit approval
+request needs no invented alternatives.
 
 Use the relevant evidence, not just the skill name. Before repeating research use
 wolf-knowledge-retrieve and check prior tools for repeatable operations. When the

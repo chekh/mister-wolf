@@ -5,6 +5,12 @@ description: "Apply before a session or executor change, near-loss of context, a
 
 # State handoff
 
+Before a pause or handoff, preserve the unresolved decision, separating
+input, observation versus expectation, control and next check in the existing
+snapshot where relevant. Include source revisions, tool paths, pending
+registration and the accounting receipt. On resume verify the active checkout
+before reuse. Keep hypotheses out of accepted Wiki knowledge.
+
 For the same unfinished task, L0 reads `wolf handoff show <thread>` first.
 The head is the predecessor token, null on first handoff. Use
 `wolf handoff prepare --input -` with JSON containing thread, previous, from

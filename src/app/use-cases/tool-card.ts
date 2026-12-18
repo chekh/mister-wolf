@@ -193,6 +193,21 @@ export async function sourceVersion(deps: { fs: FileSystem; baseDir: string }, f
 export interface ToolCardWriteDeps {
   fs?: FileSystem;
   baseDir?: string;
+  sharedRoot?: string;
+}
+
+export async function verifySharedSource(deps: ToolCardWriteDeps, files: string[], version: string, cwd?: string) {
+  if (!deps.sharedRoot || deps.sharedRoot === deps.baseDir || !deps.fs) return;
+  const shared = { fs: deps.fs, baseDir: deps.sharedRoot };
+  try {
+    if (cwd) await projectDir(shared, cwd);
+    if ((await sourceVersion(shared, files)) === version) return;
+  } catch {
+    // A missing file, unavailable cwd or scope error also prevents publication.
+  }
+  throw new UserFacingError(
+    'Tool files or working directory differ in the shared project. Preserve the paths in the handoff and register after integration.'
+  );
 }
 
 /** 4.1.1: единая нормализация/проверка карточки tool для всех путей записи. */
@@ -233,6 +248,7 @@ export async function normalizeToolCardForWrite(
     if (typeof object.cwd !== 'string') throw new UserFacingError('Tool cwd must be a string path');
     normalizedCwd = await projectDir(context, object.cwd);
   }
+  await verifySharedSource(deps, uniqueFiles, version, normalizedCwd);
   const tags = Array.isArray(object.tags)
     ? normalizeTags(object.tags.filter((tag): tag is string => typeof tag === 'string'))
     : [];

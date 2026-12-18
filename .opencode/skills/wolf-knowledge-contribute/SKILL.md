@@ -2,9 +2,17 @@
 name: wolf-knowledge-contribute
 description: "Have the lead turn accepted project evidence into reusable Wiki knowledge after direct work or executor acceptance."
 ---
-<!-- wolf:rendered base=SKILL.md set=5.0.1 -->
+<!-- wolf:rendered base=SKILL.md set=5.1.0 -->
 
 # Preserve a reusable finding
+
+At acceptance, retain a verified rule, diagnostic or correction once. Cite
+the current source, decisive case and limit. Keep proposed policy in the task.
+For a new way to find an existing answer, prefer an alias or a verified
+`wolf wiki confirm` binding to duplicate prose. Reopen the result and retry
+the sanitized question without IDs. Check that the right revision or tool
+is discoverable. Record a precise follow-up on conflict or unavailable writes.
+A lookup alone cannot show time saved.
 
 ## Outcomes at acceptance
 
@@ -18,7 +26,8 @@ harmless; distinct signals count separately.
 On a changed head reassess before recording. A missing answer has no page:
 use a cited gap if useful. For a verified correction or dispute also use the
 existing proposal route with evidence. Feedback alone cannot authorize an edit.
-Only confirm a sanitized question after checking the original. Skip routine
+Only confirm a sanitized question after checking the original. For a tool,
+verify the checkout and include evidence in the card notes. Skip routine
 noise and respect write permissions.
 
 ## Executor

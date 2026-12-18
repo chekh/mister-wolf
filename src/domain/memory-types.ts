@@ -205,6 +205,7 @@ const CORE_TAXONOMY_DECLS = [
       run_command: { kind: 'string', optional: true },
       cwd: { kind: 'string', optional: true },
       usage_count: { kind: 'int', default: 0 },
+      recent_run_hashes: { kind: 'string[]', default: [] },
       last_used_at: { kind: 'string', optional: true },
       deprecation_reason: { kind: 'string', optional: true },
       // Волна 2.15 C4: регистрация подключённых внешних скиллов (wolf-skill-intake).

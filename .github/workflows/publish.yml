@@ -14,15 +14,15 @@ permissions:
 
 jobs:
   publish:
-    # Single authorized 5.0.1 transition. A later main tip cannot match this predecessor.
+    # Single authorized 5.1.0 transition. A later main tip cannot match this predecessor.
     if: >-
       github.ref_type == 'tag' ||
       (github.repository == 'chekh/mister-wolf' &&
        github.ref == 'refs/heads/main' &&
-       github.event.before == '8ca66b7f1d8e482d7d76a687ae943e94d80aef8f' &&
-       startsWith(github.event.head_commit.message, 'Release 5.0.1 (#69)'))
+       github.event.before == 'ee7fc2d34282afc9274382c2929bd69c2de168fa' &&
+       startsWith(github.event.head_commit.message, 'Release 5.1.0 (#70)'))
     env:
-      RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v5.0.1' }}
+      RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v5.1.0' }}
     name: npm publish (trusted publishing)
     runs-on: ubuntu-latest
     # GitHub Environment с protection (required reviewers) — дополнительный контур;
@@ -57,12 +57,12 @@ jobs:
       - name: Use npm with trusted publishing support
         run: npm install -g npm@^11
 
-      - name: Tag verified 5.0.1 merge
+      - name: Tag verified 5.1.0 merge
         if: github.ref_type == 'branch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$(gh api repos/chekh/mister-wolf/pulls/69 --jq 'select(.merged == true and .base.ref == "main") | .merge_commit_sha')" = "$GITHUB_SHA"
+          test "$(gh api repos/chekh/mister-wolf/pulls/70 --jq 'select(.merged == true and .base.ref == "main") | .merge_commit_sha')" = "$GITHUB_SHA"
           git tag "$RELEASE_TAG" "$GITHUB_SHA"
           git push origin "refs/tags/$RELEASE_TAG"
 

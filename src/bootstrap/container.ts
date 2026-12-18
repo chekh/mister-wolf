@@ -38,6 +38,7 @@ import {
 } from '../adapters/embeddings/onnx-embedding-provider.js';
 import { EmbeddingsWorkerLock } from '../app/use-cases/embeddings-worker-lock.js';
 import { DEFAULT_EMBEDDINGS_CONFIG } from '../domain/embeddings.js';
+import type { DeliveryAdmission } from '../app/use-cases/memory-delivery-admission.js';
 import { processGuidance, reviewHint } from '../app/use-cases/process-guidance.js';
 import { transfer } from '../app/use-cases/work-transfer.js';
 import { resolveCreatedBy } from '../domain/actor.js';
@@ -95,7 +96,13 @@ export function createCliContainer(baseDir: string) {
   const documents = new DocumentKnowledgeIndex(
     join(cacheDir(mem.root), `knowledge-v1-${mem.worktree ?? 'main'}.sqlite`)
   );
-  const pages = new AgentWiki(baseDir, new WikiIndex(join(memoryDir(mem.root), 'wiki.sqlite')), documents, deps.store);
+  const pages = new AgentWiki(
+    baseDir,
+    new WikiIndex(join(memoryDir(mem.root), 'wiki.sqlite')),
+    documents,
+    deps.store,
+    fs
+  );
   // 3.15.0 phase B (REQ-B1/B8): embeddings wiring is lazy and cheap — the
   // provider object never imports onnxruntime-node at construction, so a base
   // install without optional dependencies boots exactly as before.
@@ -155,8 +162,8 @@ export function createCliContainer(baseDir: string) {
     pages,
     vectors,
     wikiIndex: pages.index,
-    guidance: (topic?: string, thread?: string) =>
-      processGuidance({ ...deps, baseDir, pages, wiki: pages.index, wikiChannel: wiki }, topic, thread),
+    guidance: (topic?: string, thread?: string, admission?: DeliveryAdmission) =>
+      processGuidance({ ...deps, baseDir, pages, wiki: pages.index, wikiChannel: wiki }, topic, thread, admission),
     reviewHint: () => reviewHint(wiki),
   };
 }

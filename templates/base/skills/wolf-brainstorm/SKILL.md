@@ -66,6 +66,11 @@ questions, filled-in fields and a confident tone do not prove understanding.
 Do not ask a mandatory two, three or five questions or run a universal
 questionnaire.
 
+Before asking, [resolve a question](../using-skills/references/artifact-refinement.md#resolve-a-question)
+within the mandate. Narrow an open goal through an outcome the owner can correct.
+When several answers remain viable, show how each changes that same outcome.
+Remove options excluded by evidence. Revisit dependent questions after the answer.
+
 Build on the context and the latest answer. Choose a useful move: test an
 assumption, show a scenario/consequence, propose an approach, expose a
 contradiction, object with grounds, or ask. A question is needed when the

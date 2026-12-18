@@ -64,9 +64,12 @@ further; there is no intermediate level.
   order (requirements, design, test plan, plan and others per project flow).
   Working reports, drafts, checkpoints and logs stay out of docs/dev; the executor
   returns the result as a message, and the lead saves what must outlive the session.
-- Priority ladder: explicit user instructions → Wolf memory
-  (`wolf brief`/`wolf search`) → own guesses; if the first two give nothing,
-  ask the user.
+- Follow explicit user instructions. Before a consequential assumption or
+  question, check current project sources or a safe, scoped example. A gap
+  in memory alone is no reason to ask. Show what changes on the same input,
+  compare viable options and recommend one. For unclear intent show a
+  concrete reading for correction. Ask directly for owner-only facts or
+  permission. Keep the decisive check with the requirement or change.
 - The version number is always full X.Y.Z: in plans, threads, waves, tags and
   discussion.
 

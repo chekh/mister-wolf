@@ -581,3 +581,188 @@ it('rejects malformed and incomplete typed checkpoints with an explicit diagnost
   const deps = createCliContainer(root);
   await expect(diffThread(deps, thread, checkpoint)).rejects.toThrow('Invalid checkpoint state');
 }, 30000);
+
+it('resolves cross-language tool evidence, detects checkout drift and expires old bindings', async () => {
+  const { root, run } = fixture();
+  const script = join(root, 'order.py');
+  writeFileSync(script, 'print(1)');
+  const register = [
+    'tool',
+    'register',
+    'order.py',
+    '--name',
+    'replay-order',
+    '--language',
+    'python',
+    '--tags',
+    'order',
+  ];
+  const id = run([
+    ...register,
+    '--notes',
+    'Replay event order and detect lost rows.',
+    '--contract-out',
+    'Applied rows',
+  ]).match(/mem_[a-z0-9_-]+/)![0];
+  const { revision } = JSON.parse(run(['graph', 'open', id])).node;
+  const query = 'почему пропущен хвост';
+  const phrase = 'проверка очередности';
+  const find = (text: string, ...options: string[]) => run(['tool', 'find', text, ...options]);
+  const brief = (text: string) => run(['brief', '--topic', text]).split('## Work route').at(-1)!;
+  const context = () => JSON.parse(run(['wiki', 'context', query])).results.find((r: { id: string }) => r.id === id);
+  expect(find(query)).not.toContain(id);
+  run(['wiki', 'confirm', '--input', '-'], {
+    query,
+    id,
+    revision,
+    author: 'agent:lead',
+    reason: 'The sequence reproduces the reported skipped rows.',
+  });
+  expect(find('ПОЧЕМУ   пропущен хвост?!')).toContain(id);
+  expect(brief(query)).toContain('replay-order');
+  expect(brief(query)).toContain('Applied rows');
+  expect(find(query, '--tag', 'unrelated')).not.toContain(id);
+  expect(find(query, '--status', 'deprecated')).not.toContain(id);
+  expect(find(id)).toContain(id);
+  expect(find(id.slice(0, -6) + '0000000')).not.toContain(id);
+  expect(find('mem_00000000_eeeeee')).not.toContain(id);
+  run(['wiki', 'contribute', '--input', '-'], {
+    id: 'wiki:order',
+    type: 'fragment',
+    title: 'Replay',
+    summary: 'How to tell loss from overlap',
+    author: 'agent:lead',
+    questions: [phrase],
+    sources: [{ id, revision }],
+  });
+  expect(find(phrase)).toContain(id);
+  expect(brief(phrase)).toContain('citation');
+  expect(brief('проверка выделения памяти')).not.toContain(id);
+  expect(context()).toMatchObject({ via: 'confirmed', source_changed: false });
+  expect(JSON.parse(run(['get', id])).usage_count).toBe(0);
+  writeFileSync(script, 'print(2)');
+  expect(brief(query)).toContain('source_changed');
+  expect(find(phrase)).toContain('source_changed');
+  expect(JSON.parse(run(['wiki', 'open', 'wiki:order'])).sources[0]).toMatchObject({
+    state: 'matching',
+    source_changed: true,
+  });
+  expect(context().source_changed).toBe(true);
+  await expect(
+    createCliContainer(root).wiki.run({
+      action: 'confirm',
+      input: { id, revision, query: 'другая формулировка', author: 'agent:lead', reason: 'File drift' },
+    })
+  ).rejects.toThrow('Tool source changed');
+  run([...register, '--update', 'replay-order']);
+  expect(JSON.parse(run(['wiki', 'sources', 'wiki:order'])).sources[0]).toMatchObject({
+    state: 'changed',
+    source_changed: false,
+  });
+  expect(find(query)).not.toContain(id);
+  expect(find(phrase)).not.toContain(id);
+  expect(find(id)).toContain('replay-order');
+}, 60000);
+
+it('counts one use across handoff retries and keeps unkeyed calls compatible', () => {
+  const { root, run } = fixture();
+  writeFileSync(join(root, 'once.py'), 'print(1)');
+  const id = run(['tool', 'register', 'once.py', '--name', 'count-once', '--language', 'python']).match(
+    /mem_[a-z0-9_-]+/
+  )![0];
+  const revision = () => JSON.parse(run(['graph', 'open', id])).node.revision;
+  const before = revision();
+  for (const ref of ['count-once', id])
+    expect(run(['tool', 'use', ref, '--run-id', 'task-34-1'])).toContain('usage_count: 1');
+  expect(run(['tool', 'use', id, '--run-id', 'task-34-2'])).toContain('usage_count: 2');
+  expect(run(['tool', 'use', id])).toContain('usage_count: 3');
+  expect(run(['get', id])).not.toContain('task-34-1');
+  expect(revision()).toBe(before);
+}, 30000);
+
+it('protects the shared card when a linked checkout has private files or a different resource', () => {
+  const { root, run } = fixture();
+  const linked = mkdtempSync(join(tmpdir(), 'wolf-routes-linked-'));
+  dirs.push(linked);
+  const git = (...args: string[]) => {
+    const result = spawnSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', ...args], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+    expect(result.status, result.stderr).toBe(0);
+  };
+  git('init', '-q');
+  writeFileSync(join(root, 'shared.py'), 'print(1)');
+  writeFileSync(join(root, 'input.txt'), 'OK');
+  git('add', 'shared.py', 'input.txt');
+  git('commit', '-qm', 'Fixture');
+  git('worktree', 'add', '--detach', linked);
+  const invoke = (...args: string[]) =>
+    spawnSync(process.execPath, [resolve('dist/bootstrap/cli.js'), ...args], {
+      cwd: linked,
+      encoding: 'utf8',
+      env: { ...process.env, WOLF_SANDBOX: root },
+    });
+  const register = [
+    'tool',
+    'register',
+    'shared.py',
+    '--name',
+    'shared-example',
+    '--language',
+    'python',
+    '--resource',
+    'input.txt',
+  ];
+  writeFileSync(join(linked, 'input.txt'), 'private');
+  expect(invoke(...register).stderr).toContain('register after integration');
+  expect(run(['tool', 'list'])).not.toContain('shared-example');
+  writeFileSync(join(linked, 'input.txt'), 'OK');
+  const ok = invoke(...register);
+  expect(ok.status, ok.stderr).toBe(0);
+  expect(run(['tool', 'find', 'shared-example'])).toContain('shared-example');
+  writeFileSync(join(linked, 'shared.py'), 'print(2)');
+  expect(invoke(...register, '--update', 'shared-example').stderr).toContain('register after integration');
+  expect(run(['tool', 'find', 'shared-example'])).not.toContain('source_changed');
+  expect(invoke('tool', 'find', 'shared-example').stdout).toContain('source_changed');
+}, 30000);
+
+it('respects delivery scope for tool names, purposes and citing pages in brief and call', async () => {
+  const { root, run } = fixture();
+  writeFileSync(join(root, 'local.py'), 'print(1)');
+  const {
+    object: { id },
+  } = await addMemoryObject(
+    { ...createCliContainer(root), baseDir: root, defaultScope: 'worktree:other' },
+    {
+      type: 'tool',
+      title: 'Tool: local-only',
+      body: 'Confidential temporary result',
+      createdBy: 'agent:lead',
+      extra: { name: 'local-only', language: 'python', script_path: 'local.py' },
+    }
+  );
+  const { revision } = JSON.parse(run(['graph', 'open', id])).node;
+  run(['wiki', 'contribute', '--input', '-'], {
+    id: 'wiki:local-example',
+    type: 'fragment',
+    title: 'local-only',
+    summary: 'How to find a local result',
+    author: 'agent:lead',
+    sources: [{ id, revision }],
+  });
+  expect(run(['tool', 'find', 'local-only'])).toContain(id);
+  const call = spawnSync(process.execPath, [resolve('dist/bootstrap/cli.js'), 'call', '--for', 'local-only'], {
+    cwd: root,
+    env: { ...process.env, WOLF_SANDBOX: root },
+    encoding: 'utf8',
+  });
+  expect(call.status, call.stderr).toBe(0);
+  for (const result of [run(['brief', '--topic', 'local-only']), call.stderr]) {
+    const route = result.split('## Work route').at(-1)!;
+    expect(route).toContain('Tool candidates');
+    expect(route).not.toContain(id);
+    expect(route).not.toContain('Confidential temporary result');
+    expect(route).not.toContain('wiki:local-example');
+  }
+}, 30000);

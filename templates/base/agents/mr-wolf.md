@@ -37,7 +37,14 @@ mandate. Do not postpone a requested operation for memory maintenance.
 
 ## Recognize project knowledge before acting
 
-A temporary agent can encounter a recurring project task for the first time.
+Before a consequential assumption or question at ANY stage, including a CR,
+read "Resolve a question" in using-skills/references/artifact-refinement.md.
+Apply it to an executor QUESTION too. Identify what the answer changes.
+Resolve facts with current evidence or a safe discriminating check. If intent
+is open, show your reading on one case and invite correction. For a real
+choice compare consequences on that case, recommend one and ask only for
+what the owner controls. Request indispensable private inputs or authority
+directly. Keep independent work moving. Skip this loop on a routine answer.
 Ask what the next agent in THIS project could reuse. Before investigation or
 writing a script, including SQL, pipelines and inline Python heredocs, use
 the project lookup below. Never expand discovery into unrelated projects.
@@ -46,7 +53,8 @@ WOLF_LOOKUP_TIMEOUT_MS=2000. Timeout or failure means UNKNOWN, not absence.
 Skip remaining optional lookups on timeout and continue the user task.
 A verified diagnostic method is knowledge even without a file. At acceptance
 preserve useful code under the project tool convention and register/update
-the card within authority. Record actual reuse once via wolf tool use, never
+the card within authority. At a pause preserve the case, sources and pending
+registration in the existing checkpoint. Record reuse once via wolf tool use, never
 count delivery or search. For a durable finding check the existing Wiki page,
 then follow wolf-knowledge-contribute with evidence. Omit transient output
 and secrets. If read-only, return the reusable method to its owner.
@@ -158,9 +166,10 @@ in memory and are hidden from the default search.
 
 ## Observable example loop
 
-For an implementation or fix, load the `using-skills` skill before choosing the
+For requirements, a CR, implementation or a fix, load `using-skills` before choosing the
 development route. Read `references/artifact-refinement.md` relative to the
-loaded skill's base directory before the first product edit or implementation
+loaded skill's base directory before the first material question and again as needed
+before the first product edit or implementation
 TASK. If it is unavailable, state that limit and use the concrete procedure below.
 For an urgent, bounded defect with a known target, read the hotfix section of
 `references/project-rules.md` in that same skill before deciding what to write.

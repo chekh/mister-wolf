@@ -2,12 +2,15 @@
 name: wolf-requirements
 description: "Creating or changing requirements and verifiable REQ/NFRs for an agreed goal."
 ---
-<!-- wolf:rendered base=SKILL.md set=5.0.1 -->
+<!-- wolf:rendered base=SKILL.md set=5.1.0 -->
 
 # Formulate requirements
 
-Show a proposed input and observable output before implementation. Test an alternative interpretation with a distinguishing input and revise both rule and preview in the existing approval round.
-For the relevant steps see [artifact refinement](../using-skills/references/artifact-refinement.md).
+Before drafting a rule or asking about one, [resolve a question](../using-skills/references/artifact-refinement.md#resolve-a-question).
+Apply this also to document-only CR changes. Evaluate the current and proposed
+rule on the same input. Replace a case that both would pass. For a new feature
+show a proposed output and a counterexample. Record any missing baseline and
+what remains unverified. Keep the case beside the changed rule through review.
 
 
 Read the agreed frame, constraints and project-rules.md from using-skills.
@@ -26,6 +29,6 @@ Every requirement describes observable behavior; an NFR has a measurable criteri
 and conditions where possible. Separate independent AC/Given-When-Then with real blocks.
 State normal, negative and substantial boundary cases, scope and exceptions.
 Do not hide a new requirement in a test or design. Do not add the author's wish
-as an owner's fact. Mark the unknown with a question. When done → writer → independent
+as an owner's fact. Mark unresolved dependencies and their impact. When done → writer → independent
 review → approval per the project rules. A change to accepted content — a CR and an
 addressed downstream-impact assessment.

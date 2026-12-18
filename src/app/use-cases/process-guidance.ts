@@ -1,3 +1,6 @@
+import type { DeliveryAdmission } from './memory-delivery-admission.js';
+import type { MemoryObject } from '../../domain/schemas/memory-object-schema.js';
+import { toolEvidence, type ToolReference } from './tool-evidence.js';
 import { findTools, type ToolLibrarianDeps } from './tool-librarian.js';
 import type { AgentWiki } from './agent-wiki.js';
 
@@ -45,16 +48,27 @@ export async function reviewHint(wiki: Channel): Promise<string> {
 export async function processGuidance(
   deps: ToolLibrarianDeps & { pages: AgentWiki; wikiChannel: Channel },
   topic?: string,
-  thread?: string
+  thread?: string,
+  admission?: DeliveryAdmission
 ) {
   const lines = [
     '## Work route',
-    'L0: use verified sources before discovery. Show input, expected output and check before approval. At acceptance account for reusable scripts and Wiki changes.',
+    'L0: before a material assumption or question, check current evidence. Show the case that separates options and recommend a choice. Ask only for missing owner input or authority. Preserve the check at handoff. Verify reusable tools and Wiki updates at acceptance.',
   ];
+  // SQLite tool projections omit scope and applicability. Reuse the caller's
+  // admission policy on full records, including the sources behind a Wiki hit.
+  const allowed = new Map<string, MemoryObject | null>();
+  const resolve = async (id: string) => {
+    if (!allowed.has(id)) {
+      const obj = await deps.store.get(id);
+      allowed.set(id, obj && (!admission || admission.admitted(obj as Record<string, unknown>).admitted) ? obj : null);
+    }
+    return allowed.get(id) ?? null;
+  };
   let query = topic?.trim().slice(0, 512);
   if (!query && thread) {
     try {
-      const target = await deps.store.get(thread);
+      const target = await resolve(thread);
       if (target?.type === 'thread') query = target.title.trim().slice(0, 512);
     } catch {
       // An unknown thread leaves the query empty; never invent relevance.
@@ -62,8 +76,10 @@ export async function processGuidance(
   }
   if (!query) lines.push('For project work use brief --topic <goal> or focused Wiki and tool searches.');
   else {
+    let references: ToolReference[] = [];
     try {
-      const hits = await deps.pages.inspect(deps.pages.index.search(query, 3));
+      const { views: hits, refs } = await toolEvidence(deps.pages, query, resolve);
+      references = refs;
       lines.push(
         'Wiki (verify before use): ' +
           (hits.map(({ page, status }) => page.id + '@' + page.revision + ' ' + status).join(', ') ||
@@ -73,13 +89,18 @@ export async function processGuidance(
       lines.push('Wiki unavailable; verify primary sources.');
     }
     try {
-      const hits = await findTools(deps, { query, limit: 3 });
+      const hits = await findTools(deps, { query, limit: 3, references, resolveForDelivery: resolve });
       lines.push(
         'Tool candidates (check contract and warnings): ' +
           (hits
-            .map(
-              ({ tool, source_changed, warnings }) => tool.id + (source_changed || warnings.length ? ' [inspect]' : '')
-            )
+            .map(({ tool, via, warnings }) => {
+              const purpose = (tool.contract_output || tool.body || tool.title)
+                .replace(/[\s\p{Cc}]+/gu, ' ')
+                .trim()
+                .slice(0, 100);
+              const caution = warnings.length ? ' [inspect] ' + warnings.map((w) => w.split(':')[0]).join('/') : '';
+              return tool.id + caution + ' ' + tool.name.slice(0, 64) + ' (' + via + ') ' + JSON.stringify(purpose);
+            })
             .join(', ') || 'no match')
       );
     } catch {

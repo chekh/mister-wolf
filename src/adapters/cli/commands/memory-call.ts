@@ -62,7 +62,7 @@ export function memoryCallCommand(): Command {
             clock,
             relations,
             noteLog,
-            ...(options.compact ? {} : { guidance: (topic?: string) => guidance(topic) }),
+            ...(options.compact ? {} : { guidance: (topic, admission) => guidance(topic, undefined, admission) }),
           },
           {
             topic: options.for,

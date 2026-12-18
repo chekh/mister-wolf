@@ -7,6 +7,12 @@ description: "Apply L0/L1 on a new request, a substantial condition change or a 
 
 ## Every substantive route, including direct L0
 
+At any stage, before a material assumption, a question to the owner or passing
+on a worker QUESTION, use [Resolve a question](references/artifact-refinement.md#resolve-a-question).
+This includes discussion, requirements and a CR. Choose the first sufficient
+method and return to the same stage. A routine answer or an explicit approval
+request needs no invented alternatives.
+
 Use the relevant evidence, not just the skill name. Before repeating research use
 wolf-knowledge-retrieve and check prior tools for repeatable operations. When the
 goal is agreed and requirements are needed, load wolf-requirements. Show the

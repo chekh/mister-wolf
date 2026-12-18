@@ -8,6 +8,22 @@ All notable changes to this project are documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [5.1.0] - 2026-12-18
+
+### Changed
+
+- Wolf now guides the lead to check project facts before asking a material question, including during requirements and change requests. For an open goal, show one interpretation. For a real choice, compare outcomes on the same input and recommend an option. Keep the case through handoff and review. FULL, LITE and FIX keep their existing stages.
+- A linked worktree must have the same registered files in the shared project and a usable working directory there. Keep branch-only tools in the handoff and register them after integration.
+
+### Added
+
+- Find active tools by a verified question or an exact phrase on a current Wiki page that cites the card. Topic guidance shows the name, purpose, match and warnings. Check the files before use. A matching card revision alone cannot establish source integrity.
+- Use `wolf tool use <id> --run-id <opaque-id>` to avoid double accounting after a retry or handoff. The last 32 distinct keys per tool are remembered as hashes. Calls without the option keep counting individually.
+
+### Fixed
+
+- A missing tool ID no longer falls back to unrelated full-text matches. Wiki source details and tool results in context now expose checkout drift through `source_changed`. Updating the card keeps its ID and usage count. Verify changed evidence before confirming a new revision.
+
 ## [5.0.1] - 2026-12-18
 
 ### Fixed

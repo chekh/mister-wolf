@@ -154,7 +154,7 @@ wolf tool list --status active
 
 ### wolf tool use
 
-Mark tool as used (increments `usage_count`, prints contract reminder). It does not execute the script and creates no review.
+Record a use and print the contract reminder. Each unkeyed call increments `usage_count`. For retries of one use, repeat the same `--run-id <id>`. Wolf remembers the last 32 distinct keys per card. This command does not execute the script or create a review.
 
 ```text
 Usage: wolf tool use [options] <name-or-id>

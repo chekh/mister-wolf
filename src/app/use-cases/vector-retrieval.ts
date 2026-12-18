@@ -33,6 +33,7 @@ export interface ResultRow {
   startLine?: number;
   regions?: string[];
   status?: string;
+  source_changed?: boolean;
 }
 
 export interface RetrievalResult {

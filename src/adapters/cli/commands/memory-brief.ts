@@ -44,7 +44,7 @@ export function memoryBriefCommand(): Command {
           process.cwd(),
           scanResult.snapshot,
           {
-            guidance: () => guidance(topic),
+            guidance: (admission) => guidance(topic, undefined, admission),
             knowledgeReferences: topic ? (objects) => knowledge.briefReferences(topic, objects) : undefined,
             microNotes: { context: { projectId: memoryRoot, version: getWolfVersion() } },
           }

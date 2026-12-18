@@ -2,9 +2,13 @@
 name: wolf-review
 description: "Applied by the lead to organize independent review of artifacts, re-check changed grounds and resolve contradictory verdicts."
 ---
-<!-- wolf:rendered base=SKILL.md set=5.0.1 -->
+<!-- wolf:rendered base=SKILL.md set=5.1.0 -->
 
 # Organizing review
+
+Challenge the decisive example in requirements and CR reviews. Could the old
+rule pass it too? Try a nearby control and report the first difference or the
+limit. Return unresolved policy to L0 with the consequences on that case.
 
 Check the combined parent and a case outside the shown examples. Trace the accepted baseline and reject a matching output obtained by editing the oracle.
 For the relevant steps see [artifact refinement](../using-skills/references/artifact-refinement.md).

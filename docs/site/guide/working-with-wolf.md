@@ -12,6 +12,21 @@ Wolf should establish what success means and ask when a missing answer changes t
 
 The supplied organization assigns bounded tasks to wolf-\* executors and integrates their results. Missing access, model capability or permissions must remain an explicit limitation, rather than an invented completed action.
 
+## See what the answer would change
+
+Suppose you ask for a change request to make older records readable. A question such as “Should we keep the date limit?” leaves you to reconstruct the consequences. Wolf should check the current rule and show a small example **while preparing the requirements**. Two rows after the limit tell you nothing about access to older rows.
+
+Here is an illustrative case. The store contains records from May 1 and May 3. The current limit is May 2.
+
+| Request             | Keep the limit | Read the entire stored range |
+| ------------------- | -------------- | ---------------------------- |
+| May 1 through May 3 | May 3 only     | May 1 and May 3              |
+| May 3 only          | May 3 only     | May 3 only                   |
+
+If the goal is complete historical reports, Wolf can recommend the full range and explain who would gain access. A check can establish what the reader currently returns. Only an authorized owner can grant wider access. If the policy already settles the question, Wolf should apply it and carry the example into the acceptance check.
+
+If “older records” could mean a report or a new import, Wolf should show a sample report and ask which outcome you meant. A worker can return missing context to the lead. You should see only the decision still needed. This is guidance for the installed agents. It cannot guarantee that a model follows it. A document request grants no permission to edit the product.
+
 ## Understand a choice or check progress
 
 Useful requests include:

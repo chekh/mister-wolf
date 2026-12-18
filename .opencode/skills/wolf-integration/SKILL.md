@@ -2,7 +2,7 @@
 name: wolf-integration
 description: "Inspect agent-created PRs/MRs and integrate accepted revisions under a scoped Git mandate."
 ---
-<!-- wolf:rendered base=SKILL.md set=5.0.1 -->
+<!-- wolf:rendered base=SKILL.md set=5.1.0 -->
 
 # Technical integration
 

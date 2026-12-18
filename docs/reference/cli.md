@@ -1022,7 +1022,7 @@ Commands:
   find [options] <query>            Find reusable tools by query (prints
                                     metadata only; never executes scripts)
   list [options]                    List registered tools
-  use <name-or-id>                  Mark tool as used (increments usage_count,
+  use [options] <name-or-id>        Mark tool as used (increments usage_count,
                                     prints contract reminder)
   expose [options] <name-or-id>     (Re)generate
                                     .opencode/skills/<name>/SKILL.md from tool
@@ -1131,7 +1131,8 @@ Usage: wolf tool use [options] <name-or-id>
 Mark tool as used (increments usage_count, prints contract reminder)
 
 Options:
-  -h, --help  display help for command
+  --run-id <id>  Deduplicate the last 32 keyed uses of this tool
+  -h, --help     display help for command
 ```
 
 #### wolf tool expose

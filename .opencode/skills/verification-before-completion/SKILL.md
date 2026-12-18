@@ -2,9 +2,15 @@
 name: verification-before-completion
 description: "Apply before asserting readiness, a fix, passing verifications, successful integration or acceptance; also when in doubt about the currency of provided evidence."
 ---
-<!-- wolf:rendered base=SKILL.md set=5.0.1 -->
+<!-- wolf:rendered base=SKILL.md set=5.1.0 -->
 
 # Evidence before the claim
+
+For a material decision, verify that the example actually separates the
+chosen rule from its alternative. Include the control and limits. For a new
+binding, replay the original sanitized question from a fresh process. For a
+new tool, verify the entry point, resources and cwd in the receiving checkout.
+Carry any pending registration in the handoff.
 
 For direct L0 research as well as delegated changes, close the applicable items
 in the existing evidence before the final answer. L1 returns its evidence to L0.
@@ -12,7 +18,8 @@ in the existing evidence before the final answer. L1 returns its evidence to L0.
 - Replay the agreed example and its boundary for behavior changes.
 - For a script, identify the existing card or explain a one-off probe. Preserve
   a reusable script outside tmp, verify it, then use `wolf tool register` or
-  `--update` and link the card in the result. Account for each actual use once
+  `--update` and link the card in the result. If blocked until integration, hand off the
+  paths, verification and registration owner. Account for each actual use once
   via `wolf tool use`. Never count discovery as execution.
 - Check accepted evidence for a new finding or correction even without RESULT.
   Use wolf-knowledge-contribute when warranted. Keep the revision or recorded limit.

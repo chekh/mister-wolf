@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+import { learningSignalRevision } from '../../domain/learning-signals.js';
+import type { ToolReference } from './tool-evidence.js';
 import { join } from 'path';
 import { MemoryStore } from '../../ports/memory-store.port.js';
 import { EventLog } from '../../ports/event-log.port.js';
@@ -22,6 +25,7 @@ import {
   projectFile,
   projectDir,
   sourceVersion,
+  verifySharedSource,
 } from './tool-card.js';
 
 /** Поля типа tool (extra поверх MemoryObject; см. декларацию в memory-types.ts). */
@@ -36,6 +40,7 @@ export interface ToolFields {
   run_command?: string;
   cwd?: string;
   usage_count?: number;
+  recent_run_hashes?: string[];
   last_used_at?: string;
   deprecation_reason?: string;
 }
@@ -58,6 +63,7 @@ export interface ToolLibrarianDeps {
   baseDir: string;
   /** 4.1.0 (REQ-08): Wiki-страницы по sources (только mem_<id>), для findTools. */
   wiki?: ToolWikiLookup;
+  sharedRoot?: string;
 }
 
 export interface RegisterToolInput {
@@ -78,6 +84,8 @@ export interface RegisterToolInput {
 }
 
 export interface FindToolsInput {
+  references?: ToolReference[];
+  resolveForDelivery?: (id: string) => Promise<MemoryObject | null>;
   query: string;
   tag?: string;
   /** active | candidate | deprecated | archived | all; default — active + candidate. */
@@ -94,6 +102,7 @@ export interface ToolFindReviews {
 }
 
 export interface ToolFindResult {
+  via: 'id' | ToolReference['via'] | 'exact' | 'search' | 'related';
   tool: ToolObject;
   source_changed: boolean;
   reviews: ToolFindReviews;
@@ -169,6 +178,7 @@ async function resolveToolRef(deps: Pick<ToolLibrarianDeps, 'store'>, nameOrId: 
 
 async function checkSource(deps: ToolLibrarianDeps, tool: ToolObject): Promise<void> {
   await projectFile(deps, tool.script_path);
+  if (tool.cwd) await projectDir(deps, tool.cwd);
   const version = tool.source_digest;
   if (version?.startsWith('sha256:')) {
     const files = [tool.script_path, ...(tool.related?.files ?? [])];
@@ -183,10 +193,11 @@ async function checkSource(deps: ToolLibrarianDeps, tool: ToolObject): Promise<v
 /** 4.1.0 (ADR-6): неразрушающая проверка дрейфа для find/list — не бросает. */
 export async function toolSourceChanged(
   deps: Pick<ToolLibrarianDeps, 'fs' | 'baseDir'>,
-  tool: Pick<ToolObject, 'script_path' | 'source_digest' | 'related'>
+  tool: Pick<ToolObject, 'script_path' | 'source_digest' | 'related' | 'cwd'>
 ): Promise<boolean> {
   try {
     await projectFile(deps, tool.script_path);
+    if (tool.cwd) await projectDir(deps, tool.cwd);
     const version = tool.source_digest;
     if (version?.startsWith('sha256:')) {
       const files = [tool.script_path, ...(tool.related?.files ?? [])];
@@ -216,6 +227,7 @@ export async function registerTool(deps: ToolLibrarianDeps, input: RegisterToolI
     for (const resource of resourceInputs) files.push(await projectFile(deps, resource));
     const uniqueFiles = [...new Set(files)].sort();
     const version = await sourceVersion(deps, uniqueFiles);
+    if (current) await verifySharedSource(deps, uniqueFiles, version, normalizedCwd ?? current.cwd);
     // Коллизия имени — всегда отказ (даже с --force): name — ключ lookup'а,
     // два активных объекта сделали бы адресное использование неоднозначным.
     const taken = (await deps.store.list({ type: 'tool' })).filter(
@@ -311,6 +323,7 @@ export async function registerTool(deps: ToolLibrarianDeps, input: RegisterToolI
         declarations: deps.declarations,
         fs: deps.fs,
         baseDir: deps.baseDir,
+        sharedRoot: deps.sharedRoot,
       },
       {
         type: 'tool',
@@ -349,14 +362,27 @@ type StoreDeps = Omit<ToolLibrarianDeps, 'fs' | 'baseDir'> & Partial<Pick<ToolLi
 
 export async function useTool(
   deps: ToolLibrarianDeps,
-  input: { nameOrId: string; actor: string }
+  input: { nameOrId: string; actor: string; runId?: string }
 ): Promise<ToolObject> {
   const run = async (): Promise<ToolObject> => {
     const tool = await resolveToolRef(deps, input.nameOrId);
     await checkSource(deps, tool);
+    let recent: string[] | undefined;
+    if (input.runId !== undefined) {
+      if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/.test(input.runId))
+        throw new UserFacingError('Invalid run ID. Use a short opaque identifier.');
+      assertNoSecret('run-id', input.runId);
+      const key = createHash('sha256').update(input.runId).digest('hex');
+      if (tool.recent_run_hashes?.includes(key)) return tool;
+      recent = [key, ...(tool.recent_run_hashes ?? []).slice(0, 31)];
+    }
     const now = deps.clock.now();
     const usageCount = (tool.usage_count ?? 0) + 1;
-    const patch = { usage_count: usageCount, last_used_at: now.toISOString() } as unknown as Partial<MemoryObject>;
+    const patch = {
+      ...(recent ? { recent_run_hashes: recent } : {}),
+      usage_count: usageCount,
+      last_used_at: now.toISOString(),
+    } as unknown as Partial<MemoryObject>;
     const updated = await deps.store.update(tool.id, patch);
     await deps.log.append({
       id: deps.idGen.generateEventId(now),
@@ -697,8 +723,30 @@ export async function findTools(deps: ToolLibrarianDeps, input: FindToolsInput):
     }
   };
 
+  // An ID (including a mistyped one) is never a bag of FTS tokens.
+  const addressed = /^mem_\d+[_-]/i.test(query);
+  const evidence = new Map<string, ToolReference>();
+  if (addressed) {
+    if (!TOOL_MEMORY_ID_RE.test(query)) return [];
+    const card = await deps.store.get(query);
+    if (card?.type === 'tool' && matchesFilters(card))
+      candidates.push({ id: query, projected: card, score: 0, stage: 0 });
+  } else if (input.references?.length) {
+    const refs = input.references.slice(0, 32);
+    const cards = await index.getByIds([...new Set(refs.map((r) => r.id))]);
+    for (const ref of refs) {
+      const card = cards.get(ref.id);
+      if (!card || card.type !== 'tool' || card.status !== 'active' || !matchesFilters(card) || seen.has(ref.id))
+        continue;
+      if (learningSignalRevision(card) !== ref.revision) continue;
+      evidence.set(ref.id, ref);
+      seen.add(ref.id);
+      candidates.push({ id: ref.id, projected: card, score: 0, stage: ref.via === 'confirmed' ? -2 : -1 });
+    }
+  }
+
   // 1-2. Точное/полнотекстовое совпадение: прежний строгий FTS-запрос.
-  await searchDirect(query, 0);
+  if (!addressed) await searchDirect(query, 0);
 
   // 3. Частичное совпадение значимых слов: OR по словам без служебных, bm25 ранжирует.
   const rawTokens = query
@@ -710,10 +758,10 @@ export async function findTools(deps: ToolLibrarianDeps, input: FindToolsInput):
   const needsRelaxed =
     significant.length > 0 &&
     (rawTokens.length > 1 || significant.length !== rawTokens.length || relaxed !== rawTokens.join(' '));
-  if (candidates.length < bufferLimit && needsRelaxed) await searchDirect(relaxed, 1);
+  if (!addressed && candidates.length < bufferLimit && needsRelaxed) await searchDirect(relaxed, 1);
 
   // 4. Связанные ресурсы/отзывы/жалобы: строгий запрос, затем ослабленный.
-  if (candidates.length < bufferLimit) {
+  if (!addressed && candidates.length < bufferLimit) {
     const linkedOptions = {
       originTypes: ['note', 'complaint'] as const,
       edgeTypes: ['related_to', 'links_to', 'complain'] as const,
@@ -771,7 +819,9 @@ export async function findTools(deps: ToolLibrarianDeps, input: FindToolsInput):
     exact: boolean;
   }> = [];
   for (const candidate of candidates) {
-    const card = await ensureToolCard(candidate.id, candidate.projected);
+    const admitted = input.resolveForDelivery ? await input.resolveForDelivery(candidate.id) : candidate.projected;
+    if (input.resolveForDelivery && !admitted) continue;
+    const card = await ensureToolCard(candidate.id, admitted ?? undefined);
     if (!card || !matchesFilters(card)) continue;
     resolved.push({
       id: candidate.id,
@@ -811,8 +861,13 @@ export async function findTools(deps: ToolLibrarianDeps, input: FindToolsInput):
   const reviewSummaries = await index.reviewSummariesForTargets(finalIds);
   const results: ToolFindResult[] = [];
   for (const entry of final) {
-    const card = await ensureToolCard(entry.id, fresh.get(entry.id) ?? undefined);
-    if (!card) continue;
+    const card =
+      addressed || input.resolveForDelivery
+        ? entry.card
+        : await ensureToolCard(entry.id, fresh.get(entry.id) ?? undefined);
+    if (!card || !matchesFilters(card)) continue;
+    const ref = evidence.get(entry.id);
+    if (ref && (card.status !== 'active' || learningSignalRevision(card) !== ref.revision)) continue;
     const sourceChanged = await toolSourceChanged(deps, card);
     const summary = reviewSummaries.get(card.id) ?? { notes: [], complaints: [] };
     const notes = summary.notes;
@@ -827,9 +882,15 @@ export async function findTools(deps: ToolLibrarianDeps, input: FindToolsInput):
       warnings.push(card.deprecation_reason ? `deprecated:${card.deprecation_reason}` : 'deprecated');
     }
     if (card.status === 'candidate') warnings.push('legacy_candidate');
-    const wiki = deps.wiki ? deps.wiki.pagesBySource(card.id).map((page) => ({ id: page.id, title: page.title })) : [];
+    let wiki: ToolFindResult['wiki'] = [];
+    try {
+      if (deps.wiki) wiki = deps.wiki.pagesBySource(card.id).map(({ id, title }) => ({ id, title }));
+    } catch {
+      warnings.push('wiki_unavailable');
+    }
     results.push({
       tool: card,
+      via: addressed ? 'id' : entry.exact ? 'exact' : (ref?.via ?? (entry.stage === 2 ? 'related' : 'search')),
       source_changed: sourceChanged,
       reviews: {
         notes: notes.length,
